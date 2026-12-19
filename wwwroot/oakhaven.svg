@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 506 120" role="img" aria-label="Oakhaven">
+<path fill="#17604e" d="M60 4C50 4 43 9 40 17C28 13 16 21 16 34C3 36-1 51 7 60C0 74 13 87 27 82C32 90 42 90 48 86C45 77 35 71 21 66C31 67 39 69 45 72Q40 59 24 48Q42 55 53 71L55 53Q43 48 35 33Q47 44 56 45L60 42L64 45Q73 44 85 33Q77 48 65 53L67 71Q78 55 96 48Q80 59 75 72C81 69 89 67 99 66C85 71 75 77 72 86C78 90 88 90 93 82C107 87 120 74 113 60C121 51 117 36 104 34C104 21 92 13 80 17C77 9 70 4 60 4Z"/>
+<path fill="#103e36" d="M60 50C59 71 56 82 33 60C46 76 56 79 52 94C50 101 42 105 29 108Q43 109 54 106L48 113Q60 111 65 106Q77 110 91 108C78 105 70 101 68 94C64 79 74 76 87 60C64 82 61 71 60 50Z"/>
+<path fill="#d5983b" d="M60 17Q72 30 60 38Q48 30 60 17Z"/>
+<text x="132" y="83" fill="#103e36" font-family="Georgia,serif" font-size="76" font-weight="bold" letter-spacing="-3" textLength="365" lengthAdjust="spacingAndGlyphs">Oakhaven</text>
+</svg>

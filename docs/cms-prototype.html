@@ -1,0 +1,1592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oakhaven · CMS design study</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik9ha2hhdmVuIj4KPHBhdGggZmlsbD0iIzE3NjA0ZSIgZD0iTTYwIDRDNTAgNCA0MyA5IDQwIDE3QzI4IDEzIDE2IDIxIDE2IDM0QzMgMzYtMSA1MSA3IDYwQzAgNzQgMTMgODcgMjcgODJDMzIgOTAgNDIgOTAgNDggODZDNDUgNzcgMzUgNzEgMjEgNjZDMzEgNjcgMzkgNjkgNDUgNzJRNDAgNTkgMjQgNDhRNDIgNTUgNTMgNzFMNTUgNTNRNDMgNDggMzUgMzNRNDcgNDQgNTYgNDVMNjAgNDJMNjQgNDVRNzMgNDQgODUgMzNRNzcgNDggNjUgNTNMNjcgNzFRNzggNTUgOTYgNDhRODAgNTkgNzUgNzJDODEgNjkgODkgNjcgOTkgNjZDODUgNzEgNzUgNzcgNzIgODZDNzggOTAgODggOTAgOTMgODJDMTA3IDg3IDEyMCA3NCAxMTMgNjBDMTIxIDUxIDExNyAzNiAxMDQgMzRDMTA0IDIxIDkyIDEzIDgwIDE3Qzc3IDkgNzAgNCA2MCA0WiIvPgo8cGF0aCBmaWxsPSIjMTAzZTM2IiBkPSJNNjAgNTBDNTkgNzEgNTYgODIgMzMgNjBDNDYgNzYgNTYgNzkgNTIgOTRDNTAgMTAxIDQyIDEwNSAyOSAxMDhRNDMgMTA5IDU0IDEwNkw0OCAxMTNRNjAgMTExIDY1IDEwNlE3NyAxMTAgOTEgMTA4Qzc4IDEwNSA3MCAxMDEgNjggOTRDNjQgNzkgNzQgNzYgODcgNjBDNjQgODIgNjEgNzEgNjAgNTBaIi8+CjxwYXRoIGZpbGw9IiNkNTk4M2IiIGQ9Ik02MCAxN1E3MiAzMCA2MCAzOFE0OCAzMCA2MCAxN1oiLz4KPC9zdmc+">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 "Segoe UI",Inter,Arial,sans-serif;color:#1c2436;background:#fff;--line:#e2e6ee;--mut:#647086;--vio:#5243cd;--wash:#f0efff;--paper:#f7f8fb}
+h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:-.9px;line-height:1.24}h2{font-size:18px;letter-spacing:-.45px}h3{font-size:15px;letter-spacing:-.2px}
+svg{display:block;flex:none}button,input,select,textarea{font:inherit;color:inherit}button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:550;cursor:pointer;min-height:34px;padding:6px 10px;border-radius:7px;white-space:nowrap}button:hover{background:#edf0f6}button:disabled{opacity:.48;cursor:default}
+input,select,textarea{display:block;border:1px solid #d5dae5;padding:9px 11px;border-radius:7px;width:100%;background:white;min-width:0}input[type=checkbox]{width:16px;height:16px;accent-color:var(--vio)}select{cursor:pointer}textarea{resize:vertical}
+:focus-visible{outline:3px solid #938af5;outline-offset:2px}
+label{display:block;font-size:13px;font-weight:600}label :is(input,select,textarea){margin-top:6px;font-size:14px;font-weight:400}small,.muted{color:var(--mut);font-weight:400;font-size:13px}.muted{overflow-wrap:anywhere}
+.btn{border:1px solid #d8ddea;background:white;box-shadow:0 1px 2px #1d2f4a0d;padding:8px 13px}.primary,.primary:hover{background:var(--vio);color:white;border-color:var(--vio)}.primary:hover{background:#4133b5}.danger{color:#b72e40}.danger:hover{background:#fff0f1}.danger.solid{background:#ba2940;color:#fff}.icon{padding:6px;min-width:32px;color:var(--mut)}.link{color:var(--vio);font-size:13px}.link:hover{background:var(--wash)}.wide{width:100%}.left{justify-content:start;text-align:left}
+.row,.top,.tabs,.brand,.tree,.label,.line{display:flex;align-items:center;gap:10px}.wrap{flex-wrap:wrap}.line{justify-content:space-between}.stack{display:grid;gap:16px;min-width:0;align-content:start}.push{margin-left:auto}.grow{flex:1;min-width:0}.truncate{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}.upper{text-transform:uppercase;font-weight:650;font-size:11px;letter-spacing:1.2px;color:var(--mut)}
+.top{height:66px;border-bottom:1px solid var(--line);padding:0 25px;gap:28px}.brand{font-size:21px;letter-spacing:-.9px;font-weight:730;gap:9px}.brand svg{color:var(--vio)}.top nav{align-self:stretch;gap:8px;display:flex}.top nav button,.tabs button{border-radius:0;padding:0 13px;color:#586476;border-bottom:3px solid transparent;position:relative;top:1px;gap:8px}.top nav button:hover,.tabs button:hover{background:var(--paper)}.top nav .on,.tabs .on{color:var(--vio);border-color:var(--vio)}.dot{background:#1ba577;border-radius:50%;width:7px;height:7px;display:inline-block}.avatar{background:#dedafc;color:#4835b1;display:grid;place-items:center;border-radius:50%;width:33px;height:33px;font-size:12px;font-weight:650}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100dvh - 66px)}aside{border-right:1px solid var(--line);background:#f9fafc;padding:23px 13px 15px;display:flex;flex-direction:column;gap:14px}aside .upper{padding-left:12px}.search{position:relative}.search svg{position:absolute;left:11px;top:11px;color:#81899b}.search input{padding:8px 10px 8px 34px;border-color:var(--line);font-size:13px}.tree{width:100%;gap:0;margin-bottom:3px;color:#485469;border-radius:7px}.tree>button{justify-content:flex-start;min-width:0;gap:9px;flex:1;font-size:14px;font-weight:500;padding:9px 8px}.tree .caret{padding:2px;flex:none;min-width:20px;justify-content:center}.tree.on,.tree.on button:hover{background:#eae8ff;color:#4836bd}.tree.on button{font-weight:620}.tree .caret.closed svg{transform:rotate(-90deg)}.tree .caret:disabled{opacity:0}.tree svg{color:inherit}.tree .dot{background:#e39329;margin-left:auto}.nest{margin-left:10px;padding-left:4px;border-left:1px solid #dce1ed}.asideFoot{margin-top:auto;padding:18px 6px 3px;border-top:1px solid var(--line)}.asideFoot p{font-size:12px;padding:2px 9px 0}.asideFoot button{font-size:13px}
+main{min-width:0}.pad{padding:26px 30px}.title{padding:25px 30px 0}.title>.line{gap:12px}.title p{margin-top:5px}.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;background:#edf0f6;color:#566179;font-size:12px;font-weight:550;border-radius:6px;white-space:nowrap}.tag.good{color:#09744d;background:#e3f6ed}.tag.purple{color:var(--vio);background:var(--wash)}.tag.warn{color:#9e5514;background:#fff1d7}.tabs{height:51px;border-bottom:1px solid var(--line);padding:0 30px;margin-top:10px;gap:24px}.tabs button{align-self:stretch;padding:0 1px;font-size:13px}.tabs span{font-size:12px}
+.work{display:grid;grid-template-columns:minmax(340px,43fr) minmax(445px,57fr);min-height:calc(100dvh - 222px)}.work.single{display:block}.editor{padding:24px 26px;min-width:0}.caption{display:flex;gap:9px;font-size:13px;color:#494778;align-items:flex-start;padding:12px 13px;background:#f4f3ff;border-radius:8px}.caption svg{color:var(--vio);margin-top:2px}.section{margin:23px 0}.section .line{margin-bottom:11px}.section h3{font-size:14px;letter-spacing:0}.section small{font-size:12px}.block{display:flex;width:100%;border:1px solid #dfe3ec;padding:12px;border-radius:10px;gap:10px;text-align:left;margin-bottom:9px;align-items:center;background:#fff;box-shadow:0 2px 3px #24325605;white-space:normal}.block:hover{background:#fafaff;border-color:#b3aae9}.block span{display:block}.block small{font-size:12px;display:block;margin-top:2px}.block>svg{color:#8790a2}.tile{flex:none;border-radius:8px;background:#efeeff;width:36px;height:36px;color:var(--vio);display:grid!important;place-items:center}.tile.teal{color:#008577;background:#e3f6f2}.tile.blue{color:#2e64c9;background:#e9f0ff}.tile.gold{color:#aa5e01;background:#fff1dd}.dashed{border:1px dashed #bec5da;border-radius:8px;color:#5143c0;width:100%;min-height:39px;font-size:13px}.dashed:hover{background:var(--wash)}.binding{font-size:13px;color:#63728b;border-top:1px solid var(--line);padding:14px 0}
+.preview{background:#f3f5f9;border-left:1px solid var(--line);padding:20px 24px 30px;min-width:0}.single .preview{border:0;min-height:calc(100dvh - 220px)}.stage{max-width:940px;margin:auto}.segment{display:flex;gap:2px;background:#e5e9f1;border-radius:8px;padding:3px}.segment button{color:#5e687a;font-size:12px;min-height:28px;padding:4px 9px;border-radius:6px}.segment button.on{background:white;box-shadow:0 1px 4px #22335314;color:#252c44}.pick{font-size:13px;margin:13px 0 16px;gap:7px}.pick select{font-weight:550;font-size:13px;padding:8px;flex:1;max-width:360px}.pick .btn{font-size:13px;padding:7px 10px}.frame{margin:0 auto;overflow:hidden;background:white;border-radius:10px;border:1px solid #dce1e9;box-shadow:0 4px 12px #0d1d3610;container-type:inline-size}.frame.phone{max-width:348px}.address{padding:9px 14px;background:#fff;gap:8px;font:12px Consolas,monospace;color:#65738b}.address svg{color:#78869b}
+.hero{background:radial-gradient(ellipse at 90% 66%,#428577 0,transparent 54%),linear-gradient(118deg,#103436,#165854);position:relative;color:#fff;isolation:isolate;display:flex;align-items:center;padding:7% 6%;overflow:hidden;min-height:180px}.hero:before,.hero:after{content:"";position:absolute;inset:-40% -8% -35% 60%;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#c7f5a909 0 2px,transparent 2px 12px);border-left:1px solid #c9f4c33d;z-index:-1}.hero:after{inset:-50% 18% -35% 74%;background:#cfffb516}.hero .kicker{font-size:clamp(11px,2.4cqw,16px);font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#d6fa79}.hero strong{font:900 clamp(32px,9.6cqw,83px)/.94 "Arial",sans-serif;letter-spacing:-.055em;text-transform:uppercase;overflow-wrap:anywhere;display:block;margin:10px 0 13px}.hero .meta{font-size:clamp(11px,2.7cqw,17px);color:#e1f6ef}.kit{position:absolute;right:3%;width:42%;top:49%;transform:translateY(-49%) rotate(6deg);z-index:-1;filter:drop-shadow(0 14px 10px #061d2855)}.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:4.5% 0;background:#f0f5ed;text-align:center;color:#123532}.stats>div+div{border-left:1px solid #cddacb}.stats b{display:block;font-size:clamp(23px,5cqw,38px);line-height:1.18;letter-spacing:-1px}.stats span{font-size:clamp(9px,2cqw,13px);letter-spacing:1px;text-transform:uppercase;font-weight:650}.copy{padding:5% 6%;color:#173731;overflow-wrap:anywhere}.copy+.copy{padding-top:0}.copy h3{font-size:clamp(18px,4cqw,26px);letter-spacing:-.6px}.copy p{font-size:clamp(13px,2.7cqw,17px);line-height:1.65;margin-top:6px;color:#4d605e;white-space:pre-line}.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));padding:5%;gap:12px}.roster button{display:block;background:#f3f6f5;color:#143931;white-space:normal;overflow-wrap:anywhere}.roster button:hover{background:#e7f2dd}.roster svg{width:90px;margin:auto}.note{margin:12px 0;color:#59677c;font-size:12px}.empty{padding:35px 20px;text-align:center;background:white;border:1px dashed #c4cad9;border-radius:9px}
+.tablewrap{overflow:auto;border-radius:10px;border:1px solid var(--line)}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:12px;font-weight:600;background:var(--paper);color:#5b6981}tr:last-child td{border:0}td button{color:var(--vio)}td:first-child button{padding:0;color:#252f47}td button:hover{text-decoration:underline;background:none}.form{max-width:640px}.pair,.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gallery{grid-template-columns:repeat(auto-fill,minmax(172px,1fr))}.asset{border:1px solid var(--line);padding:0 0 12px;display:block;white-space:normal;overflow:hidden;text-align:left}.asset .art{background:linear-gradient(130deg,#eff3f5,#e4e8ef);padding:16px 20%;margin-bottom:12px}.asset b,.asset small{display:block;padding:0 13px;overflow-wrap:anywhere}.asset .art svg{width:100%;filter:drop-shadow(0 4px 5px #31495426)}
+dialog{padding:0;color:inherit;border:1px solid var(--line);border-radius:15px;width:min(470px,94%);box-shadow:0 16px 80px #121c3640;max-height:90dvh}dialog::backdrop{background:#1723395c}dialog .line{padding:15px 21px;border-bottom:1px solid var(--line)}dialog form>.stack{padding:21px}dialog footer{padding:15px 21px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}dialog p{overflow-wrap:anywhere}#error{color:#ac2640;font-size:13px}#error:empty{display:none}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#16253c;color:white;max-width:94%;width:max-content;padding:12px 19px;box-shadow:0 6px 20px #131d3430;border-radius:9px;z-index:3;font-size:13px}#toast:empty,[hidden],.compact{display:none!important}
+@media(max-width:1250px){.shell{grid-template-columns:207px minmax(0,1fr)}.editor,.preview{padding:20px}.title,.pad{padding:22px 22px 0}.pad{padding-bottom:25px}.tabs{padding:0 22px}.top{gap:18px}.top nav{gap:2px}.pick>span{display:none}}
+@media(max-width:1060px){.work{display:block}.editor{max-width:740px}.work:not(.single) .preview{display:none}.top{gap:13px;padding:0 16px}.top nav button{padding:0 9px}.title>.line{flex-wrap:wrap}.top .site{display:none}.pick>span{display:block}.shell{grid-template-columns:200px minmax(0,1fr)}}
+@media(max-width:820px){.shell{display:block;min-height:0}aside{display:none}aside.open{display:flex}.compact{display:inline-flex!important}.brand{font-size:18px}.top{height:auto;min-height:54px;gap:7px}.top nav{gap:0}.top nav button{font-size:13px;padding:0 9px}.top nav button svg{display:none}.title,.pad{padding:17px}.title{padding-bottom:0}.tabs{padding:0 17px;gap:20px}.tabs span{display:none}.work.single>.preview{min-height:0}.preview,.editor{padding:16px}.siteTitle{display:none}.top .avatar{width:29px;height:29px}.pair{gap:10px}.pick>span{display:none}.gallery{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@media(max-width:560px){.top{padding:0 8px;gap:3px}.brand,.top .avatar,.hideSmall{display:none!important}.top nav{flex:1;justify-content:space-around}.top nav button{padding:0 5px;font-size:13px}.title .line{gap:10px}.title p{font-size:12px}.tabs{gap:19px;height:43px;margin-top:4px}.tabs button{font-size:13px;gap:5px}.tabs button svg{display:none}.actions{gap:6px;width:100%}.actions .btn{font-size:13px;padding:7px 10px}.actions .danger{margin-right:auto;padding:6px}.preview{padding:14px 12px}.pick .btn{padding:7px 9px}.pick{gap:6px}.stage>.line{gap:6px}.stage h3{font-size:14px}.segment button{padding:4px 7px}.segment svg{width:15px}.pair{grid-template-columns:1fr}.pad,.editor{padding:16px}.section{margin:19px 0}h1{font-size:23px}dialog .line,dialog form>.stack,dialog footer{padding:14px}.hero{min-height:158px}.tag{font-size:11px}.pad .search{width:100%}}
+@media(max-width:650px){
+.records thead,.records td:nth-child(2),.records td:nth-child(4),.fields :is(td,th):nth-child(3){display:none}
+.records :is(table,tbody){display:block}.records tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px;padding:10px 13px;border-bottom:1px solid var(--line)}.records tr:last-child{border:0}.records td{padding:0;border:0}.records td:first-child button{white-space:normal;overflow-wrap:anywhere;text-align:left;min-height:26px}.records td:nth-child(3){font-size:13px;color:#647086}.records td:nth-child(5){grid-area:1/2;text-align:right}.records td:last-child{text-align:right}.records .link{font-size:12px;padding:4px 6px}.fields :is(td,th){padding:11px 8px;white-space:normal;overflow-wrap:anywhere}.fields td:last-child{width:50px}
+}
+@media(max-width:560px){.tabs #saveState{display:block!important;font-size:11px}.tabs #saveState span{display:inline-flex;font-size:10px}.tabs{gap:13px}.tabs button{font-size:12px}}
+@media(max-width:375px){.tabs #saveState{display:none!important}.actions .btn{padding:7px 8px}.actions .btn svg{display:none}.stage h3{font-size:12px}.segment button{padding:4px 6px}.actions .danger{padding:4px}}
+.tree .caret:disabled{min-width:10px;width:10px}.tree .caret:disabled svg{display:none}.tree>button{gap:7px}.tree .dot{flex:none}.stage>.line>.row{gap:6px}
+@media(max-width:1150px){.stage .segment button{padding:4px 6px}}
+@media(max-width:430px){.stage>.line h3{display:none}.stage>.line>.row{width:100%;justify-content:space-between}.stage .segment button{padding:4px 7px}}
+@media(max-width:350px){.stage .segment button{padding:4px 5px;font-size:11px}}
+
+/* Website membership and app preview */
+.rules{border:1px solid var(--line);border-radius:10px;overflow:hidden}.rules>.line{padding:13px 15px;font-size:13px;align-items:start;gap:16px}.rules>.line+.line{border-top:1px solid var(--line)}.rules span{color:var(--mut)}.rules b{text-align:right;overflow-wrap:anywhere}
+.accountbar{background:white;border:1px solid #dce1e9;border-radius:8px;padding:5px 12px;margin-bottom:12px;font-size:13px}.accountbar>.row{gap:6px}.accountbar .link{padding:5px;min-height:27px}
+.gate{padding:36px 22px 40px;display:grid;text-align:center;justify-items:center;gap:12px}.gate h3{font-size:19px}.gate>svg{color:#246358}.gate p{max-width:42ch;color:#526473}.gate .row{justify-content:center}.gate small{margin-top:4px}
+.portalLink{border-top:1px solid var(--line);padding:22px 6%;background:#f5f9f5;color:#153835}.portalLink .btn{color:#1b5c4c}
+.practice{padding:6%;color:#163d36}.practice h2{font-size:clamp(17px,4cqw,24px)}.practice .upper{color:#51786c}.practice p{margin:5px 0}.roll{margin:20px 0 12px}.roll>.line{border-top:1px solid #dde7e5;padding:11px 0}.roll .jersey{width:42px;flex:none}.roll .btn,.present{padding:6px 10px;font-size:13px}.present{background:#ddf5e6;color:#116749}.present:hover{background:#c2eed3}
+.moduleBox{border-radius:12px;border:1px solid var(--line);padding:22px}.peopleList{border-radius:11px;overflow:hidden;border:1px solid var(--line)}.personRow{display:grid;grid-template-columns:minmax(0,1fr) 100px 105px 86px;align-items:center;padding:15px 18px;gap:10px;justify-items:start}.personRow+.personRow{border-top:1px solid var(--line)}.personRow small{display:block;overflow-wrap:anywhere}.personRow b{margin-right:8px}.personRow>.grow{max-width:100%}.personRow .avatar{flex:none}.staffRow{grid-template-columns:minmax(0,1fr) 130px 100px}.directory .caption{max-width:750px}.directory{max-width:1100px;gap:22px}
+@media(max-width:1130px){.top .site{display:none}.top .avatar{margin-left:auto}.top nav button{padding:0 9px}.personRow{padding:12px;gap:6px;grid-template-columns:minmax(0,1fr) 82px 86px 70px}.staffRow{grid-template-columns:minmax(0,1fr) 110px 85px}}
+@media(max-width:910px){.top nav button svg{display:none}.personRow .avatar{display:none}.personRow,.staffRow{grid-template-columns:auto auto 1fr;gap:7px}.personRow>.grow{grid-column:1/-1}.personRow>.link{justify-self:end}.directory{gap:16px}}
+@media(max-width:620px){.top .brand,.top .avatar{display:none}.top nav{flex:1;justify-content:space-between}.top{gap:1px;padding:0 7px}.top nav button{padding:0 5px}.moduleBox{padding:15px}.tabs{gap:13px}.tabs #saveState{display:none!important}.tabs button svg{display:none}}
+@media(max-width:385px){.top nav button{font-size:12px;padding:0 3px}.top{padding:0 4px}.top .compact{padding:2px}.tabs{gap:10px}.rules>.line{padding:12px}.practice{padding:4%}.roll .jersey{width:35px}.roll .btn,.present{font-size:12px;padding:6px}}
+@container(max-width:345px){.roll .jersey{display:none}.gate{padding:25px 15px}.gate .row{flex-direction:column}.accountbar{font-size:12px}}
+
+.stage>.line.accountbar>.row{width:auto;justify-content:flex-start}
+@media(min-width:821px) and (max-width:1250px){.nest{margin-left:6px;padding-left:2px}.tree>button{padding-inline:4px;gap:5px}.tree .caret:disabled{width:7px;min-width:7px}.tree .truncate{font-size:13px}.tree:has(.caret:disabled) .caret{padding-inline:0}}
+@media(max-width:375px){.accountbar{padding:5px 8px}.accountbar>.row{font-size:12px;gap:3px}}
+
+/* Generated fields and the optional visual editor */
+.fieldHint,.fieldNote{display:block;margin-top:5px;font-size:12px;line-height:1.4}.fieldNote{margin-top:-10px}
+.numbers{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px}
+.numbers label,.pair label{min-width:0}.checkLine{display:flex;gap:8px;align-items:center}.checkLine input[type=checkbox]{margin:0}
+#typeSettings:empty{display:none}.fieldSample{display:grid;gap:8px;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.fieldSample :disabled{opacity:1;color:var(--mut);background:white}
+#sampleControl,dialog label{min-width:0;overflow-wrap:anywhere}.fields td{white-space:normal;overflow-wrap:anywhere}.fields td:first-child{max-width:300px}.fields td:first-child small{display:block;font-size:12px;margin-top:3px}
+.frame .address{padding-block:7px}.address .truncate{flex:1}.address .visualSwitch,.viewOnly{font:600 12px "Segoe UI",sans-serif;min-height:28px;padding:5px 10px;gap:5px;letter-spacing:0}.visualSwitch:not(.primary){background:var(--wash);color:var(--vio)}.visualSwitch:not(.primary):hover{background:#dfdcfc}.visualSwitch svg{width:14px;height:14px;color:currentColor}
+.sourceKey{display:flex;align-items:center;justify-content:center;gap:10px 17px;flex-wrap:wrap;padding:8px 12px;background:#f9fbff;border-top:1px solid var(--line);font-size:12px;color:#505d78}
+.sourceKey span{display:inline-flex;align-items:center;gap:5px}.sourceKey span:before{content:"";width:9px;height:9px;display:inline-block;border-radius:3px;background:#6354dc}.sourceKey .playerKey:before{background:#118778}
+.editable{display:inline-block;background:none;vertical-align:baseline;min-height:0;max-width:100%;margin:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit;word-spacing:inherit;line-height:inherit;white-space:inherit;overflow-wrap:anywhere;text-align:inherit;text-transform:inherit;cursor:pointer;outline:1px dashed var(--marker);outline-offset:3px;border-radius:2px}
+.editable.fullHit{display:block;width:100%}.fromPage{--marker:#7463eb;--shade:#776bff17}.fromRecord{--marker:#179381;--shade:#1ba78f1c}
+.editable:hover,.editable:focus-visible{background:var(--shade);outline:2px solid var(--marker)}.editable:focus-visible{box-shadow:0 0 0 6px #83ade457}
+.hero .editable{--marker:#91e5d0;--shade:#ceffec22}.visual .hero strong{margin-block:19px}.visual .hero .kit{z-index:0}.visual .kit .editable{display:block;width:100%}.visual .hero .kicker{line-height:1.95;letter-spacing:1px}.visual .stats .editable{padding:4px;max-width:93%}
+.visual .copy p{margin-top:16px}.visual .copy{padding-block:25px}.visual .copy+.copy{padding-top:10px}.blankHit{font-size:13px;white-space:normal}.visual .fieldAsset,.fieldAsset{display:block;width:100px}
+.queryEditor{padding:18px 6% 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}.queryEditor+.roster{padding-top:3%}.visual .roster button{outline:1px dashed #179381}
+.inPlace{box-sizing:border-box;width:100%;font:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;background:white;padding:3px 6px;border:0;border-radius:4px;outline:2px solid #7362e5;outline-offset:1px;text-transform:none}.hero .inPlace{color:white;background:#123435;outline-color:#91e5d0}.hero strong .inPlace{font-size:clamp(18px,4.2cqw,36px);letter-spacing:-.02em;line-height:1.4}.copy p .inPlace{outline-color:#5447cc;min-height:70px}
+.editDock{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px 30px;padding:13px 16px;border:1px solid #d9deef;border-radius:12px;background:white;width:min(610px,95%);box-shadow:0 6px 36px #16293a33;z-index:8}.editDock small{display:block;overflow-wrap:anywhere}.editDock #inlineError{color:#bc203c}.editDock b{display:block;overflow-wrap:anywhere}
+.kitChoices{border:0;height:auto;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;min-width:0}.kitChoices legend{font-weight:600;margin-bottom:10px}.kitChoices label{display:grid;justify-items:center;cursor:pointer;position:relative;background:var(--paper);padding:10px;border:1px solid var(--line);border-radius:8px}.kitChoices input{position:absolute;left:6px;top:6px;margin:0;width:15px;accent-color:var(--vio)}.kitChoices label:has(input:checked){background:var(--wash);border-color:var(--vio)}.kitChoices svg{width:80%;margin:6px 0}.kitChoices .clearAsset{grid-column:1/-1}
+@media(max-width:650px){.editDock{flex-direction:column;gap:9px;align-items:stretch;bottom:8px}.editDock .row{justify-content:flex-end}.editDock .btn{font-size:13px}.fields tr td:last-child{width:auto}.fieldHint{font-size:11px}.kitChoices label{padding:7px}}
+@container(max-width:430px){.sourceKey{padding:7px;gap:6px 13px;font-size:11px}.address{padding-inline:10px}.address .visualSwitch{font-size:11px;padding-inline:7px}.visual .stats span{letter-spacing:.4px}.visual .stats .editable{padding:2px}}
+
+
+/* Section block editor */
+.sideHelp{font-size:12px;color:var(--mut);line-height:1.5;margin:8px 0 12px}
+.widgetRow,.widgetInfo,.sideMove,.widgetTitle{display:flex;align-items:center}.widgetRow{border:1px solid var(--line);box-shadow:0 2px 3px #24325605;border-radius:9px;margin-bottom:8px;padding:0 6px 0 0;min-width:0}
+.widgetInfo{min-width:0;flex:1;justify-content:start;text-align:left;padding:9px 8px;gap:9px;font-size:13px}
+.widgetInfo>.tile{height:31px;width:31px}.widgetInfo>svg{color:var(--mut)}.widgetInfo small{font-size:12px;line-height:1.35}.widgetRow>.row{gap:1px}.sideMove{padding:4px;min-width:27px}.sideMove.up svg{transform:rotate(180deg)}.sideMove:disabled{opacity:.23}
+.widgetPicker{padding:18px 20px 12px}.widgetPicker>small{display:block;margin-bottom:12px}.linkPicker{border-radius:9px;border:1px solid var(--line);display:grid;gap:8px;max-height:225px;overflow:auto}.linkPicker legend{font-size:13px;font-weight:600}.linkPicker label{font-weight:400}
+/* Public layout. Only the rendered site frame determines the breakpoint. */
+.siteBody{display:grid;grid-template-columns:minmax(0,1fr) clamp(198px,32cqw,295px);align-items:stretch}.siteMain{min-width:0;container-type:inline-size}
+.siteSide{background:#f5f8f6;border-left:1px solid #dbe6df;padding:clamp(13px,2.3cqw,23px);display:grid;align-content:start;gap:17px;min-width:0;color:#143b35}
+.siteSide h3{font-size:clamp(14px,2.4cqw,18px);line-height:1.32;letter-spacing:-.25px}.siteWidget,.widgetTitle,.siteWidget h3{min-width:0;overflow-wrap:anywhere}.widgetTitle{justify-content:space-between;margin-bottom:9px;gap:4px}.siteSide>.siteWidget+.siteWidget{border-top:1px solid #d6e3da;padding-top:16px}.siteWidget p{white-space:pre-line;font-size:13px;line-height:1.55;color:#3d6055}.siteWidget small{color:#526c63;font-size:12px;display:block;line-height:1.35}
+.siteWidget .editWidget{padding:5px;min-height:26px;color:var(--vio);background:var(--wash)}.siteWidget .editWidget svg{width:14px;height:14px}
+.siteLink,.siteHit,.featurePlayer{width:100%;white-space:normal;text-align:left;justify-content:space-between;font-size:13px;line-height:1.35;overflow-wrap:anywhere;min-width:0}.siteLink{padding:7px 1px;color:#185444;gap:6px}.siteLink:hover,.siteHit:hover,.featurePlayer:hover{background:#e0ede7}.siteLink+.siteLink{border-top:1px solid #dce7df;border-radius:0}.kitMini{width:34px;flex:none}.kitMini svg{width:100%;height:auto}.siteLink b{font-weight:650;display:block}.relatedPlayer{color:#173a34;padding:8px 0}.featurePlayer{display:grid;justify-items:center;justify-content:center;gap:4px;text-align:center;background:#e2ede8;padding:13px}.featurePlayer svg{width:min(105px,95%)}.featurePlayer b{font-size:15px}
+.clubSearch{color:#e9f9e5;border:1px solid #ffffff38;min-height:29px;min-width:30px;padding:5px}.clubSearch:hover{color:#d6fa79;background:#ffffff17}
+.siteInput{display:flex;align-items:center;gap:2px;background:white;min-width:0;padding:3px;border:1px solid #bdcfc9;border-radius:8px}.siteInput:focus-within{outline:2px solid #227b61;outline-offset:1px}.siteInput input{border:0;outline:none;flex:1;padding:5px 6px;font-size:13px;color:#16382e}.siteInput button{background:#175645;color:white;min-width:31px;min-height:30px;border-radius:6px;padding:6px}.siteInput button:hover{background:#0c382f}
+.visitorSearch,.siteHits{min-width:0}.siteHit{padding:10px 6px;gap:9px;color:#164538}.siteHit small,.siteHit b{display:block;line-height:1.35}.siteHit small{font-size:12px;color:#576d68}.siteHit+.siteHit{border-top:1px solid #dae6e1;border-radius:0}.hitCount,.siteEmpty{font-size:12px;color:#526c63;padding:10px 0 2px}.shortSearch .siteHit{padding:8px 0}.shortSearch .siteHit>svg:first-child{display:none}.moreHits{font-size:12px;color:#11674f;text-align:left;padding:4px 0}.siteDialog{padding:20px;display:grid;gap:16px}.siteDialog .siteInput input{font-size:15px}.siteDialog .siteHits{max-height:50dvh;overflow:auto}.siteDialog .siteInput button{padding:10px}
+.siteReturn{margin:0 0 10px;padding:3px 6px;font-size:12px;color:var(--vio)}.siteReturn svg{transform:rotate(180deg)}
+@container(max-width:535px){.siteBody{grid-template-columns:minmax(0,1fr)}.siteSide{border:0;border-top:1px solid #dbe6df;padding:6%}.siteSide h3{font-size:16px}.siteInput input,.siteLink,.siteHit,.siteWidget p{font-size:14px}.clubTools small{display:none}}
+@container(max-width:345px){.siteMain .stats span{font-size:8px;letter-spacing:.3px}}
+@media(max-width:375px){.sideMove{min-width:24px}.widgetInfo>.tile{width:26px;height:26px}.widgetInfo{gap:6px}}
+
+/* Shared layout editors and the content tree */
+.menuBranch{margin-bottom:4px}.menuBranch>.tree>button:not(.caret){padding-left:2px;font-size:13px}
+.menuChild>button,.menuChildren .link{font-size:12px;padding:6px;min-height:30px}
+.menuChild svg,.menuChildren .link svg{width:14px}.menuBranch .nest{margin-left:8px;padding-left:3px}
+.menuTitle{padding-bottom:22px;border-bottom:1px solid var(--line)}.menuTitle .grow{min-width:200px;overflow-wrap:anywhere}
+.menuWork{display:grid;grid-template-columns:minmax(352px,46fr) minmax(390px,54fr);min-height:calc(100dvh - 170px)}
+.menuOutline{margin:18px 0}.menuNest{margin-left:clamp(8px,1vw,16px);padding-left:10px;border-left:1px solid #d5d9ec}
+.menuOutline .widgetInfo b,.menuOutline .widgetInfo small{display:block}.menuOutline .widgetInfo{min-height:55px}
+.menuModes{margin:17px 0}.menuPreview .stage{max-width:800px}.menuPreview .sampleMenu{background:white}
+.usageBox{padding:18px;background:white;border:1px solid var(--line);border-radius:12px;margin-top:25px}
+.usageBox p{font-size:13px;padding:9px 0;color:#47546c}.usageBox svg{color:var(--vio)}.usageBox small{font-size:12px;display:block;padding-top:10px;border-top:1px solid var(--line)}
+@media(max-width:1060px){.menuWork{grid-template-columns:minmax(0,1fr);align-content:start}.menuWork .editor{max-width:none}.menuPreview{border:0;border-top:1px solid var(--line)}.menuTitle{padding-bottom:16px}}
+@media(max-width:560px){.menuTitle .btn{padding:6px 8px;font-size:12px}.menuOutline .widgetInfo>.tile{display:none!important}.menuNest{margin-left:5px;padding-left:5px}.menuRow .widgetInfo>svg{display:none}.menuRow .icon{min-width:27px}.menuOutline .widgetInfo{padding-inline:9px}}
+/* A menu is a reference. Placement determines its appearance. */
+.siteHead,.siteFoot{display:flex;align-items:center;gap:8px 14px;padding:12px 5%;background:#102e30;color:white;flex-wrap:wrap;position:relative}
+.siteHead{z-index:1}.siteHead .siteWidget,.siteFoot .siteWidget{display:flex;align-items:center;gap:6px;max-width:100%}
+.siteHead .sw-brand,.siteHead>.clubMark{margin-right:auto}.clubMark{display:inline-flex;align-items:center;padding:2px 0;max-width:100%;white-space:normal;gap:7px;text-transform:uppercase;text-align:left;font-size:13px;letter-spacing:.7px;font-weight:800;overflow-wrap:anywhere}
+.clubMark:hover,.siteHead button:not(.editWidget):hover,.siteFoot button:not(.editWidget):hover{color:#dbfa87;background:#ffffff0d}
+.siteHead .sw-note,.siteFoot .sw-note,.siteFoot .sw-links{flex-basis:100%;flex-wrap:wrap}.siteHead .sw-note p,.siteFoot .sw-note p{color:#d7ede3;margin:0;font-size:13px}
+.siteFoot{padding:23px 6%;justify-content:space-between;border-top:1px solid #ffffff30;gap:13px 20px}
+.siteFoot small{color:#c7dbd8;font-size:12px}.siteFoot .siteLink,.siteHead .siteLink{color:#f6fdf8}
+.siteFoot .sw-links .siteLink{width:auto}.siteHead .sw-search,.siteFoot .sw-search{flex:none}
+.siteNav{max-width:100%;min-width:0;font-size:13px}
+.siteNav ul{list-style:none;padding:0;margin:0}.siteNav li{min-width:0;max-width:100%}
+.navRoot,.navLine{display:flex;align-items:center}.navRoot{flex-wrap:wrap;gap:3px 6px}
+.navLine button,.navLine b{padding:5px 6px;white-space:normal;text-align:left;justify-content:flex-start;overflow-wrap:anywhere;font-size:13px;line-height:1.4;min-width:0}
+.navLine button+button{padding-inline:2px 5px}.navLine button[aria-current]{text-decoration:underline;text-underline-offset:4px}
+.navExpand svg{transition:transform .14s}.navExpand[aria-expanded=true] svg{transform:rotate(180deg)}
+.navMobile{display:none;font-size:12px;padding-inline:6px}
+.siteHead .navRoot>li{position:relative}.siteHead .navRoot>li>.navLine>button{font-size:12px}
+.siteHead .flyout{position:absolute;inset-block-start:calc(100% + 4px);right:0;width:min(200px,42cqw);max-height:230px;overflow:auto;padding:6px;border:1px solid #386260;background:#163e3d;box-shadow:0 8px 16px #031d2766;border-radius:9px}
+.siteHead .navRoot>li:first-child:not(:only-child) .flyout{right:auto;left:0}
+.siteHead .navChildren .navLine button:first-child,.siteSide .navLine>*{flex:1}.siteHead .navChildren .navLine button:first-child{padding-inline:10px}
+.siteNav .navChildren:not(.flyout){padding-left:10px;margin-left:6px;border-left:1px solid #b7c9c96b}
+.siteSide .navRoot{display:block}.siteSide .navLine{border-bottom:1px solid #dbe6df}.siteSide .navLine button{color:#145843}.siteSide .navLine button:hover{background:#e6efea}
+.siteSide .sw-navigation{display:flex;align-items:start;gap:5px}.siteSide .siteNav{flex:1}
+.siteFoot .navRoot{gap:5px 14px;align-items:flex-start}.siteFoot .navLine button,.siteFoot .navLine b{padding-left:0;font-size:13px}
+.siteFoot .navChildren button{font-weight:400;min-height:28px}.sampleMenu .siteSide{border:0}.sampleMenu .siteHead{margin-bottom:0}
+.frame:has(.siteHead .flyout:not([hidden])){min-height:355px}
+@container(max-width:520px){
+ .siteHead{padding:10px 4%;gap:7px}.siteHead .clubMark{font-size:12px;letter-spacing:.25px}.clubMark svg{width:20px}
+ .navMobile{display:inline-flex}.siteHead .navMobile[aria-expanded=false]+.navRoot{display:none}
+ .siteHead .sw-navigation,.siteHead .siteNav{display:contents}
+ .siteHead .navRoot{display:block;flex-basis:100%;order:10}.siteHead .flyout{position:static;width:auto;box-shadow:none;max-height:none;border:0;padding:2px 7px}
+ .siteHead .navLine button:first-child{flex:1}.siteHead .navLine button+button{padding-inline:13px}
+ .siteHead .navRoot>li>.navLine>button{font-size:14px}.siteHead .navLine{border-top:1px solid #ffffff1c}
+ .siteFoot{padding-block:15px}.siteFoot .navRoot{gap:3px 10px}
+ .frame:has(.siteHead .flyout:not([hidden])){min-height:0}
+}
+
+/* Ordered section instances and their source */
+.layoutEditor>p.muted{font-size:13px;margin:10px 0 18px}
+.layoutEditor h3.upper{margin:22px 0 8px;font-size:11px;letter-spacing:.9px}
+.layoutCard{border:1px solid #dce2eb;margin:8px 0;border-radius:10px;overflow:hidden;box-shadow:0 2px 3px #25387406}
+.layoutLabel{display:flex;gap:10px;justify-content:flex-start;text-align:left;width:100%;padding:13px 11px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.layoutLabel .tile{width:32px;height:32px}.layoutCard small{display:block;font-size:12px}
+.layoutCard.expanded{border-color:#bfb9ef}.expanded .layoutLabel{background:#f8f7ff}.expanded .layoutLabel>svg{transform:rotate(180deg)}
+.layoutSource{font-size:11px;border-radius:6px;padding:4px 7px;background:#edf4fb;color:#355889;max-width:34%}.layoutSource.local{color:var(--vio);background:var(--wash)}
+.layoutDetails{padding:10px 12px}.layoutDetails .row{gap:3px}.layoutDetails .btn,.layoutDetails .link{font-size:12px;padding:6px 9px}.layoutDetails>.row{margin-top:7px}
+.layoutDetails .widgetInfo small{display:block}.layoutCard.line{padding:10px 12px;overflow-wrap:anywhere}
+.blockSummary>div,.layoutPending{display:flex;align-items:center;gap:9px;font-size:13px;padding:8px 0;border-top:1px solid var(--line);color:#44526a}
+.layoutPending{background:#fff6dc;padding:5px 10px;justify-content:space-between;border:0;border-radius:9px;font-size:12px;flex-wrap:wrap}
+.siteRail{min-width:0;container-type:inline-size;background:#f5f8f6}.siteRail .siteSide{padding:16px}
+.publicSection{min-width:0;overflow-wrap:anywhere}.publicSection.siteSide{border-left:0}
+.publicSection.siteCards{grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));background:#edf4ed;padding:5%}
+.siteCards>.siteWidget{padding:15px;background:white;border-radius:9px}.siteCards>.siteWidget+.siteWidget{border:0;padding-top:15px}
+.siteNotice{background:#dafa8b;padding:14px 5%;color:#123532;display:grid;gap:10px}
+.siteNotice .widgetTitle{margin:0}.siteNotice .siteWidget p{color:inherit}.siteNotice .siteWidget h3{font-size:15px}
+.siteNotice .navRoot{gap:15px}.siteNotice .siteLink{display:inline-flex;width:auto}
+@media(max-width:620px){.tabs:has([data-act="tab:layout"]){gap:14px;padding-inline:12px}.tabs:has([data-act="tab:layout"]) #saveState{display:none!important}.layoutEditor .layoutLabel{gap:7px;padding:10px}.layoutDetails{padding:8px}}
+@media(max-width:380px){.tabs:has([data-act="tab:layout"]){gap:9px}.layoutLabel .tile{display:none!important}}
+</style></head>
+<body>
+<div id="app"></div><dialog id="modal"></dialog><div role="status" id="toast"></div>
+<script>
+
+"use strict";
+const icons={
+ folder:"M3 5h7l2 3h9v12H3z",
+ pages:"M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+ db:"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0",
+ media:"M3 4h18v16H3z M3 17l6-6 6 6 M13 15l4-4 4 4 M14 8h.2",
+ settings:"M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11 M9 4h4v4H9z M14 10h4v4h-4z M6 16h4v4H6z",
+ home:"M3 10l9-7 9 7v10h-6v-7H9v7H3z",page:"M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6m-6 4h5",blog:"M3 5h14v14a2 2 0 0 0 4 0V9h-4 M19 21H5a2 2 0 0 1-2-2z M7 9h6m-6 4h6m-6 4h3",
+ people:"M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2 M17 5q6 3 0 6m1 4q4 1 3 6",profile:"M15 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M6 19a6 6 0 0 1 12 0 M3 3h18v18H3z",
+ save:"M4 3h13l4 4v14H3V3z M8 3v6h8V3 M8 21v-8h8v8",up:"M12 17V4m-6 6 6-6 6 6M4 16v5h16v-5",trash:"M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15M10 10v7m4-7v7",
+ right:"M9 6l6 6-6 6",down:"M6 9l6 6 6-6",menu:"M3 5h18M3 12h18M3 19h18",search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",plus:"M5 12h14M12 5v14",x:"M6 6l12 12M18 6 6 18",
+ lock:"M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3",blocks:"M3 4h18v6H3z M3 14h8v6H3z M15 14h6v6h-6z",eye:"M2 12Q12-3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+ desktop:"M3 4h18v13H3z M12 17v4m-4 0h8",phone:"M6 2h12v20H6z M11 18h2",edit:"M4 16 17 3l4 4L8 20l-5 1z M14 6l4 4",text:"M4 7V4h16v3M12 4v16m-4 0h8",stats:"M4 20V10h3v10z M11 20V4h3v16z M18 20v-7h3v7z",
+ link:"M10 14l4-4 M9 8l3-3a5 5 0 0 1 7 7l-3 3 M15 16l-3 3a5 5 0 0 1-7-7l3-3",code:"M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 3l-4 18",undo:"M4 5v6h6M4 11a8 8 0 1 1 2 7",check:"M4 12l5 5L20 6"
+};
+const I=(name,size=17)=>name?`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`:"";
+const $=s=>document.querySelector(s), clone=x=>JSON.parse(JSON.stringify(x)), eq=(x,y)=>JSON.stringify(x,ordered)===JSON.stringify(y,ordered);
+function ordered(k,x){return x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a.localeCompare(b))):x}
+const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+const btn=(label,action,icon='',cls='',title='')=>`<button type="button" class="${cls}" data-act="${action}" ${title?`aria-label="${esc(title)}" title="${esc(title)}"`:''}>${I(icon)}${label}</button>`;
+const tag=(s,c='')=>`<span class="tag ${c}">${s}</span>`, opts=(items,val)=>items.map(([v,s])=>`<option value="${esc(v)}" ${String(v)===String(val)?'selected':''}>${esc(s)}</option>`).join('');
+const field=(label,name,v='',type='text',extra='')=>`<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(v)}" ${extra}></label>`;
+const select=(label,name,items,v)=>`<label>${esc(label)}<select name="${name}">${opts(items,v)}</select></label>`;
+const area=(label,name,val,rows=3)=>`<label>${esc(label)}<textarea name="${name}" rows="${rows}">${esc(val)}</textarea></label>`;
+const search=(label,id)=>`<div class="search">${I('search',16)}<input id="${id}" type="search" placeholder="${label}" aria-label="${label}"></div>`;
+const positions=['Forward','Midfielder','Defender','Goalkeeper'].map(v=>[v,v]);
+const seed=[
+ ['Maya Ortiz','Forward',10,24,16,7,'San Diego, CA','Maya leads the front line with quick runs behind the defense. A product of the Portside academy, she made her first-team debut in 2022.'],
+ ['Nia Brooks','Midfielder',8,22,6,11,'Atlanta, GA','Nia sets the tempo in midfield. She joined Portside after two seasons in Atlanta and captains the team.'],
+ ['Leila Chen','Defender',4,23,1,3,'Oakland, CA','A left-footed center back, Leila reads the game early and starts attacks from deep.'],
+ ['Ada King','Goalkeeper',1,24,0,1,'Seattle, WA','Ada joined the club in 2024. Her distribution helps Portside build from the back.'],
+ ['June Park','Forward',17,12,5,2,'Portland, OR','June brings speed to the right wing and scored twice on her home debut.'],
+ ['Sofia Ellis','Midfielder',21,0,0,0,'Austin, TX','Sofia joined Portside this summer after four years of college soccer in Austin.']
+];
+const slugify=s=>s.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const people=seed.map(([name,pos,no,apps,goals,assists,town,bio],id)=>{
+ const draft={name,pos,no,apps,goals,assists,town,bio,slug:slugify(name),kit:id};
+ const live=id===5?null:clone(draft);
+ if(id===1) live.goals=5;
+ return {id,draft,live};
+});
+const assets=people.map(({draft:p})=>({name:`Kit ${p.no}`,alt:`${p.name}’s Portside jersey`,number:p.no,original:`${p.name}’s Portside jersey`}));
+const fields=[
+ {key:'name',label:'Name',type:'Text',required:true,maxLength:44},
+ {key:'slug',label:'URL slug',type:'Slug',required:true,maxLength:70},
+ {key:'pos',label:'Position',type:'Choice',required:true,options:positions},
+ {key:'no',label:'Jersey number',type:'Number',required:true,min:0,max:99},
+ {key:'town',label:'Hometown',type:'Text',maxLength:45},
+ {key:'kit',label:'Jersey artwork',type:'Media',required:true},
+ ...[['apps','Appearances'],['goals','Goals'],['assists','Assists']].map(([key,label])=>({key,label,type:'Number',required:true,min:0,max:9999})),
+ {key:'bio',label:'Biography',type:'Long text'}
+].map(f=>({...f,locked:true}));
+let nextBlockId=0;
+const searchScopes={site:'Whole site',pages:'Pages only',players:'Players only'};
+const widgetTypes={
+ brand:['Site identity','home','Club crest and name','teal'],
+ navigation:['Menu','menu','Choose a menu from the content tree',''],
+ search:['Search','search','Find pages or players','blue'],
+ links:['Quick links','link','Choose destination pages',''],
+ related:['Related players','people','A list from the roster','teal'],
+ feature:['Featured player','profile','Choose a player and show their kit','gold'],
+ note:['Text callout','text','A heading and a short message','blue'],
+ planner:['Team Planner','code','App shortcut for coaches','teal'],
+ copyright:['Copyright','text','Season and site name','gold']
+};
+const freshWidgets=items=>items.map(b=>({...clone(b),id:++nextBlockId}));
+const siteSearch={kind:'search',heading:'Search the site',scope:'site',audience:'0'};
+const menuBlock=menu=>({kind:'navigation',menu,audience:'0'});
+// A section type defines presentation and blocks. Its instance chooses a position.
+const positionsForLayout={before:'Above content',beside:'Beside content',after:'Below content'};
+const menuStyles={header:'Dropdown',sidebar:'List',footer:'Inline'};
+const panelKinds=['search','navigation','links','related','feature','note','planner'];
+const sectionTypes={
+ bar:{name:'Navigation bar',css:'siteHead',style:'header',kinds:['brand','navigation','search','note','planner'],position:'before',defaults:()=>[{kind:'brand',audience:'0'},menuBlock('mainNav'),siteSearch]},
+ announcement:{name:'Announcement',css:'siteNotice',style:'sidebar',kinds:['note','navigation','links','planner'],position:'before',defaults:()=>[{kind:'note',heading:'Match day',body:'Gates open one hour before kickoff.',audience:'0'}]},
+ panel:{name:'Content panel',css:'siteSide',style:'sidebar',kinds:panelKinds,position:'beside',defaults:()=>[siteSearch]},
+ cards:{name:'Card grid',css:'siteSide siteCards',style:'sidebar',kinds:panelKinds,position:'after',defaults:()=>[{kind:'related',heading:'Meet the squad',match:'any',count:'3',audience:'0'}]},
+ strip:{name:'Link strip',css:'siteFoot',style:'footer',kinds:['brand','navigation','links','note','search','planner','copyright'],position:'after',defaults:()=>[menuBlock('footerNav'),{kind:'copyright',audience:'0'}]}
+};
+let nextSection=0,expandedSection='';
+function newSection(type,title,blocks=sectionTypes[type].defaults()){
+ return {type,title,blocks:freshWidgets(blocks),position:sectionTypes[type].position,rank:0,scope:'branch'};
+}
+function setupSections(id){
+ const sections={};
+ if(id==='home'){
+  sections.mast=newSection('bar','Club header');
+  sections.tools=newSection('panel','Sidebar',[siteSearch,{kind:'links',heading:'Explore the club',links:['roster','schedule','news','visit'],audience:'0'}]);
+  sections.links=newSection('strip','Club footer');
+ }
+ if(id==='profile'||id==='hub')sections.tools=newSection('panel','Sidebar',[siteSearch,id==='profile'
+  ?{kind:'related',heading:'More players',match:'any',count:'3',audience:'0'}
+  :{kind:'planner',heading:'Team Planner',audience:'2'}]);
+ if(id==='planner')sections.tools={hidden:true,title:'Sidebar',scope:'branch'};
+ return {sections};
+}
+// Traverse root first. A page-only change is skipped entirely when resolving a descendant.
+function resolveSections(target,mode='live',publication=null,skipSelf=false){
+ const chain=[],seen=new Set(),items=new Map();
+ for(let node=target;node&&!seen.has(node.id);node=getPage(parentOf(node))){
+  seen.add(node.id);chain.unshift(node);
+ }
+ for(const node of chain){
+  const self=node===target;
+  if(self&&skipSelf)continue;
+  const rev=node===publication||mode==='draft'||(self&&mode==='pageOnly')?node.work:node.live;
+  for(const [id,item] of Object.entries(rev?.sections||{})){
+   if(!self&&item.scope==='page')continue;
+   if(item.hidden)items.delete(id);
+   else items.set(id,{...item,id,owner:node.id});
+  }
+ }
+ const order=Object.keys(positionsForLayout);
+ return [...items.values()].sort((a,b)=>order.indexOf(a.position)-order.indexOf(b.position)||a.rank-b.rank||a.id.localeCompare(b.id));
+}
+function affectedPages(p){
+ return pages.filter(q=>q!==p&&q.live&&!q.deleted&&!eq(resolveSections(q),resolveSections(q,'live',p)));
+}
+function layoutImpact(p){
+ if(eq(p.live?.sections,p.work.sections))return '';
+ const affected=affectedPages(p);
+ return `<div class="caption">${I('link')}<div><b>Layout changes</b><br>${affected.length?'Also updates '+affected.length+' published '+(affected.length===1?'page':'pages')+' · '+affected.map(q=>esc(q.live.title)+(q.id==='profile'?' (all profiles)':'')).join(', '):'No other published pages change.'}</div></div>`;
+}
+function parentSections(mode='live'){return resolveSections(page(),mode,null,true)}
+function copySection(id){
+ const source=parentSections().find(s=>s.id===id);
+ if(!source)return;
+ const {id:instance,owner,...data}=source;
+ page().work.sections[id]={...data,blocks:freshWidgets(data.blocks)};
+ expandedSection=id;perspective='draft';
+}
+function sectionForm(id){
+ const s=page().work.sections[id],type=s?.type||'announcement';
+ const def=sectionTypes[type];
+ const body=(s?`<div class="caption">${I('blocks')}${def.name}</div>`:select('Section type','type',Object.entries(sectionTypes).map(([k,d])=>[k,d.name]),type))+
+ field('Section name','title',s?.title||def.name,'text','required maxlength="48"')+
+ select('Position','position',Object.entries(positionsForLayout),s?.position||def.position)+
+ select('Apply to','scope',[['branch','This page and descendants'],['page','This page only']],s?.scope||'branch')+
+ '<small>Section names appear in the editor. Visitors see the blocks inside each section.</small>';
+ form(s?'Section settings':'Add section',body,s?'Apply':'Add section',v=>{
+  v.title=v.title.trim();
+  if(!v.title)return 'Enter a section name.';
+  const data=s||newSection(v.type,v.title);
+  if(!s||data.position!==v.position){
+   const others=resolveSections(page(),'draft').filter(x=>x.position===v.position&&x.id!==id);
+   data.rank=(others.at(-1)?.rank??-1)+1;
+  }
+  const key=id||'section'+(++nextSection);
+  page().work.sections[key]=Object.assign(data,v);expandedSection=key;perspective='draft';
+ });
+ if(!s){
+  const controls=modal.querySelector('form').elements;
+  controls.type.onchange=()=>{
+   const d=sectionTypes[controls.type.value];
+   if(Object.values(sectionTypes).some(x=>x.name===controls.title.value))controls.title.value=d.name;
+   controls.position.value=d.position;
+  };
+ }
+}
+function describeWidget(b){
+ if(b.kind==='navigation')return menuById(b.menu)?.draft.title||'Choose menu';
+ if(b.kind==='brand')return b.heading||settings.club;
+ if(b.kind==='copyright')return `© ${settings.season} ${b.heading||settings.club}`;
+ if(b.kind==='search')return searchScopes[b.scope];
+ if(b.kind==='links')return `${b.links.length} selected pages`;
+ if(b.kind==='related')return b.match==='same'?'Same position':`Up to ${b.count} players`;
+ if(b.kind==='feature')return people.find(x=>x.id===+b.player)?.draft.name||'No player';
+ return b.heading;
+}
+function blockRows(key,list){
+ return `${list.map((b,i)=>{
+  const [name,icon,,color]=widgetTypes[b.kind];
+  const move=(dir,disabled)=>`<button type="button" class="icon sideMove ${dir}" data-act="${dir}:${key}:${b.id}" aria-label="Move ${name} ${dir}" title="Move ${dir}" ${disabled?'disabled':''}>${I('down',15)}</button>`;
+  return `<div class="widgetRow"><button type="button" data-act="widget:${key}:${b.id}" class="widgetInfo"><span class="tile ${color}">${I(icon,18)}</span><span class="grow"><b class="truncate">${name}</b><small class="truncate">${esc(describeWidget(b))}${+b.audience>0?' · '+accessLabels[b.audience]:''}</small></span>${I('edit',14)}</button>
+  <div class="row">${b.kind==='navigation'?btn('','openMenu:'+b.menu,'pages','icon','Edit menu items in '+describeWidget(b)):''}${move('up',i===0)}${move('down',i===list.length-1)}</div></div>`}).join('')}
+ ${list.length<5?btn('Add block','addWidget:'+key,'plus','dashed'):''}`;
+}
+function sectionCard(item,siblings,index){
+ const {id,type,title,owner,blocks,scope}=item,local=owner===pageId,open=expandedSection===id;
+ const inherited=parentSections().find(s=>s.id===id);
+ const pending=!local&&!eq(inherited,item);
+ const status=local?(scope==='page'?'Page only':inherited?'Override':'Local'):'From '+getPage(owner).work.title;
+ const move=(dir,disabled)=>`<button class="icon sideMove ${dir}" data-act="shift:${id}:${dir}" aria-label="Move ${esc(title)} ${dir}" ${disabled?'disabled':''}>${I('down',15)}</button>`;
+ const head=`<button class="layoutLabel" data-act="expandSection:${id}" aria-expanded="${open}">
+ <span class="tile ${local?'':'blue'}">${I(local?'blocks':'link',16)}</span>
+ <span class="grow"><b>${esc(title)}</b><small>${sectionTypes[type].name} · ${blocks.length} ${blocks.length===1?'block':'blocks'}</small></span>
+ <span class="layoutSource ${local?'local':''}">${esc(status)}</span>${I('down',15)}</button>`;
+ if(!open)return `<div class="layoutCard">${head}</div>`;
+ const info=local?`<div class="line wrap"><small>${scope==='page'?'This page only':'This page and descendants'}</small><div class="row">${move('up',!index)}${move('down',index===siblings.length-1)}${btn('Settings','sectionSettings:'+id,'settings','link','Section settings')}</div></div>
+ ${blockRows(id,blocks)}
+ <div class="row wrap">${btn(inherited?'Restore inheritance':'Remove section','resetSection:'+id,inherited?'undo':'trash',inherited?'link':'link danger')}</div>`:
+ `<p class="sideHelp">Inherited from <b>${esc(getPage(owner).work.title)}</b>. ${pending?'This includes unpublished changes. '+(inherited?'Customize starts with the published version.':'Publish the source page to customize this section.'):'Customize to edit a copy here. Other sections keep following their source.'}</p>
+ <div class="blockSummary">${blocks.map(b=>`<div>${I(widgetTypes[b.kind][1],15)}<span class="truncate">${widgetTypes[b.kind][0]} · ${esc(describeWidget(b))}</span></div>`).join('')||'Empty section'}</div>
+ <div class="row wrap">${inherited?btn('Customize','customize:'+id,'edit','btn'):''}${btn('Hide','hideSection:'+id,'','btn')}${btn('Open source','openSource:'+owner+':'+id,'right','link')}</div>`;
+ return `<div class="layoutCard expanded">${head}<div class="layoutDetails">${info}</div></div>`;
+}
+function layoutEditor(w){
+ const p=page(),parent=getPage(parentOf(p)),items=resolveSections(p,'draft');
+ const hidden=Object.entries(w.sections).filter(([,s])=>s.hidden);
+ const changes=p.live&&!eq(w.sections,p.live.sections);
+ const affected=changes?affectedPages(p):[];
+ return `<div class="editor layoutEditor"><div class="line wrap"><h2>Page layout</h2>${btn('Add section','addSection','plus','btn')}</div>
+ <p class="muted">${parent?'Defaults come from '+esc(parent.work.title)+'. Customize any section or add your own.':'Home sets the default layout for the site.'}</p>
+ ${changes?`<div class="layoutPending"><span>${affected.length?`Also affects ${affected.length} published ${affected.length===1?'page':'pages'}`:p.id==='profile'?'All published profiles change':'Only this page changes'}</span>${btn('Publish layout','publishLayout','up','link')}</div>`:''}
+ ${Object.entries(positionsForLayout).map(([position,label])=>{
+   const group=items.filter(s=>s.position===position);
+   return group.length?`<h3 class="upper">${label}</h3>${group.map((s,i)=>sectionCard(s,group,i)).join('')}`:'';
+ }).join('')}
+ ${!items.length?'<p class="empty">Only the page content is visible. Add a section to get started.</p>':''}
+ ${hidden.length?'<h3 class="upper">Hidden here</h3>'+hidden.map(([id,s])=>`<div class="layoutCard line"><span>${esc(s.title)}<small>${s.scope==='page'?'This page only':'This page and descendants'}</small></span>${btn('Restore','resetSection:'+id,'undo','link')}</div>`).join(''):''}
+ <p class="note">Draft includes parent drafts. Page only shows published parent sections.</p></div>`;
+}
+function layoutAction(a,id,arg){
+ const p=page(),changes=p.work.sections,list=resolveSections(p,'draft'),item=list.find(s=>s.id===id);
+ switch(a){
+ case 'addSection':return sectionForm();
+ case 'sectionSettings':return sectionForm(id);
+ case 'expandSection':expandedSection=expandedSection===id?'':id;render();return;
+ case 'openSource':changePage(id);tab='layout';expandedSection=arg;render();return;
+ case 'shift':{
+  const group=list.filter(x=>x.position===item.position),dir=arg==='up'?-1:1,i=group.indexOf(item)+dir;
+  if(!group[i])return;
+  changes[id].rank=group[i+dir]?(group[i].rank+group[i+dir].rank)/2:group[i].rank+dir;
+  break;
+ }
+ case 'customize':copySection(id);break;
+ case 'editInherited':{
+  const base=parentSections().find(s=>s.id===id);
+  if(!base)return info('Inherited draft','<p>Publish the source layout before making a local copy.</p>');
+  return form('Customize '+item.title+'?',`<p>Start with the published version from ${esc(getPage(base.owner).live.title)}. This section will follow your local copy. Its menu links still use the selected menu.</p>`,'Customize',()=>{copySection(id);tab='layout';visualMode=false});
+ }
+ case 'hideSection':
+  return form('Hide '+item.title+'?',select('Hide on','scope',[['branch','This page and descendants'],['page','This page only']],'branch')+'<small>Restore inheritance at any time.</small>','Hide section',v=>{
+   changes[id]={title:item.title,hidden:true,scope:v.scope};perspective='draft';expandedSection='';
+  });
+ case 'resetSection':{
+  if(changes[id].hidden){delete changes[id];expandedSection=id;break}
+  const restore=parentSections().some(s=>s.id===id);
+  return form(restore?'Restore inheritance?':'Remove section?',`<p>Discard the local blocks in ${esc(item.title)}. ${restore?'This page will follow the parent again.':'Referenced menus and records stay intact.'}</p>`,restore?'Restore inheritance':'Remove section',()=>{
+   delete changes[id];perspective='draft';expandedSection=restore?id:'';
+  },'',true);
+ }
+ case 'publishLayout':
+  return form('Publish layout?',`<p>Publish all layout changes on <b>${esc(p.live.title)}</b>${p.id==='profile'?' across all published profiles':''}. Page content, access, menus and ancestor drafts stay unchanged.</p>${layoutImpact(p)}`,'Publish layout',()=>{
+   p.live.sections=clone(changes);p.saved.sections=clone(changes);perspective='live';visualMode=false;toast('Layout published in the demo.');
+  });
+ }
+ perspective='draft';render();
+}
+function widgetPicker(key){
+ const item=page().work.sections[key],list=item.blocks;
+ const choices=sectionTypes[item.type].kinds.filter(kind=>!['search','planner','brand','copyright'].includes(kind)||!list.some(b=>b.kind===kind));
+ modal.innerHTML=`<div class="line"><h2 id="modalTitle">Add block</h2>${btn('','close','x','icon','Close')}</div><div class="widgetPicker"><small>${esc(item.title)} · ${esc(page().work.title)}</small>${choices.map(kind=>{
+  const [name,ic,detail,color]=widgetTypes[kind];
+  return `<button type="button" class="block" data-act="widgetNew:${key}:${kind}"><span class="tile ${color}">${I(ic,19)}</span><span class="grow"><b>${name}</b><small>${detail}</small></span>${I('right',16)}</button>`;
+ }).join('')}</div>`;
+ modal.setAttribute('aria-labelledby','modalTitle');modal.showModal();modal.scrollTop=0;
+}
+function screenWidget(key,id,kind){
+ const w=page().work,list=w.sections[key].blocks,old=list.find(b=>b.id===+id);
+ if(!old&&!kind)return;
+ const b=old??{kind},[type]=widgetTypes[b.kind];
+ const owner=esc(w.sections[key].title)+' · '+(w.sections[key].scope==='page'?'This page only':'This page and descendants');
+ let body=`<div class="caption">${I('blocks')}${owner}</div>`;
+ if(b.kind==='navigation'){
+  body+=select('Menu', 'menu',menus.filter(m=>m.live).map(m=>[m.id,m.draft.title]),b.menu)+'<small>Choose a published menu. Create more using Add content → Menu. All placements use the same menu items.</small>';
+ }else if(['brand','copyright'].includes(b.kind)){
+  body+=field('Display name (optional)','heading',b.heading||'','text','maxlength="56"')+'<small>Leave blank to use the club name from Settings.</small>';
+ }else body+=field('Heading','heading',b.heading||type,'text','required maxlength="56"');
+ let eligible=[];
+ switch(b.kind){
+  case 'search':body+=select('Search scope','scope',Object.entries(searchScopes),b.scope||'site')+'<small>Search uses published content the current website visitor can open.</small>';break;
+  case 'links':
+   eligible=pages.filter(p=>!p.deleted&&p.id!=='profile');
+   body+=`<fieldset class="linkPicker"><legend>Choose pages</legend>${eligible.map(p=>`<label class="checkLine"><input name="link_${p.id}" type="checkbox" ${b.links?.includes(p.id)?'checked':''}>${esc(p.work.title)}${p.live?'':' (draft)'}</label>`).join('')}</fieldset><small>Only published destinations visible to the visitor appear.</small>`;break;
+  case 'related':
+   if(pageId==='profile')body+=select('Show','match',[['any','Other players'],['same','Same position as current player']],b.match||'any');
+   body+=select('Maximum players','count',[[1,1],[2,2],[3,3],[4,4],[5,5]],b.count||3)+'<small>Shows published players and excludes the current profile. Empty results hide the block.</small>';break;
+  case 'feature':body+=select('Player','player',people.map(x=>[x.id,x.draft.name+(x.live?'':' (draft only)')]),b.player??0)+'<small>The block appears once the selected profile is published and accessible.</small>';break;
+  case 'note':body+=area('Message','body',b.body||'',3);break;
+  case 'planner':body+='<p class="muted">Only coaches can see this link. Disabling the app also hides the block.</p>';break;
+ }
+ if(b.kind!=='planner')body+=select('Visible to','audience',[['0','Everyone with page access'],['1','Signed-in members'],['2','Coaches']],b.audience||'0');
+ form(type,body,old?'Apply':'Add block',v=>{
+  if(b.kind==='navigation'){
+   if(!menuById(v.menu)?.live)return 'Publish a menu first.';
+  }else{
+   v.heading=v.heading.trim();
+   if(!v.heading&&!['brand','copyright'].includes(b.kind))return 'Enter a heading.';
+  }
+  if(b.kind==='note'&&!v.body.trim())return 'Enter a message.';
+  if(b.kind==='links'){
+   v.links=eligible.filter(p=>v['link_'+p.id]).map(p=>p.id);
+   if(!v.links.length)return 'Choose at least one page.';
+   for(const p of eligible)delete v['link_'+p.id];
+  }
+  if(b.kind==='planner')v.audience='2';
+  if(old)Object.assign(old,v);else list.push({...v,kind,id:++nextBlockId});
+  perspective='draft';
+ },(old?btn('Remove','widgetRemove:'+key+':'+old.id,'trash','danger'):'')+(old?.kind==='navigation'?btn('Edit menu items','openMenu:'+old.menu,'pages','link'):''));
+}
+function manageWidgets(a,key,arg){
+ const list=page().work.sections[key].blocks,i=list.findIndex(b=>b.id===+arg);
+ switch(a){
+  case 'addWidget':return widgetPicker(key);
+  case 'widgetNew':modal.close();return screenWidget(key,null,arg);
+  case 'widget':return screenWidget(key,arg);
+  case 'widgetRemove':if(i<0)return;modal.close();list.splice(i,1);break;
+  case 'up':case 'down':{
+   const to=i+(a==='up'?-1:1);if(i<0||to<0||to>=list.length)return;
+   [list[i],list[to]]=[list[to],list[i]];break;
+  }
+ }
+ perspective='draft';render();
+ if(a==='up'||a==='down')document.querySelector(`[data-act="widget:${key}:${arg}"]`)?.focus({preventScroll:true});
+}
+
+
+// Content definitions control placement. Only routable types enter the website route table.
+const contentTypes={
+ home:{name:'Home',routable:true,children:['page','roster','menu']},
+ page:{name:'Page',routable:true,children:['page','menu']},
+ roster:{name:'Roster',routable:true,children:['profile','menu']},
+ profile:{name:'Dynamic page',routable:true,children:[]},
+ hub:{name:'Member hub',routable:true,children:['planner','page','menu']},
+ planner:{name:'App',routable:true,children:[]},
+ menu:{name:'Menu',routable:false,children:['menuItem']},
+ menuItem:{name:'Menu item',routable:false,children:['menuItem']}
+};
+const canContain=(node,type)=>contentTypes[node.type].children.includes(type);
+let menuSerial=0;
+function menuItem(parent,label,target){
+ return {id:'item'+(++menuSerial),type:'menuItem',parent,label,target};
+}
+function createMenu(id,title,parent,items=[]){
+ const draft={title,parent,items};
+ return {id,type:'menu',draft,live:items.length?clone(draft):null};
+}
+const clubGroup=menuItem('mainNav','Club','group');
+const teamLink=menuItem('mainNav','Players','roster');
+const memberLink=menuItem('mainNav','Members','hub');
+const menus=[
+ createMenu('mainNav','Main navigation','home',[
+  clubGroup,menuItem(clubGroup.id,'Our club','club'),menuItem(clubGroup.id,'Visit us','visit'),
+  teamLink,menuItem(teamLink.id,'Maya Ortiz','person-0'),menuItem(teamLink.id,'Nia Brooks','person-1'),
+  menuItem('mainNav','Fixtures','schedule'),menuItem('mainNav','News','news'),memberLink,menuItem(memberLink.id,'Team Planner','planner')
+ ]),
+ createMenu('footerNav','Footer links','club',[
+  menuItem('footerNav','About us','club'),menuItem('footerNav','Roster','roster'),menuItem('footerNav','Directions','visit')
+ ])
+];
+const menuById=id=>menus.find(m=>m.id===id);
+let activeMenu=null,menuMode='draft',menuPlacement='header';
+const expandedMenus=new Set();
+const menuParents=()=>pages.filter(p=>!p.deleted&&canContain(p,'menu'));
+const menuChildren=(revision,id)=>revision.items.filter(i=>i.parent===id);
+function descendants(revision,id){
+ return menuChildren(revision,id).flatMap(i=>[i,...descendants(revision,i.id)]);
+}
+function menuUsage(menu){
+ const result=[];
+ for(const [type,def] of Object.entries(sectionTypes)){
+  const uses=pages.filter(p=>!p.deleted&&p.live&&resolveSections(p).some(s=>s.type===type&&s.blocks.some(b=>b.kind==='navigation'&&b.menu===menu.id)));
+  if(uses.length)result.push(`${def.name} · ${uses.length} published ${uses.length===1?'page':'pages'}`);
+ }
+ return result;
+}
+function targetInfo(target){
+ if(target==='group')return {label:'Group without a link',available:true,icon:'folder'};
+ const record=target.startsWith('person-')?people.find(p=>p.id===Number(target.slice(7))):null;
+ const page=getPage(record?'profile':target);
+ const available=mayVisit(page)&&(!record||!!record.live);
+ return {label:record?record.draft.name:page?.work.title||'Missing target',icon:page?.icon||'link',available,
+  status:!page||page.deleted?'In Trash':!page.live||record&&!record.live?'Draft only':!available?'Restricted':'',
+  path:page?.path.replace('{slug}',record?.live?.slug||record?.draft?.slug||'')};
+}
+function openMenu(id){
+ if(modal.open){id=modal.querySelector('select[name=menu]')?.value||id;modal.close()}
+ activeMenu=id;section='pages';trash=false;visualMode=false;beforeVisit=null;
+ expandedMenus.add(id);menuMode='draft';
+ const placement=pages.filter(p=>p.live&&!p.deleted).flatMap(p=>resolveSections(p)).find(s=>s.blocks.some(b=>b.kind==='navigation'&&b.menu===id));
+ menuPlacement=placement?sectionTypes[placement.type].style:'header';
+ if(menuById(id).draft.parent==='roster')collapsed=false;
+ render();
+}
+function menuTreeFor(page){
+ function branch(m,parent){
+  return menuChildren(m.draft,parent).map(item=>`<div class="tree menuChild" data-tree="${esc(item.label)}">${btn(`<span class="truncate">${esc(item.label)}</span>`,'editItem:'+m.id+':'+item.id,item.target==='group'?'folder':'link')}</div>${menuChildren(m.draft,item.id).length?`<div class="nest">${branch(m,item.id)}</div>`:''}`).join('');
+ }
+ return menus.filter(m=>m.draft.parent===page.id).map(m=>{
+  const open=expandedMenus.has(m.id),title=esc(m.draft.title);
+  return `<div class="nest menuBranch" data-parent="${page.id}" ${page.id==='roster'&&collapsed?'hidden':''}><div class="tree ${m.id===activeMenu?'on':''}" data-tree="${title}"><button class="caret ${open?'':'closed'}" data-act="expandMenu:${m.id}" aria-label="Toggle ${title}" aria-expanded="${open}">${I('down',13)}</button>${btn(`<span class="truncate">${title}</span>${eq(m.live,m.draft)?'':'<i class="dot" title="Menu draft"></i>'}`,'openMenu:'+m.id,'menu','',m.draft.title)}</div>
+   <div class="nest menuChildren" ${open?'':'hidden'}>${branch(m,m.id)}<div class="tree">${btn('Add item','addItem:'+m.id+':'+m.id,'plus','link','Add item to '+m.draft.title)}</div></div></div>`;
+ }).join('');
+}
+function contentPicker(){
+ const choices=[
+  ['addPage','page','Page','Website content with its own URL'],
+  ['newMenu','menu','Menu','An ordered set of links, placed under an allowed parent'],
+  ['pickMenu','link','Menu item','A link or group in an existing menu']
+ ];
+ modal.innerHTML=`<div class="line"><h2 id="modalTitle">Add content</h2>${btn('','close','x','icon','Close')}</div><div class="widgetPicker">${choices.map(([act,icon,title,detail])=>`<button type="button" class="block" data-act="${act}"><span class="tile">${I(icon)}</span><span class="grow"><b>${title}</b><small>${detail}</small></span>${I('right')}</button>`).join('')}</div>`;
+ modal.setAttribute('aria-labelledby','modalTitle');modal.showModal();modal.scrollTop=0;
+}
+function menuProperties(menu){
+ const parents=menuParents();
+ const revision=menu?.draft;
+ const parent=revision?.parent||menuById(activeMenu)?.draft.parent||(parents.some(p=>p.id===pageId)?pageId:'home');
+ form(menu?'Menu properties':'Add menu',field('Menu name','title',revision?.title,'text','required maxlength="48"')+
+  select('Parent in content tree','parent',parents.map(p=>[p.id,p.work.title]),parent)+
+  '<small>Only types that allow menus are listed. The menu inherits access from its parent. Choose where it appears with a Menu block.</small>',
+  menu?'Apply':'Create menu',v=>{
+   v.title=v.title.trim();
+   if(!v.title||menus.some(x=>x!==menu&&x.draft.title.toLowerCase()===v.title.toLowerCase()))return 'Choose a unique menu name.';
+   if(!parents.some(p=>p.id===v.parent))return 'Choose a valid parent.';
+   if(menu)Object.assign(menu.draft,v);
+   else{menu=createMenu('nav'+(++menuSerial),v.title,v.parent);menus.push(menu)}
+   activeMenu=menu.id;trash=false;expandedMenus.add(menu.id);menuMode='draft';collapsed=false;
+   if(!menu.live)menuPlacement='header';
+  });
+}
+function menuItemForm(menu,itemId,parent){
+ const rev=menu.draft,old=rev.items.find(i=>i.id===itemId);
+ const excluded=new Set(old?[old,...descendants(rev,old.id)].map(i=>i.id):[]);
+ const parents=[[menu.id,rev.title+' · Top level']];
+ function collect(id,prefix){
+  for(const node of menuChildren(rev,id)){
+   if(excluded.has(node.id)||!canContain(node,'menuItem'))continue;
+   parents.push([node.id,prefix+node.label]);collect(node.id,prefix+node.label+' / ');
+  }
+ }
+ collect(menu.id,'');
+ const current=old?.target||'home';
+ const choices=pages.filter(p=>p.type!=='profile'&&(!p.deleted||current===p.id)).map(p=>[p.id,p.work.title+(p.deleted?' (in Trash)':!p.live?' (draft only)':'')]);
+ const records=people.map(r=>['person-'+r.id,r.draft.name+(!r.live?' (draft only)':'')]);
+ const body=`<div class="caption">${I('menu')}<span>${esc(rev.title)} · Menu item</span></div>`+
+  field('Link label','label',old?.label,'text','required maxlength="50"')+select('Parent item','parent',parents,old?.parent||parent)+
+  `<label>Destination<select name="target">${opts([['group','Group without a link']],current)}<optgroup label="Pages and apps">${opts(choices,current)}</optgroup><optgroup label="Player profiles">${opts(records,current)}</optgroup></select></label>
+  <small>The label belongs to this menu. Private and unpublished destinations stay hidden until the visitor has access. Groups need at least one visible child.</small>`;
+ form(old?'Edit menu item':'Add menu item',body,old?'Apply':'Add item',v=>{
+  v.label=v.label.trim();
+  if(!v.label)return 'Enter a label.';
+  if(!parents.some(([id])=>id===v.parent))return 'Choose a parent outside this branch.';
+  if(old)Object.assign(old,v);
+  else rev.items.push(menuItem(v.parent,v.label,v.target));
+  menuMode='draft';expandedMenus.add(menu.id);
+ },old?btn('Remove','removeItem:'+old.id,'trash','danger'):'');
+}
+const pages=[
+ ['home','Home','/','home','Welcome to Portside','Follow our team, meet the players and get the latest news from the waterfront.'],
+ ['club','Our club','/club','page','Our club','We are a community soccer club on the waterfront.'],
+ ['roster','Players','/players','people','First team','Meet the Portside squad.'],
+ ['profile','Player profile','/players/{slug}','profile','Player profile',''],
+ ['schedule','Fixtures','/fixtures','page','Fixtures','See upcoming matches at Harbor Park.'],
+ ['news','News','/news','blog','Club news','The latest stories from the club.'],
+ ['hub','Member hub','/members','lock','Member hub','Welcome to the club. Our next members’ meeting is Saturday at Harbor Park.'],
+ ['planner','Team Planner','/members/planner','code','',''],
+ ['visit','Visit us','/visit','page','Harbor Park','The stadium is a short walk from the ferry terminal.']
+].map(([id,title,path,icon,heading,desc])=>{
+ let blocks=id==='profile'?[{kind:'stats',label:'Appearances, goals, assists'},{kind:'bio',heading:'About the player'}]:[{kind:'text',heading,body:desc}];
+ if(id==='roster') blocks.push({kind:'query',pos:'',sort:'no'});
+ if(id==='planner')blocks=[];
+ blocks.forEach(b=>b.id=++nextBlockId);
+ let saved={title,...setupSections(id),access:id==='hub'?1:0,desc:id==='profile'?'First-team player profile and season statistics.':desc,blocks};
+ return {id,type:contentTypes[id]?.routable?id:'page',icon,path,saved,work:clone(saved),live:clone(saved),deleted:false};
+});
+const kinds={hero:['Player banner','profile','Name, position, jersey & hometown',''],stats:['Season stats','stats','','teal'],bio:['Biography','text','Players · Biography','blue'],text:['Text','text','','blue'],query:['Player list','people','','teal'],extra:['Player field','db','','gold']};
+const settings={club:'Portside FC',season:'2026',site:'portside.example'};
+let section='pages',pageId='profile',player=0,tab=innerWidth<=1060?'preview':'content',perspective='draft',phone=false,drawer=false,collapsed=false,showFields=false,dbFilter='',term='',trash=false,settingsTab='club',toastTimer;
+const page=()=>pages.find(p=>p.id===pageId),person=()=>people.find(p=>p.id===player);
+const dirty=p=>!eq(p.work,p.saved), state=p=>!p.live?tag('Draft only','warn'):!eq(p.live,p.draft??p.saved)?tag('Draft changes','warn'):tag('Published','good');
+function toast(msg){clearTimeout(toastTimer);$('#toast').textContent=msg;toastTimer=setTimeout(()=>$('#toast').textContent='',3200)}
+function kit(id,number=assets[id].number,name){
+ const a=assets[id], dark=[1,3,4].includes(id), base=['#d6f785','#173b39','#e6ede6','#eeb876','#395284','#ceefab'][id], ink=dark&&id!==3?'#eeffbf':'#163c37';
+ return `<svg viewBox="0 0 210 205" role="img" aria-label="${esc(name&&a.alt===a.original?name+' · Jersey '+number:a.alt)}"><path fill="${base}" d="M69 13Q104 26 141 13L177 27L205 74L168 94L157 79L161 190Q107 203 49 190L53 79L42 94L5 74L33 27Z"/>
+ <path d="M69 13Q104 43 141 13Q106 20 69 13" fill="${ink}"/><path d="M34 28L61 63L51 138L53 78L42 94L5 74ZM177 27L151 64L158 117L157 79L168 94L205 74Z" fill="#092f2a" opacity=".12"/>
+ <path d="M36 28L67 16M175 28L144 16M9 68L45 88M165 88L201 68" stroke="${ink}" stroke-width="4"/>
+ <path d="M53 76L50 187Q99 199 159 187L157 79M59 37L77 52M151 37L132 53" stroke="#122929" opacity=".18" stroke-width="2" fill="none"/>
+ <path d="M66 49L71 185L77 188L75 60M141 41L124 184L136 188L142 91" fill="white" opacity=".10"/>
+ <g fill="${ink}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900"><text x="105" y="57" font-size="12" letter-spacing="2">PORTSIDE</text><text x="102" y="143" font-size="86" letter-spacing="-6" textLength="${number>9?94:47}" lengthAdjust="spacingAndGlyphs">${number}</text></g></svg>`;
+}
+// The identities below are fixtures for a local UX study. No credentials or tokens.
+const members=[
+ {id:'m1',name:'Alex Ellis',email:'alex@portside.example',coach:false,status:'active'},
+ {id:'m2',name:'Sam Rivera',email:'sam@portside.example',coach:true,status:'active'},
+ {id:'m3',name:'Jordan Davis',email:'jd@portside.example',coach:false,status:'active'}
+];
+const staff=[
+ {name:'Jordan Davis',email:'jd@portside.example',role:'Administrator'},
+ {name:'Priya Patel',email:'priya@portside.example',role:'Editor'}
+];
+let peopleTab='members', siteSession=null, signupOpen=true, plannerEnabled=true;
+const attendance=new Map();
+const getMember=id=>members.find(m=>m.id===id);
+const visitor=()=>members.find(m=>m.id===siteSession&&m.status==='active');
+const memberRole=m=>m.coach?'Coach':'Member';
+const getPage=id=>pages.find(p=>p.id===id);
+const privateArea=p=>p.id==='hub'||p.id==='planner';
+const parentOf=p=>p.parent??(p.id==='planner'?'hub':p.id==='profile'?'roster':p.id==='home'?null:'home');
+const accessLabels=['Everyone','Signed-in members','Coaches'];
+function ruleFor(p,mode){
+ // A page-only publish leaves every ancestor at its published revision.
+ let level=0;
+ for(let node=p;node;node=getPage(parentOf(node))){
+  const v=mode==='draft'||(mode==='pageOnly'&&node===p)?node.work:node.live;
+  if(!v||node.deleted)return null;
+  level=Math.max(level,v.access||0,node.id==='planner'?2:0);
+ }
+ return level;
+}
+function decision(p,mode){
+ const level=ruleFor(p,mode),who=visitor();
+ if(level===null||p.id==='planner'&&!plannerEnabled)return 'unavailable';
+ if(level>0&&!who)return 'login';
+ if(level===2&&!who?.coach)return 'denied';
+ return 'allow';
+}
+function accessView(p){
+ const parent=getPage(parentOf(p)),app=p.id==='planner';
+ const inherited=parent?ruleFor(parent,'live'):0,live=ruleFor(p,'live');
+ return `<div class="editor stack">
+ <h2>Website access</h2><p class="muted">Choose who can view this page. CMS editing permissions are managed separately.</p>
+ ${app?`<div class="caption">${I('lock')}Team Planner requires a coach account. Its developer set this rule for every app route.</div>`:
+ `<label>Page restriction<select id="accessRule">${opts([[0,'No added restriction'],[1,'Signed-in members'],[2,'Coaches only']],p.work.access??0)}</select></label>`}
+ <div class="rules">
+ ${parent?`<div class="line"><span>From ${esc(parent.live?.title||parent.work.title)}</span><b>${accessLabels[inherited]||'Unavailable'}</b></div>`:''}
+ <div class="line"><span>Published</span><b>${accessLabels[live]||'Unavailable'}</b></div>
+ <div class="line"><span>After publishing this page</span><b>${accessLabels[ruleFor(p,'pageOnly')]||'Unavailable'}</b></div></div>
+ <p class="muted">A child can add restrictions. It always keeps the requirements of its parent and any custom app. Use Preview to test with a demo member.</p>
+ <div class="row wrap">${btn('Test access','tab:preview','eye','btn')}${btn('Manage members','members','people','link')}</div></div>`;
+}
+function appDetails(){
+ return `<div class="editor stack"><div class="line"><h2>Team Planner</h2>${tag(plannerEnabled?'Enabled':'Disabled',plannerEnabled?'good':'warn')}</div>
+ <p class="muted">A custom app owns this route and its screens. The page supplies a menu entry, title and inherited access rules.</p>
+ <div class="rules"><div class="line"><span>Entry rule</span><b>Coaches</b></div><div class="line"><span>Provided by CMS</span><b>Member login, players, kits</b></div><div class="line"><span>Owned by app</span><b>Practice attendance</b></div></div>
+ <div class="caption">${I('code')}The app controls the main area. Choose Layout to edit the surrounding sections.</div>
+ <div class="row wrap">${btn('Manage app','apps','settings','btn')}${btn('Open preview','tab:preview','eye','link')}</div></div>`;
+}
+function accessBar(p,w){
+ if(!w||(!visitor()&&decision(p,perspective)!=='allow')||(!privateArea(p)&&!ruleFor(p,perspective)&&tab!=='access'&&!visitor()))return '';
+ const who=visitor();
+ return `<div class="line accountbar wrap"><div class="row">${I('profile')}<span>${who?`${esc(who.name)} · ${memberRole(who)}`:'Signed out of website'}</span></div>
+ <div class="row">${who?btn('Sign out','logout','','link'):btn('Sign in','login','','link')}${!who&&signupOpen?btn('Register','register','','link'):''}</div></div>`;
+}
+function gate(status,p){
+ if(status==='unavailable')return `<div class="gate">${I('lock',23)}<h3>Unavailable</h3><p>${p.id==='planner'&&!plannerEnabled?'Team Planner is disabled.':'This route or a parent has no published page.'}</p></div>`;
+ if(status==='login')return `<div class="gate">${I('lock',23)}<h3>Sign in to continue</h3><p>${ruleFor(p,perspective)===2?'You need a website account in the Coaches group.':'This area is for registered members.'}</p><div class="row wrap">${btn('Member sign in','login','profile','btn primary')}${signupOpen?btn('Create account','register','','btn'):''}</div><small>Demo accounts only. CMS sign-in is separate.</small></div>`;
+ return `<div class="gate">${I('lock',23)}<h3>Coach access required</h3><p>You’re signed in as ${esc(visitor()?.name)}. Only members of the Coaches group can enter.</p><div class="row wrap">${btn('Switch member','login','profile','btn')}${p.id==='planner'&&decision(getPage('hub'),perspective)==='allow'?btn('Member hub','openHub','','link'):''}</div></div>`;
+}
+function appScreen(){
+ const roster=people.filter(x=>x.live);
+ const present=roster.filter(x=>attendance.get(x.id)).length;
+ return `<div class="practice"><div class="line wrap"><div><div class="upper">Team Planner</div><h2>Practice attendance</h2></div>${tag(`${present} of ${roster.length} attending`,'good')}</div>
+ <p class="muted">Saturday · 10 AM · Harbor Park</p>
+ <div class="roll">${roster.map(({live:r,id})=>`<div class="line"><div class="row grow"><div class="jersey">${kit(r.kit,r.no,r.name)}</div><div class="grow"><b class="truncate">${esc(r.name)}</b><small>#${r.no} · ${esc(r.pos)}</small></div></div>${btn(attendance.get(id)?'Attending':'Mark in','attend:'+id,attendance.get(id)?'check':'plus',attendance.get(id)?'present':'btn')}</div>`).join('')}</div>
+ <small>Sample session · Attendance stays in this demo and never changes a player record.</small></div>`;
+}
+function portalLink(){
+ return `<div class="line wrap portalLink"><div><h3>Test coach access</h3><small>Demo · Try Team Planner as a member</small></div>${btn('Try app','openApp','right','btn')}</div>`;
+}
+function peopleView(){
+ const membersOpen=peopleTab==='members';
+ return `<div class="title"><div class="line wrap"><h1>People</h1>${btn('Test website login','openHub','eye','btn primary')}</div><p class="muted">Website membership and CMS access have separate sign-ins and permissions.</p></div>
+ <div class="tabs">${btn('Website members','members','people',membersOpen?'on':'')}${btn('CMS staff','staff','lock',membersOpen?'':'on')}</div>
+ <div class="pad stack directory">
+ ${membersOpen?`<div class="line wrap"><div><h2>Website members</h2><p class="muted">Registration is ${signupOpen?'open with email verification':'closed'}. New accounts start as members.</p></div>${btn('Registration settings','signup','settings','btn')}</div>
+ <div class="peopleList">${members.map(m=>`<div class="personRow">
+ <div class="row grow"><span class="avatar">${esc(m.name.split(' ').map(s=>s[0]).join(''))}</span><div class="grow"><b>${esc(m.name)}</b>${visitor()?.id===m.id?tag('In preview','purple'):''}<small>${esc(m.email)}</small></div></div>
+ ${tag(memberRole(m),m.coach?'purple':'')}${tag(m.status==='active'?'Active':m.status==='pending'?'Unverified':'Suspended',m.status==='active'?'good':'warn')}
+ ${btn(m.status==='pending'?'Verify':'Manage',m.status==='pending'?'verify:'+m.id:'member:'+m.id,'','link')}</div>`).join('')}</div>
+ <div class="line wrap"><p class="muted">Member hub uses CMS blocks. Team Planner is a custom app.</p>${btn('Test Team Planner','openApp','code','btn')}</div>`:
+ `<div class="line wrap"><div><h2>CMS staff</h2><p class="muted">Invitation only · Multi-factor authentication required</p></div>${btn('Simulate invitation','invite','plus','btn')}</div>
+ <div class="peopleList">${staff.map(x=>`<div class="personRow staffRow"><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.email)}</small></div>${tag(x.role,'purple')}${tag(x.pending?'Invited':'Active',x.pending?'warn':'good')}</div>`).join('')}</div>
+ <div class="caption">${I('lock')}Jordan Davis has a separate website account with the same email. Suspending that membership leaves this administrator account unchanged. A CMS invitation never grants member access.</div>`}
+ </div>`;
+}
+function appsView(){
+ return `<div class="pad stack form"><h1>Apps</h1><p class="muted">Developers install trusted modules with the site. Administrators can enable them and review their access.</p>
+ <div class="moduleBox stack"><div class="line wrap"><div class="row"><span class="tile">${I('code',22)}</span><div><h2>Team Planner</h2><small>club.planner · 1.0</small></div></div>${tag(plannerEnabled?'Enabled':'Disabled',plannerEnabled?'good':'warn')}</div>
+ <p>Track attendance using the club’s published roster. A coach can mark players in without editing the website.</p>
+ <div class="rules"><div class="line"><span>Route</span><b>/members/planner</b></div><div class="line"><span>Access</span><b>Members in Coaches</b></div>
+ <div class="line"><span>Reads</span><b>Published players and kit images</b></div><div class="line"><span>Writes</span><b>Planner attendance only</b></div></div>
+ <div class="row wrap">${btn('Open preview','openApp','eye','btn primary')}${btn(plannerEnabled?'Disable app':'Enable app','toggleApp','','btn')}</div></div>
+ <p class="muted">Disabling an app closes its routes and keeps its data. A disabled route cannot become a public content page.</p></div>`;
+}
+function memberActions(a,arg){
+ switch(a){
+ case 'members':case 'staff':section='people';peopleTab=a;break;
+ case 'apps':section='settings';settingsTab='apps';break;
+ case 'openHub':case 'openApp':changePage(a==='openHub'?'hub':'planner',true);perspective='live';break;
+ case 'attend':{
+  if(pageId!=='planner'||decision(page(),perspective)!=='allow'||!people.some(x=>x.id===+arg&&x.live))return;
+  attendance.set(+arg,!attendance.get(+arg));break;
+ }
+ case 'signup':return form('Member registration',select('Who can create an account?','mode',[['open','Anyone with a verified email'],['closed','Registration closed']],signupOpen?'open':'closed')+'<p class="muted">Closing registration leaves existing members and CMS staff unchanged.</p>','Apply',v=>{signupOpen=v.mode==='open'});
+ case 'toggleApp':return form(plannerEnabled?'Disable Team Planner?':'Enable Team Planner?',`<p>${plannerEnabled?'Current members will lose access. Attendance will be retained.':'Members in the Coaches group will regain access.'}</p>`,plannerEnabled?'Disable':'Enable',()=>{plannerEnabled=!plannerEnabled});
+ case 'invite':return form('Invite CMS staff',`<p>Simulate an invitation to <b>editor${staff.length}@portside.example</b>. No email will be sent.</p>${select('CMS role','role',[['Editor','Editor'],['Publisher','Publisher']],'Editor')}<small>This creates a pending staff invitation only.</small>`,'Create demo invite',v=>{staff.push({name:'Invited editor '+staff.length,email:`editor${staff.length}@portside.example`,role:v.role,pending:true})});
+ case 'member':{
+  const m=getMember(arg);if(!m||m.status==='pending')return;
+  return form('Manage '+m.name,`<p class="muted">${esc(m.email)} · Website only</p>${select('Member group','group',[['member','Members'],['coach','Coaches']],m.coach?'coach':'member')}${select('Account status','status',[['active','Active'],['suspended','Suspended']],m.status)}<p class="muted">Applies immediately to the website preview. CMS accounts are independent.</p>`,'Save access',v=>{
+   m.coach=v.group==='coach';m.status=v.status;if(m.status!=='active'&&siteSession===m.id)siteSession=null;toast('Website permissions updated.');
+  });
+ }
+ case 'login':{
+  const active=members.filter(m=>m.status==='active');
+  if(!active.length)return info('Member sign in','<p>No active demo members. Check People → Website members.</p>');
+  return form('Member sign in',`<p>Choose a demo identity to simulate a successful website login. No password is collected.</p>${select('Demo member','id',active.map(m=>[m.id,m.name+' · '+memberRole(m)]),visitor()?.id)}<small>CMS accounts are excluded. Your CMS session remains open.</small>`,'Sign in',v=>{
+   if(getMember(v.id)?.status!=='active')return 'Choose an active website member.';
+   siteSession=v.id;
+  });
+ }
+ case 'logout':siteSession=null;break;
+ case 'register':{
+  if(!signupOpen)return;
+  const number=members.length+1;
+  return form('Create website account',`<p>This demo uses a fictional account. No personal details or email delivery are needed.</p><div class="caption"><div><b>Demo Member ${number}</b><br>member${number}@portside.example</div></div><small>After verification, you can enter member areas. Coach access requires a separate grant. CMS staff join by invitation.</small>`,'Register',()=>{
+   const m={id:'m'+number,name:'Demo Member '+number,email:'member'+number+'@portside.example',status:'pending',coach:false};
+   members.push(m);setTimeout(()=>memberActions('verify',m.id),0);
+  });
+ }
+ case 'verify':{
+  const m=getMember(arg);if(m?.status!=='pending')return;
+  return form('Verify demo email',`<p>Simulate opening the verification link for <b>${esc(m.email)}</b> and signing in.</p><small>If you cancel, resume from People → Website members → Verify.</small>`,'Verify and sign in',()=>{
+   m.status='active';siteSession=m.id;toast('Verified as a website member.');
+  });
+ }
+ default:return;
+ }
+ render();
+}
+function navigation(){
+ const nav=[['pages','Content','pages'],['data','Database','db'],['media','Media','media'],['people','People','people'],['settings','Settings','settings']];
+ return `<header class="top">${btn('','drawer','menu','compact','Toggle sidebar')}<div class="brand"><svg width="146" height="35" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 506 120" role="img" aria-label="Oakhaven">
+<path fill="#17604e" d="M60 4C50 4 43 9 40 17C28 13 16 21 16 34C3 36-1 51 7 60C0 74 13 87 27 82C32 90 42 90 48 86C45 77 35 71 21 66C31 67 39 69 45 72Q40 59 24 48Q42 55 53 71L55 53Q43 48 35 33Q47 44 56 45L60 42L64 45Q73 44 85 33Q77 48 65 53L67 71Q78 55 96 48Q80 59 75 72C81 69 89 67 99 66C85 71 75 77 72 86C78 90 88 90 93 82C107 87 120 74 113 60C121 51 117 36 104 34C104 21 92 13 80 17C77 9 70 4 60 4Z"/>
+<path fill="#103e36" d="M60 50C59 71 56 82 33 60C46 76 56 79 52 94C50 101 42 105 29 108Q43 109 54 106L48 113Q60 111 65 106Q77 110 91 108C78 105 70 101 68 94C64 79 74 76 87 60C64 82 61 71 60 50Z"/>
+<path fill="#d5983b" d="M60 17Q72 30 60 38Q48 30 60 17Z"/>
+<text x="132" y="83" fill="#103e36" font-family="Georgia,serif" font-size="76" font-weight="bold" letter-spacing="-3" textLength="365" lengthAdjust="spacingAndGlyphs">Oakhaven</text>
+</svg></div>
+ <nav aria-label="Workspace">${nav.map(([id,t,ic])=>btn(t,'nav:'+id,ic,id===section?'on':'')).join('')}</nav>
+ <div class="row push site">${tag('Local demo')}<b class="truncate">${esc(settings.club)}</b></div><div class="avatar">JD</div></header>`;
+}
+function sidebar(){
+ const tree=p=>`<div class="tree ${p.id===pageId&&!trash&&!activeMenu?'on':''}" data-tree="${esc(p.work.title)}"><button type="button" class="caret ${collapsed?'closed':''}" ${p.id==='roster'?'data-act="collapse" aria-label="Toggle player pages"':'disabled aria-hidden="true"'}>${I('down',13)}</button>
+ ${btn(`<span class="truncate">${esc(p.work.title)}</span>${p.id==='profile'?I('link',13):ruleFor(p,'draft')&&p.id!=='hub'?I('lock',13):''}${dirty(p)||!eq(p.saved,p.live)?'<i class="dot" title="Draft changes"></i>':''}`,'page:'+p.id,p.icon)}</div>${p.id==='home'?'':menuTreeFor(p)}`;
+ const item=(name,ic,act,on)=>`<div class="tree ${on?'on':''}">${btn(name,act,ic)}</div>`;
+ let content='';
+ if(section==='pages'){
+ const active=pages.filter(p=>!p.deleted);
+ function pageTree(p){
+  const children=active.filter(child=>parentOf(child)===p.id);
+  return tree(p)+(children.length?`<div class="nest" ${p.id==='roster'?'id="children" '+(collapsed?'hidden':''):''}>${children.map(pageTree).join('')}</div>`:'');
+ }
+ content=`<div class="line"><span class="upper">Content tree</span>${btn('','addContent','plus','icon','Add content')}</div>${search('Find content','treeSearch')}<div>${pageTree(getPage('home'))}${menuTreeFor(getPage('home'))}</div>${item(`Trash (${pages.filter(p=>p.deleted).length})`,'trash','trash',trash)}`;
+ }else if(section==='data')content=`<div class="upper">Collections</div>${item('Players','people','list',true)}<div class="upper">Views</div>${item('All players','db','list',!dbFilter&&!showFields)}${item('Unpublished edits','edit','unpublished',dbFilter==='draft'&&!showFields)}`;
+ else if(section==='people')content=`<div class="upper">Accounts</div>${item('Website members','people','members',peopleTab==='members')}${item('CMS staff','lock','staff',peopleTab==='staff')}<div class="upper">Test access</div>${item('Member hub','page','openHub',false)}${item('Team Planner','code','openApp',false)}`;
+ else if(section==='media')content=`<div class="upper">Media library</div>${item('All assets','media','nav:media',true)}`;
+ else content=`<div class="upper">Site settings</div>${item('General','settings','general',settingsTab==='general')}${item('Apps','code','apps',settingsTab==='apps')}<div class="upper">Extensions</div>${item('Club identity','people','club',settingsTab==='club')}`;
+ return `<aside class="${drawer?'open':''}">${content}<div class="asideFoot">${btn('Reset demo','reset','undo','left wide')}<p class="muted">Sample data only. Reloading also resets changes.</p></div></aside>`;
+}
+function blockCard(b,i){
+ const [label,ic,sub,color]=kinds[b.kind],desc=b.kind==='text'?b.heading:b.kind==='query'?`${b.pos||'All positions'} · By ${b.sort==='no'?'number':'name'}`:b.kind==='extra'?fields.find(f=>f.key===b.field)?.label:b.label||sub;
+ return `<button type="button" data-act="block:${i}" class="block"><span class="tile ${color}">${I(ic,20)}</span><span class="grow"><b>${label}</b><small class="truncate">${esc(desc)}</small></span>${i===-1?I('lock',15):''}${I('right',16)}</button>`;
+}
+function editor(){
+ const p=page(),profile=p.id==='profile',w=p.work;
+ if(tab==='access')return accessView(p);
+ if(tab==='layout')return layoutEditor(w);
+ if(p.id==='planner'&&tab==='content')return appDetails();
+ if(tab==='properties')return `<div class="editor stack">${field('Page title','title',w.title,'text','maxlength="65" required')}${area('Meta description','desc',w.desc)}<label>Route<input readonly value="${esc(p.path)}"></label><p class="muted">${profile?'Each published player supplies a unique slug. The browser title starts with the player’s name.':'This route is fixed in the demo.'}</p><div class="caption">${I('code')}<div>Definition · ${profile?'PlayerProfile':p.id==='roster'?'Roster':p.id==='planner'?'AppMount':'ContentPage'}<br>Page structure and styling are set in code.</div></div></div>`;
+ return `<div class="editor">
+ ${profile?`<div class="caption">${I('link')}<div>Shared by <b>${people.filter(x=>x.live).length} published players</b>. Edit an individual player in ${btn('Database','nav:data','','link').replace('class="link"','style="padding:0;min-height:0" class="link"')}.</div></div>
+ <section class="section"><div class="line"><h3>Profile header</h3><small>Required</small></div>${blockCard({kind:'hero'},-1)}</section>`:''}
+ <section class="section"><div class="line"><h3>Main content</h3><small>${w.blocks.length} of 6 blocks</small></div>${w.blocks.map(blockCard).join('')}${w.blocks.length<6?btn('Add block','addBlock','plus','dashed'):''}</section>
+ <div class="line binding wrap"><span class="row">${I('blocks')} ${resolveSections(p,'draft').length} layout sections</span>${btn('Edit layout','tab:layout','right','link')}</div>
+ ${profile?`<div class="binding line"><span class="row">${I('db')}Source · Players</span>${btn('View records','nav:data','right','link')}</div>`:p.id==='roster'?`<p class="muted">Open the Player list block to filter or sort the roster. Select a player to ${editing()?'edit their record.':'see their profile.'}</p>`:''}</div>`;
+}
+function results(b,live){
+ return people.map(r=>({id:r.id,...(live?r.live:r.draft)})).filter(x=>x.name&&(!b.pos||x.pos===b.pos)).sort((a,c)=>b.sort==='no'?a.no-c.no:a.name.localeCompare(c.name));
+}
+// Preview uses an explicit list of bindings, rebuilt for each render.
+let visualMode=false;
+const bindings=new Map();
+function canEditPreview(){
+ return perspective==='draft'&&section==='pages'&&!trash&&pageId!=='planner'&&decision(page(),'draft')==='allow';
+}
+function editing(){return visualMode&&canEditPreview()}
+function modeControls(w){
+ if(!w||pageId==='planner'||decision(page(),perspective)!=='allow')return '';
+ if(perspective!=='draft')return '<small class="viewOnly">Read only</small>';
+ if(!w.blocks.length&&pageId!=='profile'&&!resolveSections(page(),'draft').length)return '';
+ return btn(editing()?'Done editing':'Edit in preview','visual',editing()?'check':'edit',`visualSwitch ${editing()?'primary':''}`);
+}
+function binding(scope,record,field,html,block=false){
+ if(!editing())return html;
+ const playerOwned=scope==='record';
+ const id=playerOwned?`r_${record.id}_${field.key}`:`p_${record.id}_${field.key}`;
+ const owner=playerOwned?`${record.draft.name} · Player draft`:pageId==='profile'?'All profiles · Page draft':'This page · Page draft';
+ const title=`Edit ${field.label} · ${owner}`;
+ bindings.set(id,{record,field,owner,playerOwned});
+ return `<button type="button" class="editable ${playerOwned?'fromRecord':'fromPage'} ${block?'fullHit':''}" data-act="spot:${id}" title="${esc(title)}" aria-label="${esc(title)}">${html||`<span class="blankHit">+ ${esc(field.label)}</span>`}</button>`;
+}
+function playerValue(k,html,block=false){
+ const f=fieldFor(k);
+ if(!f||(!f.locked&&!f.exposed))return '';
+ return binding('record',person(),f,html,block);
+}
+function pageValue(b,k){
+ const heading=k==='heading';
+ const f={key:k,label:heading?'Heading':'Body',type:heading?'Text':'Long text',required:heading,maxLength:heading?(b.kind==='bio'?65:85):undefined};
+ return binding('page',b,f,esc(b[k]),true);
+}
+function openSpot(id){
+ const target=bindings.get(id);
+ if(!editing()||!target)return;
+ const {record,field:f,owner,playerOwned}=target;
+ const current=playerOwned?record.draft:record;
+ const apply=raw=>{
+  if(!editing()||target!==bindings.get(id)||(playerOwned?person()!==record:!page().work.blocks.includes(record)))return 'The preview changed. Reopen the field.';
+  const err=setField(current,f,raw);
+  if(err)return err;
+  toast(playerOwned?`Saved ${f.label} to ${current.name}’s draft.`:'Page changed. Use Save draft to keep the edit.');
+ };
+ const submit=playerOwned?'Save player draft':'Apply to page';
+ if(f.type==='Text'||f.type==='Long text'){
+  editInPlace(id,f,current[f.key],owner,submit,apply);
+  return;
+ }
+ const gallery=f.type==='Media'?`<fieldset class="kitChoices"><legend>${esc(f.label)}</legend>${assets.map((a,i)=>`<label><input type="radio" name="${f.key}" value="${i}" ${current[f.key]===i?'checked':''}>${kit(i)}<span>${esc(a.name)}</span></label>`).join('')}${f.required?'':`<label class="clearAsset"><input type="radio" name="${f.key}" value="" ${present(current[f.key])?'':'checked'}>No asset</label>`}</fieldset>`:'';
+ form('Edit '+f.label,`<div class="caption">${I('db')}${esc(owner)}</div>${gallery||control(f,current[f.key],record.id)}<small>This change stays in the player draft until you publish the player.</small>`,submit,v=>apply(v[f.key]));
+ modal.querySelector('input:not([type=radio]),select,input:checked')?.focus();
+ modal.addEventListener('close',()=>{$(`[data-act="spot:${id}"]`)?.focus({preventScroll:true})},{once:true});
+}
+function editInPlace(id,f,initial,owner,submit,apply){
+ const hit=$(`[data-act="spot:${id}"]`);
+ if(!hit)return;
+ const multi=f.type==='Long text',input=document.createElement(multi?'textarea':'input');
+ input.value=initial??'';
+ input.className='inPlace';
+ input.setAttribute('aria-label',f.label);
+ input.setAttribute('aria-describedby','editOwner inlineError');
+ if(f.maxLength)input.maxLength=f.maxLength;
+ if(multi)input.rows=4;
+ const dock=document.createElement('div');
+ dock.className='editDock';
+ dock.innerHTML=`<div class="grow"><b>${esc(f.label)}</b><small id="editOwner">${esc(owner)}</small>${f.help?`<small>${esc(f.help)}</small>`:''}<small id="inlineError" role="alert"></small></div>
+ <div class="row"><button type="button" class="btn cancelEdit">Cancel</button><button type="button" class="btn primary applyEdit">${submit}</button></div>`;
+ hit.replaceWith(input);
+ const disabled=[];
+ for(let el=input;el!==document.body;el=el.parentElement){
+  for(const sibling of el.parentElement.children)if(sibling!==el&&!sibling.inert){sibling.inert=true;disabled.push(sibling)}
+ }
+ document.body.append(dock);
+ const offset=new ResizeObserver(()=>{
+  document.body.style.paddingBottom=(dock.offsetHeight+48)+'px';
+  if(input.getBoundingClientRect().bottom>dock.getBoundingClientRect().top-12)input.scrollIntoView({block:'center'});
+ });
+ offset.observe(dock);
+ document.body.style.paddingBottom=(dock.offsetHeight+48)+'px';
+ const resize=()=>{if(multi){input.style.height='auto';input.style.height=Math.min(input.scrollHeight+6,260)+'px'}};
+ resize();
+ input.addEventListener('input',resize);
+ function finish(save){
+  if(save){
+   const error=apply(input.value);
+   if(error){$('#inlineError').textContent=error;input.focus();return}
+  }
+  document.removeEventListener('keydown',key);
+  offset.disconnect();document.body.style.removeProperty('padding-bottom');dock.remove();disabled.forEach(el=>el.inert=false);
+  render();
+  $(`[data-act="spot:${id}"]`)?.focus({preventScroll:true});
+ }
+ function key(e){
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();finish(false)}
+  if(e.target===input&&e.key==='Enter'&&(!multi||e.ctrlKey||e.metaKey)){e.preventDefault();finish(true)}
+ }
+ document.addEventListener('keydown',key);
+ dock.querySelector('.applyEdit').onclick=()=>finish(true);
+ dock.querySelector('.cancelEdit').onclick=()=>finish(false);
+ input.focus({preventScroll:true});
+ input.select();
+ input.scrollIntoView({block:'center'});
+}
+function renderBlock(b,r,live){
+ switch(b.kind){
+ case 'stats':return `<div class="stats">${[['apps','Appearances'],['goals','Goals'],['assists','Assists']].map(([k,l])=>`<div>${playerValue(k,`<b>${r[k]}</b><span>${l}</span>`)}</div>`).join('')}</div>`;
+ case 'bio':return r.bio||editing()?`<div class="copy"><h3>${pageValue(b,'heading')}</h3><p>${playerValue('bio',esc(r.bio),true)}</p></div>`:'';
+ case 'text':return `<div class="copy"><h3>${pageValue(b,'heading')}</h3><p>${pageValue(b,'body')}</p></div>`;
+ case 'extra':{
+  const f=fieldFor(b.field);if(!f?.exposed)return '';
+  const val=displayField(f,r[b.field],live);
+  return val||editing()?`<div class="copy"><h3>${esc(f.label)}</h3><p>${playerValue(f.key,val,true)}</p></div>`:'';
+ }
+ case 'query':{
+ const items=results(b,live);
+ const query=editing()?`<div class="queryEditor">${btn('Edit player list settings','block:'+page().work.blocks.indexOf(b),'settings','btn link')}<small>Page draft · Filter and order</small></div>`:'';
+ return query+(items.length?`<div class="roster">${items.map(x=>btn(`${kit(x.kit,x.no,x.name)}${esc(x.name)}<br><small>${esc(x.pos)}</small>`,editing()?'edit:'+x.id:'detail:'+x.id,'','',editing()?`Edit player · ${x.name}`:`View profile · ${x.name}`)).join('')}</div>`:'<p class="copy">No players match.</p>');
+ }
+ }
+}
+// A visitor searches published destinations even inside a draft layout.
+const mayVisit=p=>!!p?.live&&!p.deleted&&decision(p,'live')==='allow';
+const matchesAudience=b=>b.audience==='2'?!!visitor()?.coach:b.audience==='1'?!!visitor():true;
+function publishedPlayers(){
+ return mayVisit(getPage('profile'))?people.filter(r=>r.live):[];
+}
+function siteMatches(query,scope){
+ const normalize=s=>String(s).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+ const words=normalize(query).trim().split(/\s+/);
+ if(!words[0])return [];
+ const items=[];
+ if(scope!=='players'){
+  for(const p of pages){
+   if(p.id==='profile'||!mayVisit(p))continue;
+   const v=p.live;
+   const body=v.blocks.filter(b=>b.kind==='text').flatMap(b=>[b.heading,b.body]);
+   items.push({target:p.id,title:v.title,detail:p.path,terms:[v.desc,...body],icon:p.icon});
+  }
+ }
+ if(scope!=='pages'){
+  for(const r of publishedPlayers()){
+   const v=r.live;
+   items.push({target:'person-'+r.id,title:v.name,detail:`Player · #${v.no} · ${v.pos}`,terms:[v.town,v.bio,v.slug],icon:'profile'});
+  }
+ }
+ return items.map(item=>{
+  const title=normalize(item.title),data=normalize([item.title,item.detail,...item.terms].join(' '));
+  const score=words.reduce((a,t)=>a+(title.startsWith(t)?5:title.includes(t)?3:1),0);
+  return words.every(t=>data.includes(t))?{...item,score}:null;
+ }).filter(Boolean).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
+}
+function showMatches(query,scope,compact){
+ if(!query.trim())return compact?'':'<p class="siteEmpty">Try “Maya”, “midfielder” or “Harbor Park”.</p>';
+ const hits=siteMatches(query,scope);
+ if(!hits.length)return '<p class="siteEmpty">No matches. Try a different search.</p>';
+ const render=hits.slice(0,compact?3:hits.length).map(h=>btn(`<span class="grow"><b>${esc(h.title)}</b><small>${esc(h.detail)}</small></span>${I('right',14)}`,'visit:'+h.target,h.icon,'siteHit')).join('');
+ return `<div class="hitCount">${hits.length} ${hits.length===1?'result':'results'}</div>${render}${compact&&hits.length>3?'<button class="moreHits" type="submit">See all results</button>':''}`;
+}
+function searchBox(scope,compact,value=''){
+ return `<form role="search" aria-label="Website search" class="visitorSearch ${compact?'shortSearch':''}" data-scope="${scope}">
+ <div class="siteInput"><input type="search" aria-label="Search ${scope==='site'?'the site':scope}" name="q" placeholder="${scope==='site'?'Search…':scope==='pages'?'Find a page…':'Find a player…'}" value="${esc(value)}" maxlength="100" autocomplete="off"><button type="submit" aria-label="Show search results">${I('search',17)}</button></div>
+ <div class="siteHits" aria-live="polite">${showMatches(value,scope,compact)}</div></form>`;
+}
+function searchDialog(q='',scope='site'){
+ modal.innerHTML=`<div class="line"><h2 id="modalTitle">Search ${esc(settings.club)}</h2>${btn('','close','x','icon','Close search')}</div><div class="siteDialog">${searchBox(scope,false,q)}<small>${searchScopes[scope]} · Published content available to ${visitor()?esc(visitor().name):'a guest'}</small></div>`;
+ modal.setAttribute('aria-labelledby','modalTitle');modal.showModal();modal.scrollTop=0;modal.querySelector('input').focus();
+}
+function updateSearch(el){
+ const box=el.closest('.visitorSearch');
+ box.querySelector('.siteHits').innerHTML=showMatches(el.value,box.dataset.scope,box.classList.contains('shortSearch'));
+}
+document.addEventListener('submit',e=>{
+ const box=e.target;
+ if(!box.matches('.visitorSearch'))return;
+ e.preventDefault();
+ if(box.classList.contains('shortSearch'))searchDialog(box.elements.q.value,box.dataset.scope);
+ else updateSearch(box.elements.q);
+});
+let beforeVisit=null;
+function visitDestination(target){
+ const isPlayer=target.startsWith('person-'),id=isPlayer?Number(target.slice(7)):null;
+ const p=getPage(isPlayer?'profile':target);
+ if(modal.open)modal.close();
+ if(!mayVisit(p)||isPlayer&&!people.some(x=>x.id===id&&x.live))return toast('This destination is unavailable.');
+ const origin={pageId,player,tab,perspective,activeMenu,menuMode,menuPlacement};
+ changePage(p.id,true);beforeVisit=origin;if(isPlayer)player=id;perspective='live';render();
+ document.querySelector('.preview')?.scrollIntoView({block:'start'});
+}
+function returnToOrigin(){
+ const prev=beforeVisit;beforeVisit=null;
+ if(!prev)return;
+ if(prev.activeMenu){activeMenu=prev.activeMenu;menuMode=prev.menuMode;menuPlacement=prev.menuPlacement;render();return}
+ if(getPage(prev.pageId).deleted)return;
+ changePage(prev.pageId,true);player=prev.player;tab=prev.tab;perspective=prev.perspective;render();
+ document.querySelector('.preview')?.scrollIntoView({block:'start'});
+}
+function renderMenu(id,draft,key){
+ const menu=menuById(id),revision=draft?menu?.draft:menu?.live;
+ if(!revision||!mayVisit(getPage(revision.parent)))return '';
+ const header=key==='header';
+ function branch(parent,depth){
+  return menuChildren(revision,parent).map(item=>{
+   const group=item.target==='group';
+   if(!targetInfo(item.target).available)return '';
+   const children=branch(item.id,depth+1);
+   if(group&&!children)return '';
+   const label=esc(item.label),current=!activeMenu&&(item.target===(pageId==='profile'?'person-'+player:pageId));
+   const link=group?'':`<button type="button" data-act="visit:${item.target}" ${current?'aria-current="page"':''}>${label}</button>`;
+   const expand=children&&header?`<button type="button" class="navExpand" aria-expanded="false" aria-label="${label} submenu">${group?label:''}${I('down',14)}</button>`:'';
+   return `<li><div class="navLine">${group&&!header?`<b>${label}</b>`:link}${expand}</div>${children?`<ul class="navChildren ${depth===0&&header?'flyout':''}" ${header?'hidden':''}>${children}</ul>`:''}</li>`;
+  }).join('');
+ }
+ const items=branch(id,0);
+ if(!items)return '';
+ return `<nav class="siteNav" aria-label="${esc(revision.title)}">${header?`<button class="navMobile" type="button" aria-expanded="false" aria-label="Toggle ${esc(revision.title)} menu">${I('menu',18)} Menu</button>`:''}<ul class="navRoot">${items}</ul></nav>`;
+}
+function collapseNav(button){
+ button.setAttribute('aria-expanded','false');
+ if(button.classList.contains('navExpand'))button.parentElement.nextElementSibling.hidden=true;
+}
+document.addEventListener('click',e=>{
+ const toggle=e.target.closest('.navExpand,.navMobile');
+ const open=toggle?.getAttribute('aria-expanded')==='true';
+ for(const button of document.querySelectorAll('.siteNav [aria-expanded="true"]')){
+  const group=button.closest('li,nav');
+  if(!group.contains(e.target)||button===toggle||toggle&&toggle.closest('li,nav').contains(button))collapseNav(button);
+ }
+ if(toggle&&!open){
+  toggle.setAttribute('aria-expanded','true');
+  if(toggle.classList.contains('navExpand')){
+   const list=toggle.parentElement.nextElementSibling;
+   list.hidden=false;
+   // Keep dropdowns inside the simulated website viewport, even on a wrapped row.
+   if(list.classList.contains('flyout')){
+    list.style.translate='';
+    const frame=toggle.closest('.frame').getBoundingClientRect(),box=list.getBoundingClientRect();
+    const dx=Math.max(frame.left+6-box.left,Math.min(0,frame.right-6-box.right));
+    if(dx)list.style.translate=dx+'px';
+   }
+  }
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||!e.target.closest('.siteNav'))return;
+ const button=e.target.closest('li:has(> .navLine > [aria-expanded="true"])')?.querySelector(':scope > .navLine .navExpand')||e.target.closest('.siteNav').querySelector('.navMobile[aria-expanded="true"]');
+ if(button){collapseNav(button);button.focus()}
+});
+function brandMarkup(name,linked=true){
+ const logo=`<svg width="24" height="27" viewBox="0 0 30 32" fill="none" aria-hidden="true"><path d="M2 3L15 1 28 3V16Q27 24 15 30Q3 24 2 16Z" stroke="#dbfa87" stroke-width="2"/><path d="M7 10L15 6 23 10M7 15L15 11 23 15M8 20L15 16 22 20" stroke="#dbfa87" stroke-width="2.5"/></svg><span>${esc(name)}</span>`;
+ return linked&&mayVisit(getPage('home'))?btn(logo,'visit:home','','clubMark'):`<span class="clubMark">${logo}</span>`;
+}
+function widgetEdit(b,item){
+ if(!editing())return '';
+ const inherited=item.owner!==pageId;
+ const label=`${inherited?'Customize':'Edit'} ${item.title} · ${widgetTypes[b.kind][0]}`;
+ return btn('',inherited?'editInherited:'+item.id:'widget:'+item.id+':'+b.id,inherited?'link':'edit','editWidget',label);
+}
+function renderSections(position,items,draft){
+ return items.filter(item=>item.position===position).map(item=>{
+  const def=sectionTypes[item.type];
+  const html=item.blocks.map(b=>websiteWidget(b,def.style,draft,item)).join('');
+  if(!html)return '';
+  return `<section class="publicSection ${def.css}" aria-label="${esc(item.title)}">${html}</section>`;
+ }).join('');
+}
+function siteBody(w,r,live,layout){
+ const main=pageId==='planner'?appScreen():w.blocks.map(b=>renderBlock(b,r,live)).join('')+(pageId==='hub'&&plannerEnabled&&visitor()&&!visitor().coach?portalLink():'');
+ const side=renderSections('beside',layout,!live);
+ if(!side)return main;
+ return `<div class="siteBody"><div class="siteMain">${main}</div><div class="siteRail" role="complementary" aria-label="Website sidebar">${side}</div></div>`;
+}
+function websiteWidget(b,key,draft,item){
+ if(!matchesAudience(b))return '';
+ const profile=pageId==='profile';
+ const heading=`<h3>${esc(b.heading)}</h3>`;
+ let content='';
+ const pencil=widgetEdit(b,item);
+ switch(b.kind){
+ case 'brand':content=brandMarkup(b.heading||settings.club);break;
+ case 'copyright':content='<small>© '+esc(settings.season)+' '+esc(b.heading||settings.club)+'</small>';break;
+ case 'navigation':content=renderMenu(b.menu,draft,key);break;
+ case 'search':content=key==='sidebar'?searchBox(b.scope,true):btn('','siteSearch:'+b.scope,'search','clubSearch',b.heading==='Search the site'?'Search website':b.heading);break;
+ case 'links':content=b.links.map(getPage).filter(mayVisit).map(p=>btn(`<span>${esc(p.live.title)}</span>${I('right',14)}`,'visit:'+p.id,'','siteLink')).join('');break;
+ case 'note':content=`<p>${esc(b.body)}</p>`;break;
+ case 'feature':{
+  const r=publishedPlayers().find(x=>x.id===+b.player);
+  if(r)content=btn(`${kit(r.live.kit,r.live.no,r.live.name)}<b>${esc(r.live.name)}</b><small>${esc(r.live.pos)}</small>`,'visit:person-'+r.id,'','featurePlayer');
+  break;
+ }
+ case 'related':{
+  const active=profile?person().live:null;
+  const subset=publishedPlayers().filter(r=>(!profile||r.id!==player)&&(b.match!=='same'||r.live.pos===active?.pos));
+  content=subset.slice(0,Number(b.count)).map(({id,live:r})=>btn(`<span class="kitMini">${kit(r.kit,r.no,r.name)}</span><span class="grow"><b>${esc(r.name)}</b><small>${esc(r.pos)}</small></span>${I('right',14)}`,'visit:person-'+id,'','siteLink relatedPlayer')).join('');
+  break;
+ }
+ case 'planner':if(mayVisit(getPage('planner')))content=btn(`Open planner ${I('right',14)}`,'visit:planner','code','siteLink');break;
+ }
+ if(!content)return '';
+ if(key!=='sidebar'||b.kind==='navigation'){
+  return `<div class="siteWidget sw-${b.kind}">${b.kind==='note'||b.kind==='links'?heading:''}${content}${pencil}</div>`;
+ }
+ return `<section class="siteWidget sw-${b.kind}"><div class="widgetTitle">${heading}${pencil}</div>${content}</section>`;
+}
+
+function preview(){
+ bindings.clear();
+ const p=page(),live=perspective!=='draft',pageOnly=perspective==='pageOnly',w=perspective==='live'?p.live:p.work,dynamic=p.id==='profile',r=live?person().live:person().draft;
+ const access=decision(p,perspective),layout=resolveSections(p,perspective);
+ const address=p.path.replace('{slug}',r?.slug||person().draft.slug);
+ const warning=!w?'This page has no published version.':dynamic&&!r?'This player is a draft. The public URL returns 404.':'';
+ const choose=dynamic?`<div class="row pick"><span class="muted">Player</span><select id="playerPick" aria-label="Preview player">${opts(people.map(x=>[x.id,`${x.draft.name}${!x.live?' · Draft only':!eq(x.draft,x.live)?' · Edited':''}`]),player)}</select>${!live&&access==='allow'?btn('Edit player','edit:'+player,'edit','btn'):''}</div>`:'';
+ return `<section class="preview"><div class="stage">
+ ${beforeVisit&&tab==='preview'?btn('Back to previous preview','returnSite','right','siteReturn'):''}
+ <div class="line"><h3>Preview</h3><div class="row"><div class="segment">${btn('Draft','draft','',live?'':'on')}${btn('Page only','pageOnly','',pageOnly?'on':'','Preview publishing only this page')}${btn('Published','live','',perspective==='live'?'on':'')}</div><div class="segment">${btn('','desktop','desktop',phone?'':'on','Desktop width')}${btn('','phone','phone',phone?'on':'','Phone width')}</div></div></div>
+ ${pageOnly?'<p class="note">This page draft uses published records, menus and ancestor layouts.</p>':''}${choose||'<div style="height:15px"></div>'}
+ ${accessBar(p,w)}
+ <div class="frame ${editing()?'visual':''} ${phone?'phone':''}"><div class="address row">${I('lock',13)}<span class="truncate">${esc(settings.site+address)}</span>${modeControls(w)}</div>
+ ${editing()?`<div class="sourceKey"><span>${dynamic?'All profiles':'This page'}</span>${dynamic||w.blocks.some(b=>b.kind==='query')?'<span class="playerKey">One player</span>':''}Choose an outlined field</div>`:''}
+ ${warning?`<div class="empty">${warning}</div>`:`${access==='allow'?renderSections('before',layout,!live):''}
+ ${access!=='allow'?gate(access,p):`
+ ${dynamic?`<div class="hero"><div style="max-width:60%"><div class="kicker">${playerValue('no','#'+r.no)} &nbsp; / &nbsp; ${playerValue('pos',esc(r.pos))}</div><strong>${playerValue('name',esc(r.name).replace(' ','<br>'),true)}</strong><div class="meta">${playerValue('town',esc(r.town))}</div></div><div class="kit">${playerValue('kit',kit(r.kit,r.no,r.name))}</div></div>`:''}
+ ${siteBody(w,r,live,layout)}`}${access==='allow'?renderSections('after',layout,!live):''}`}
+ </div><p class="row note">${I(live?'check':'eye',15)}${p.id==='planner'?'App simulation · Uses published players in all modes.':pageOnly?'Page draft and published records.':live?'Published page and published records.':dynamic?'Page draft and selected player draft.':w?.blocks.some(b=>b.kind==='query')?'Draft preview includes unpublished players.':'Showing the working page draft.'}</p></div></section>`;
+}
+function menuRows(menu,parent){
+ const revision=menu.draft,siblings=menuChildren(revision,parent);
+ return siblings.map((item,i)=>{
+  const dest=targetInfo(item.target),group=item.target==='group';
+  const move=(dir,disabled)=>`<button type="button" class="icon sideMove ${dir}" data-act="moveItem:${item.id}:${dir}" aria-label="Move ${esc(item.label)} ${dir}" ${disabled?'disabled':''}>${I('down',15)}</button>`;
+  return `<div class="menuRow widgetRow">
+   <button class="widgetInfo" data-act="editItem:${menu.id}:${item.id}" aria-label="Edit ${esc(item.label)}">
+    <span class="tile ${group?'':'blue'}">${I(group?'folder':'link',16)}</span>
+    <span class="grow"><b class="truncate">${esc(item.label)}</b><small class="truncate">${esc(group?dest.label:dest.path||dest.label)}${dest.status?' · '+dest.status:''}</small></span>${I('edit',14)}
+   </button>
+   <div class="row">${btn('','addItem:'+menu.id+':'+item.id,'plus','icon','Add child to '+item.label)}${move('up',!i)}${move('down',i===siblings.length-1)}</div></div>
+   ${menuChildren(revision,item.id).length?`<div class="menuNest">${menuRows(menu,item.id)}</div>`:''}`;
+ }).join('');
+}
+function menuView(){
+ const m=menuById(activeMenu),r=m.draft,count=r.items.length;
+ const changed=!eq(r,m.live),usage=menuUsage(m);
+ const markup=renderMenu(m.id,menuMode==='draft',menuPlacement);
+ const previewGroup=menuPlacement==='sidebar'?'siteSide':menuPlacement==='footer'?'siteFoot':'siteHead';
+ return `<div class="title menuTitle"><div class="line wrap"><div class="grow">
+  <div class="row wrap"><h1>${esc(r.title)}</h1>${tag('Menu','purple')}${changed?tag(m.live?'Draft changes':'Draft only','warn'):tag('Published','good')}</div>
+  <p class="muted">${esc(getPage(r.parent).work.title)} / ${esc(r.title)} · No public URL</p></div>
+  <div class="row wrap">${btn('Properties','editMenu','settings','btn')}${changed&&m.live?btn('Discard','discardMenu','undo','btn'):''}${btn('Publish menu','publishMenu','up','btn primary')}</div></div></div>
+ <div class="menuWork"><div class="editor">
+  <div class="line"><h2>Menu items</h2>${btn('Add item','addItem:'+m.id+':'+m.id,'plus','btn')}</div>
+  <p class="note">Use + to add a submenu. Edit an item to change its label, destination or parent.</p>
+  <div class="menuOutline">${count?menuRows(m,m.id):'<p class="empty">Add the first link or group to this menu.</p>'}</div>
+  <div class="line wrap"><small>${count} ${count===1?'item':'items'} · Changes stay in this menu draft</small>${!m.live?btn('Delete draft','deleteMenu','trash','link danger'):''}</div>
+ </div><div class="preview menuPreview"><div class="stage">
+  <div class="line wrap"><h2>Menu preview</h2><div class="segment">${btn('Draft','menuMode:draft','',menuMode==='draft'?'on':'')}${btn('Published','menuMode:live','',menuMode==='live'?'on':'')}</div></div>
+  <div class="line wrap menuModes"><div class="segment">${Object.keys(menuStyles).map(k=>btn(menuStyles[k],'placement:'+k,'',menuPlacement===k?'on':'')).join('')}</div>
+  <div class="segment">${btn('','desktop','desktop',phone?'':'on','Desktop width')}${btn('','phone','phone',phone?'on':'','Phone width')}</div></div>
+  <div class="frame sampleMenu ${phone?'phone':''}"><div class="address row">${I('eye',15)}<span class="truncate">${esc(settings.club)} · ${visitor()?esc(visitor().name):'Guest'}</span></div>
+  ${markup?`<div class="${previewGroup}">${menuPlacement==='header'?brandMarkup(settings.club,false):''}${markup}</div>`:`<div class="empty">${menuMode==='live'&&!m.live?'This menu has no published version.':'No visible links for this visitor.'}</div>`}</div>
+  <p class="note">Try a placement here. Follow a link to see its published destination. Only links available to this website visitor appear.</p>
+  <div class="usageBox"><h3>Published placements</h3>${usage.length?usage.map(s=>`<p class="row">${I('link',15)}${s}</p>`).join(''):`<p class="muted">${m.live?'Choose this menu in a Menu block.':'Publish the menu to make it available in Menu blocks.'}</p>`}
+  <small>Choose a section in Layout, then add a Menu block.</small></div>
+ </div></div></div>`;
+}
+function menuActions(a,id,arg){
+ const m=menuById(activeMenu);
+ switch(a){
+ case 'openMenu':return openMenu(id);
+ case 'expandMenu':if(expandedMenus.has(id))expandedMenus.delete(id);else expandedMenus.add(id);break;
+ case 'addContent':return contentPicker();
+ case 'newMenu':modal.close();return menuProperties();
+ case 'editMenu':return menuProperties(m);
+ case 'pickMenu':
+  modal.innerHTML=`<div class="line"><h2 id="modalTitle">Choose a menu</h2>${btn('','close','x','icon','Close')}</div><div class="widgetPicker">${menus.map(menu=>btn(esc(menu.draft.title),'addItem:'+menu.id+':'+menu.id,'menu','block left')).join('')}</div>`;return;
+ case 'addItem':case 'editItem':{
+  if(id!==activeMenu)openMenu(id);
+  return menuItemForm(menuById(id),a==='editItem'?arg:null,a==='addItem'?arg:null);
+ }
+ case 'placement':menuPlacement=id;break;
+ case 'menuMode':menuMode=id;break;
+ case 'moveItem':{
+  const list=m.draft.items,node=list.find(i=>i.id===id),siblings=menuChildren(m.draft,node.parent);
+  const peer=siblings[siblings.indexOf(node)+(arg==='up'?-1:1)];if(!peer)return;
+  const from=list.indexOf(node),to=list.indexOf(peer);[list[from],list[to]]=[peer,node];menuMode='draft';break;
+ }
+ case 'removeItem':{
+  modal.close();
+  const item=m.draft.items.find(i=>i.id===id),branch=[item,...descendants(m.draft,id)];
+  return form('Remove menu item?',`<p>Remove <b>${esc(item.label)}</b>${branch.length>1?' and '+(branch.length-1)+' nested items':''} from this menu draft? The linked content stays in place.</p>`,'Remove item',()=>{
+   m.draft.items=m.draft.items.filter(i=>!branch.includes(i));menuMode='draft';
+  },'',true);
+ }
+ case 'discardMenu':return form('Discard menu changes?','<p>Restore the published menu and all its items.</p>','Discard draft',()=>{m.draft=clone(m.live);menuMode='draft'},'',true);
+ case 'deleteMenu':if(!m.live)return form('Delete menu draft?','<p>This removes the entire draft menu. Its destinations stay in place.</p>','Delete draft',()=>{
+   menus.splice(menus.indexOf(m),1);changePage(m.draft.parent);
+  },'',true);return;
+ case 'publishMenu':{
+  const usage=menuUsage(m);
+  if(!getPage(m.draft.parent)?.live)return info('Publish the parent first','<p>The menu needs a published parent in the content tree.</p>');
+  const missing=m.draft.items.filter(item=>['In Trash','Draft only'].includes(targetInfo(item.target).status));
+  const empty=m.draft.items.filter(item=>item.target==='group'&&!menuChildren(m.draft,item.id).length);
+  const wider=m.live&&ruleFor(getPage(m.live.parent),'live')>ruleFor(getPage(m.draft.parent),'live');
+  return form('Publish menu?',`<p>Release <b>${esc(m.draft.title)}</b> with ${m.draft.items.length} items under ${esc(getPage(m.draft.parent).live.title)}.</p>
+   <p>${usage.length?usage.join('<br>'):'This menu is ready to place in a Menu block after publishing.'}</p>
+   ${wider?'<p class="caption">This move widens the menu audience. Check labels and links before publishing.</p>':''}
+   ${missing.length||empty.length?`<p class="caption">Hidden until available or filled in · ${[...missing,...empty].map(i=>esc(i.label)).join(', ')}</p>`:''}
+   <p class="muted">Access follows the parent and each destination. Page, layout and player drafts stay unchanged.</p>`,'Publish menu',()=>{
+    m.live=clone(m.draft);menuMode='live';toast('Menu published in the demo.');
+   });
+ }
+ }
+ render();
+ if(a==='moveItem')document.querySelector(`[data-act="editItem:${m.id}:${id}"]`)?.focus({preventScroll:true});
+}
+function pageView(){
+ if(activeMenu)return menuView();
+ if(trash)return `<div class="pad stack"><h1>Trash</h1>${pages.filter(p=>p.deleted).map(p=>`<div class="line"><b>${esc(p.saved.title)}</b>${btn('Restore draft','restore:'+p.id,'undo','btn')}</div>`).join('')||'<p class="muted">No deleted pages.</p>'}</div>`;
+ let p=page();
+ return `<div class="title"><div class="line"><div class="grow" style="min-width:185px"><div class="row wrap"><h1 id="pageName" style="overflow-wrap:anywhere">${esc(p.work.title)}</h1>${p.id==='profile'?tag('Dynamic','purple'):p.id==='planner'?tag('Custom app','purple'):ruleFor(p,'draft')?tag('Restricted','purple'):''}</div><p class="muted">${esc(p.path)}</p></div><div class="row actions">
+ ${btn('Delete','delete','trash','danger')}${btn('Save draft','save','save','btn')}${btn('Publish page','publish','up','btn primary')}</div></div></div>
+ <div class="tabs">${[['content','Blocks','blocks'],['layout','Layout','pages'],['properties','Properties','settings'],['access','Access','lock'],['preview','Preview','eye']].map(([v,n,ic])=>btn(n,'tab:'+v,ic,tab===v?'on':'')).join('')}<span class="push" id="saveState">${dirty(p)?tag('Unsaved changes','warn'):state(p)}</span></div>
+ <div class="work ${tab==='preview'?'single':''}">${tab==='preview'?'':editor()}${preview()}</div>`;
+}
+function dataRows(){
+ return people.filter(x=>(!dbFilter||!eq(x.draft,x.live))&&`${x.draft.name} ${x.draft.pos} ${x.draft.no}`.toLowerCase().includes(term.toLowerCase())).map(x=>{
+ const p=x.draft;return `<tr><td>${btn(esc(p.name),'edit:'+x.id)}</td><td>${p.no}</td><td>${esc(p.pos)}</td><td>${p.goals}</td><td>${state(x)}</td><td>${btn('Preview','detail:'+x.id,'eye','link')}${btn('Edit','edit:'+x.id,'edit','link')}</td></tr>`}).join('')||'<tr><td colspan="6">No matching players</td></tr>';
+}
+function database(){
+ return `<div class="title"><div class="line wrap"><h1>Players</h1>${showFields?btn('Add field','addField','plus','btn primary'):btn('Add player','newPlayer','plus','btn primary')}</div><p class="muted">${people.length} records · ${people.filter(x=>x.live).length} published · Used by Players and Player profile</p></div>
+ <div class="tabs">${btn('Records','list','db',showFields?'':'on')}${btn('Manage fields','fields','settings',showFields?'on':'')}</div><div class="pad stack">
+ ${showFields?`<div class="caption">${I('code')}Developers define the locked fields. New fields start private. Allow a field in page blocks to make it available in Player profile.</div>
+ <div class="tablewrap fields"><table><thead><tr><th>Label</th><th>Field type</th><th>Defined by</th><th></th></tr></thead><tbody>${fields.map(f=>`<tr><td>${esc(f.label)}${f.locked?'':`<small>${f.exposed?'Available to page blocks':'Database only'}</small>`}</td><td>${typeNames[f.type]}</td><td>${f.locked?'Developer':'Collection manager'}</td><td>${f.locked?I('lock',15):btn('Configure','field:'+f.key,'edit','link')}</td></tr>`).join('')}</tbody></table></div>`:
+ `<div class="line wrap">${search('Name, position or number','recordSearch')}<div class="segment">${btn('All players','list','',dbFilter?'':'on')}${btn('Unpublished edits','unpublished','',dbFilter?'on':'')}</div></div>
+ <div class="tablewrap records"><table><thead><tr><th>Player</th><th>No.</th><th>Position</th><th>Goals</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows">${dataRows()}</tbody></table></div>`}</div>`;
+}
+function usageLabel(id){
+ const n=people.filter(x=>x.draft.kit===id||x.live?.kit===id).length;
+ return n===1?'1 player':n+' players';
+}
+function media(){
+ return `<div class="pad stack"><h1>Media</h1><div class="line wrap"><p class="muted">Jersey artwork · ${assets.length} original illustrations</p>${search('Search assets','assetSearch')}</div><div class="gallery">${assets.map((a,i)=>`<button class="asset" data-act="asset:${i}" data-search="${esc(a.name+' '+a.alt)}"><div class="art">${kit(i)}</div><b>${esc(a.name)}</b><small>SVG · ${usageLabel(i)}</small></button>`).join('')}</div><div class="caption">${I('media')}Select a jersey to see its uses or edit its description. This demo uses a fixed set of illustrations.</div></div>`;
+}
+function settingsView(){
+ if(settingsTab==='apps')return appsView();
+ const club=settingsTab==='club';
+ return `<div class="pad stack form"><h1>Settings</h1><div class="line"><h2>${club?'Club identity':'General'}</h2>${tag(club?'Club extension':'Core','purple')}</div>
+ ${club?`<p class="muted">This group is registered by the club’s developer. Changes apply to every preview in the demo.</p>${field('Club name','club',settings.club,'text','maxlength="26"')}${field('Season','season',settings.season,'text','maxlength="12"')}`:field('Display domain','site',settings.site,'text','maxlength="60"')}
+ <div>${btn('Save settings','saveSettings','save','btn primary')}</div></div>`;
+}
+function render(){
+ $('#app').innerHTML=navigation()+`<div class="shell">${sidebar()}<main>${({pages:pageView,data:database,media,people:peopleView,settings:settingsView})[section]()}</main></div>`;
+ if($('#recordSearch'))$('#recordSearch').value=term;
+}
+const modal=$('#modal');
+function form(title,body,submit,handler,extra='',danger=false){
+ modal.innerHTML=`<form><div class="line"><h2 id="modalTitle">${esc(title)}</h2>${btn('','close','x','icon','Close dialog')}</div><div class="stack">${body}<p id="error" role="alert"></p></div><footer>${extra}${btn('Cancel','close','','btn')}<button class="btn ${danger?'danger solid':'primary'}" type="submit">${submit}</button></footer></form>`;
+ modal.setAttribute('aria-labelledby','modalTitle');
+ const publishButton=modal.querySelector('#publishRecord');
+ if(publishButton){
+   modal.querySelector('button.primary').classList.remove('primary');
+   publishButton.classList.add('primary');
+   modal.querySelector('footer').append(publishButton);
+ }
+ modal.querySelector('form').onsubmit=e=>{
+ e.preventDefault();const values=Object.fromEntries(new FormData(e.target)); const err=handler(values,e.submitter);
+ if(err){$('#error').textContent=err;return}
+ modal.close();render();
+ };
+ modal.showModal();modal.scrollTop=0;
+}
+function info(title,body){form(title,body,'Done',()=>{})}
+function editPlayer(id){
+ const x=people.find(x=>x.id===id),p=x?.draft??{pos:'Forward',no:9,kit:0,apps:0,goals:0,assists:0};
+ const input=k=>control(fieldFor(k),p[k],x?.id);
+ const body=`<p class="muted">Editing one Players record. Publishing affects its profile and any lists that include it.</p>
+ <div class="pair">${input('name')}${input('slug')}</div>
+ <div class="pair">${input('pos')}${input('town')}</div>
+ <div class="pair">${input('no')}${input('kit')}</div>
+ <div class="numbers">${input('apps')}${input('goals')}${input('assists')}</div>
+ ${input('bio')}${fields.filter(f=>!f.locked).map(f=>input(f.key)).join('')}`;
+ form(x?'Edit player':'Add player',body,'Save draft',(v,submitter)=>{
+ const values={};
+ for(const f of fields){
+  const err=setField(values,f,v[f.key]);
+  if(err)return err;
+ }
+ if(people.some(y=>y!==x&&(y.draft.slug===values.slug||y.live?.slug===values.slug)))return 'That slug is reserved by another player.';
+ const row=x??{id:people.length,live:null};row.draft=values;
+ if(!x)people.push(row);
+ if(submitter?.id==='publishRecord'){row.live=clone(values);toast(`${values.name} published in the demo. Page drafts are unchanged.`)}
+ else{perspective='draft';toast('Player draft saved. Published records are unchanged.')}
+ if(section==='pages')player=row.id;
+ },'<button id="publishRecord" type="submit" class="btn">Publish player</button>');
+ if(!x)modal.querySelector('[name=name]').oninput=e=>modal.querySelector('[name=slug]').value=slugify(e.target.value);
+}
+function editBlock(index,kind){
+ const p=page(),list=p.work.blocks,existing=list[index],b=existing??{kind},isNew=!existing;
+ if(index===-1)return info('Player banner',`<div class="caption">${I('lock')}Required by the Player profile definition.</div><p>The current player supplies the name, hometown, position, number and artwork. Choose <b>Edit in preview</b> on the draft to change any of these fields.</p>`);
+ const extras=bindable().map(f=>[f.key,f.label]);
+ let body='';
+ switch(b.kind){
+ case 'query':body=`<div class="caption">${I('db')}Players · Only published players appear on the public roster.</div>${select('Position','pos',[['','All positions'],...positions],b.pos)}${select('Order by','sort',[['no','Jersey number'],['name','Name']],b.sort)}<p id="count" class="muted"></p>`;break;
+ case 'text':body=field('Heading','heading',b.heading,'text','required maxlength="85"')+area('Body','body',b.body,4);break;
+ case 'stats':body=`<p>Displays appearances, goals and assists from the current player. Choose Edit in preview on the draft and select a number to change it.</p>`;break;
+ case 'bio':body=`${field('Heading','heading',b.heading||'About the player','text','required maxlength="65"')}<p class="muted">The biography comes from the selected player. An empty biography hides the block.</p>`;break;
+ case 'extra':body=select('Field from Players','field',extras,b.field);break;
+ }
+ body+=select('Position in main content','order',Array.from({length:list.length+(isNew?1:0)},(_,i)=>[i,`Block ${i+1}`]),isNew?list.length:index);
+ form(kinds[b.kind][0],body,isNew?'Add block':'Apply',v=>{
+ const order=+v.order;delete v.order;
+ if(!isNew)list.splice(index,1);
+ list.splice(order,0,{...b,...v,id:b.id??++nextBlockId});perspective='draft';
+ },isNew?'':btn('Remove','remove:'+index,'trash','danger'));
+ if(b.kind==='query'){
+ const update=()=>{let query=Object.fromEntries(new FormData(modal.querySelector('form')));$('#count').textContent=`Matching players · ${results(query,false).length} in draft · ${results(query,true).length} published`};
+ modal.querySelector('form').onchange=update;update();
+ }
+}
+// One control and conversion path for the player form, sample form and preview.
+const typeNames={
+ Text:'Short text','Long text':'Long text',Number:'Whole number',Decimal:'Decimal',
+ Date:'Date',Toggle:'Yes / No',Choice:'Single choice',URL:'Web address',
+ Media:'Media asset',Player:'Player reference',Slug:'URL slug'
+};
+const fieldFor=key=>fields.find(f=>f.key===key);
+const bindable=()=>fields.filter(f=>!f.locked&&f.exposed);
+const present=v=>v!==''&&v!=null;
+const numeric=f=>['Number','Decimal'].includes(f.type);
+function control(f,v,ownerId){
+ let out,options;
+ const attributes=[f.required?'required':'', f.maxLength?`maxlength="${f.maxLength}"`:''];
+ switch(f.type){
+ case 'Choice':options=f.options;break;
+ case 'Toggle':options=[['true','Yes'],['false','No']];break;
+ case 'Media':options=assets.map((a,i)=>[i,a.name]);break;
+ case 'Player':options=people.filter(x=>x.id!==ownerId).map(x=>[x.id,x.draft.name+(x.live?'':' · Draft only')]);break;
+ case 'Long text':out=area(f.label,f.key,v);break;
+ case 'Slug':attributes.push('pattern="[a-z0-9]+(-[a-z0-9]+)*"');break;
+ case 'Number':case 'Decimal':
+  attributes.push(`step="${f.type==='Number'?'1':'0.01'}"`);
+  if(present(f.min))attributes.push(`min="${esc(f.min)}"`);
+  if(present(f.max))attributes.push(`max="${esc(f.max)}"`);
+  break;
+ }
+ if(options)out=select(f.label,f.key,f.required?options:[['','Unspecified'],...options],v);
+ if(!out)out=field(f.label,f.key,v,numeric(f)?'number':f.type==='Date'?'date':f.type==='URL'?'url':'text',attributes.join(' '));
+ const hints=[f.help];
+ if(numeric(f)&&(present(f.min)||present(f.max)))hints.push([present(f.min)?`Min ${f.min}`:'',present(f.max)?`Max ${f.max}`:''].filter(Boolean).join(' · '));
+ if(f.type==='URL')hints.push('Use a full http or https address.');
+ const hint=hints.filter(Boolean).join(' ');
+ return hint?out.replace('</label>',`<small class="fieldHint">${esc(hint)}</small></label>`):out;
+}
+function setField(record,f,raw){
+ const value=typeof raw==='string'?raw.trim():raw;
+ if(!present(value)){
+  if(f.required)return `${f.label} is required.`;
+  if(f.locked)record[f.key]='';else delete record[f.key];
+  return;
+ }
+ if(f.maxLength&&value.length>f.maxLength)return `${f.label} is too long.`;
+ if(f.type==='URL'){
+  try{if(!['https:','http:'].includes(new URL(value).protocol))throw Error()}catch{return 'Use a full http or https address.'}
+ }
+ let typed=value;
+ if(numeric(f)){
+  typed=Number(value);
+  if(!Number.isFinite(typed)||(f.type==='Number'&&!Number.isSafeInteger(typed)))return `Check ${f.label}.`;
+  if((present(f.min)&&typed<+f.min)||(present(f.max)&&typed>+f.max))return `${f.label} is outside the allowed range.`;
+ }
+ if(f.type==='Media'||f.type==='Player')typed=Number(value);
+ if(f.type==='Toggle')typed=value==='true';
+ record[f.key]=typed;
+}
+function displayField(f,v,live){
+ if(!present(v))return '';
+ if(f.type==='Toggle')return v?'Yes':'No';
+ if(f.type==='Choice')return esc(f.options.find(x=>x[0]===v)?.[1]);
+ if(f.type==='Media')return assets[v]?`<span class="fieldAsset">${kit(v)}</span>`:'';
+ if(f.type==='Player'){
+  const ref=people.find(x=>x.id===v);
+  return esc((live?ref?.live:ref?.draft)?.name);
+ }
+ if(f.type==='Date')return esc(new Date(v+'T00:00:00Z').toLocaleDateString('en-US',{dateStyle:'long',timeZone:'UTC'}));
+ if(f.type==='URL')return esc(v);
+ return esc(v);
+}
+function manageField(key){
+ const f=fields.find(x=>x.key===key&&!x.locked);
+ const bound=f&&pages.some(p=>[p.work,p.saved,p.live].some(v=>v?.blocks.some(b=>b.kind==='extra'&&b.field===key)));
+ const body=`${field('Field label','label',f?.label,'text','required maxlength="40" placeholder="Preferred foot"')}
+ ${f?`<div class="line"><b>Field type</b>${tag(typeNames[f.type])}</div>`:select('Field type','type',Object.entries(typeNames).filter(([id])=>id!=='Slug'),'Text')}
+ <div id="typeSettings"></div>
+ ${field('Help text (optional)','help',f?.help,'text','maxlength="100" placeholder="Shown beneath the field"')}
+ <label class="checkLine"><input type="checkbox" name="exposed" ${f?.exposed?'checked':''} ${bound?'disabled':''}>Allow use in page blocks</label>
+ <small class="fieldNote">${bound?'Remove this field from all page drafts and published pages before making it private.':'Unchecked fields stay in Database. A block and a published record are needed to display the value on the live site.'}</small>
+ <div class="fieldSample"><span class="upper">Form preview</span><div id="sampleControl"></div></div>`;
+ form(f?'Configure field':'Add player field',body,f?'Save field':'Add field',v=>{
+  const next=read();
+  if(!next.label||fields.some(x=>x!==f&&x.label.toLowerCase()===next.label.toLowerCase()))return 'Choose a unique field label.';
+  if(next.type==='Choice'&&(!f&&next.options.length<2))return 'Enter at least two choices, one per line.';
+  if(next.type==='Choice'&&new Set(next.options.map(x=>x[1].toLowerCase())).size!==next.options.length)return 'Each choice needs a different label.';
+  if(present(next.min)&&present(next.max)&&Number(next.min)>Number(next.max))return 'Minimum must be at or below maximum.';
+  if(f)Object.assign(f,next);else fields.push(next);
+  toast(next.exposed?'Available in the player form and Player field blocks.':'Field saved for database use only.');
+ });
+ const formEl=modal.querySelector('form'),settingsEl=$('#typeSettings');
+ const read=()=>{
+  const v=Object.fromEntries(new FormData(formEl));
+  const spec={...f,key:f?.key||'custom'+fields.length,label:v.label.trim(),type:f?.type||v.type,help:v.help.trim(),exposed:!!(v.exposed||bound)};
+  if(!f&&spec.type==='Choice')spec.options=v.choices.split('\n').map(t=>t.trim()).filter(Boolean).map((t,i)=>['opt'+i,t]);
+  if(!f&&numeric(spec)){spec.min=v.min;spec.max=v.max}
+  return spec;
+ };
+ function updateSample(){
+  const sample=read();
+  sample.label=sample.label||'New field';sample.key='sample';
+  $('#sampleControl').innerHTML=control(sample,undefined);
+  $('#sampleControl').querySelectorAll('input,textarea,select').forEach(x=>x.disabled=true);
+ }
+ function updateType(){
+  const type=f?.type||formEl.elements.type.value;
+  settingsEl.innerHTML=f?(type==='Choice'?`<small>${f.options.map(o=>esc(o[1])).join(' · ')}</small>`:''):
+    type==='Choice'?area('Choices (one per line)','choices','Left\nRight\nBoth',3):
+    ['Number','Decimal'].includes(type)?`<div class="pair">${['min','max'].map(k=>field(k==='min'?'Minimum':'Maximum',k,'','number',type==='Decimal'?'step="0.01"':'step="1"')).join('')}</div>`:'';
+  updateSample();
+ }
+ formEl.addEventListener('input',e=>{if(e.target.name==='type')updateType();else updateSample()});
+ updateType();
+}
+function changePage(id,previewOnly=false){
+ activeMenu=null;expandedSection='';
+ beforeVisit=null;visualMode=false;
+ const target=pages.find(p=>p.id===id);
+ if(target.deleted){toast('That page is in Trash. Restore it to continue.');return}
+ section='pages';trash=false;pageId=id;tab=previewOnly||innerWidth<=1060?'preview':'content';
+ if(id==='profile')collapsed=false;
+ if(privateArea(target))tab='preview';
+ if(!previewOnly)perspective='draft';
+}
+function action(cmd){
+ const [a,arg,detail]=cmd.split(':'),p=page();drawer=false;
+ switch(a){
+ case 'drawer':$('aside').classList.toggle('open');drawer=$('aside').classList.contains('open');return;
+ case 'nav':activeMenu=null;beforeVisit=null;visualMode=false;section=arg;trash=false;break;
+ case 'siteSearch':return searchDialog('',arg||'site');
+ case 'visit':return visitDestination(arg);
+ case 'returnSite':return returnToOrigin();
+ case 'expandSection':case 'addSection':case 'sectionSettings':case 'shift':case 'customize':case 'editInherited':case 'hideSection':case 'openSource':case 'resetSection':case 'publishLayout':return layoutAction(a,arg,detail);
+ case 'addWidget':case 'widgetNew':case 'widget':case 'widgetRemove':case 'up':case 'down':return manageWidgets(a,arg,detail);
+ case 'addContent':case 'pickMenu':case 'newMenu':case 'expandMenu':case 'openMenu':case 'menuMode':case 'placement':case 'editMenu':case 'publishMenu':case 'discardMenu':case 'deleteMenu':
+ case 'addItem':case 'editItem':case 'moveItem':case 'removeItem':return menuActions(a,arg,detail);
+ case 'visual':if(!canEditPreview())return;visualMode=!visualMode;render();$('.visualSwitch')?.focus({preventScroll:true});return;
+ case 'spot':return openSpot(arg);
+ case 'collapse':collapsed=!collapsed;break;
+ case 'page':changePage(arg);break;
+ case 'tab':tab=arg;break;
+ case 'phone':case 'desktop':phone=a==='phone';break;
+ case 'live':case 'pageOnly':case 'draft':visualMode=false;perspective=a;break;
+ case 'edit':case 'newPlayer':return editPlayer(+arg);
+ case 'detail':player=+arg;if(section==='data')perspective='draft';else if(perspective==='pageOnly')perspective='live';changePage('profile',true);break;
+ case 'fields':showFields=true;break;
+ case 'list':case 'unpublished':showFields=false;term='';dbFilter=a==='list'?'':'draft';break;
+ case 'addField':case 'field':return manageField(arg);
+ case 'asset':{
+ const asset=assets[arg],users=people.filter(x=>x.draft.kit===+arg||x.live?.kit===+arg);
+ return form(asset.name,`<div style="width:120px;margin:auto">${kit(+arg)}</div>${field('Default alt text','alt',asset.alt,'text','maxlength="100"')}<div><b>Used by</b><p>${users.map(x=>esc(x.draft.name)).join(', ')||'No players'}</p></div>`,'Save metadata',v=>{asset.alt=v.alt;toast('Asset description saved.')});
+ }
+ case 'general':case 'club':settingsTab=a;break;
+ case 'saveSettings':{
+ const inputs=[...document.querySelectorAll('main input')];if(inputs.some(x=>!x.value.trim()))return toast('Complete the settings before saving.');
+ inputs.forEach(x=>settings[x.name]=x.value.trim());toast('Site settings saved locally.');break;
+ }
+ case 'close':modal.close();return;
+ case 'reset':return form('Reset this demo?','<p>Reload the original sample site and discard all local changes.</p>','Reset demo',()=>{location.reload()},'',true);
+ case 'addPage':{
+  modal.close();
+  const parents=pages.filter(x=>!x.deleted&&x.live&&canContain(x,'page'));
+  const choice=parents.includes(p)?p.id:'home';
+  return form('Add a content page',field('Page title','title','','text','required maxlength="65"')+
+   select('Parent page','parent',parents.map(x=>[x.id,x.live.title+' · '+x.path]),choice)+
+   '<small>Published parents that allow content pages are shown. The new page inherits its parent’s layout and access rules.</small>','Create draft',v=>{
+    const parent=parents.find(x=>x.id===v.parent),slug=slugify(v.title);
+    if(!parent||!slug)return 'Select a parent and use a title with at least one English letter or number.';
+    const path=(parent.path==='/'?'':parent.path)+'/'+slug;
+    if(pages.some(x=>x.path===path))return 'That address is already in use. Choose another title or parent.';
+    const saved={title:v.title.trim(),access:0,desc:'',blocks:[],...setupSections('content')},id='new'+pages.length;
+    pages.push({id,parent:parent.id,type:'page',path,icon:'page',saved,work:clone(saved),live:null,deleted:false});
+    changePage(id);tab='layout';
+  });
+ }
+ case 'trash':activeMenu=null;trash=true;break;
+ case 'delete':{
+ if(privateArea(p))return info('Reserved route','<p>This demo reserves the member pages. You can disable Team Planner under Settings → Apps.</p>');
+ if(menus.some(m=>m.draft.parent===p.id||m.live?.parent===p.id))return info('This page contains a menu','<p>Move the menu under another parent in Menu properties and publish the change before removing this page.</p>');
+ if(p.id==='home'||p.id==='roster'||pages.some(q=>!q.deleted&&parentOf(q)===p.id))return info('Page has children','<p>Remove child pages first. Home and the roster route are protected in this demo.</p>');
+ const scope=p.id==='profile'?`This removes ${people.filter(x=>x.live).length} public profile URLs. Player records are retained. Roster links will be unavailable.`:'The public URL will be removed.';
+ return form('Move page to Trash?',`<p>${esc(p.work.title)} · ${esc(p.path)}</p><p>${scope} You can restore the page as a draft.</p>`,'Move to Trash',()=>{
+ p.deleted=true;p.live=null;p.saved=clone(p.work);changePage('home');toast('Moved to Trash.');
+ },'',true);
+ }
+ case 'restore':if(getPage(parentOf(getPage(arg)))?.deleted)return toast('Restore the parent page first.');getPage(arg).deleted=false;changePage(arg);toast('Restored as a draft.');break;
+ case 'save':case 'publish':{
+ if(!p.work.title.trim())return toast('Enter a page title in Properties.');
+ if(a==='save'){p.saved=clone(p.work);toast('Page draft saved locally.');break}
+ if(parentOf(p)&&!getPage(parentOf(p))?.live)return toast('Publish the parent page first.');
+ const count=people.filter(x=>x.live).length,scope=p.id==='profile'?`This shared page will serve <b>${count} published player profiles</b>.`:p.id==='roster'?'This updates the roster page and its query.':p.id==='planner'?'This updates the app entry in the site tree. Attendance is unchanged.':'This updates the website page.';
+ return form('Publish page?',`<p>${esc(p.work.title)} · ${esc(p.path)}</p><p>${scope}</p>${layoutImpact(p)}${(p.live?.access??0)!==(p.work.access??0)?`<div class="caption">${I('lock')}New audience · ${accessLabels[ruleFor(p,'pageOnly')]}. Descendants also inherit this rule.</div>`:''}${p.id==='profile'&&!eq(person().draft,person().live)?`<p><b>${esc(person().draft.name)}</b> ${person().live?'will keep the currently published player data.':'will stay private until the player is published.'}</p>`:''}<div class="caption">${I('db')}This includes the page’s local layout. Ancestor layouts, menus and player drafts stay separate.</div>`,'Publish page',()=>{
+ p.live=clone(p.work);p.saved=clone(p.work);visualMode=false;perspective='live';toast('Page published in the demo.');
+ });
+ }
+ case 'block':return editBlock(+arg);
+ case 'remove':modal.close();p.work.blocks.splice(+arg,1);perspective='draft';break;
+ case 'addBlock':{
+ const choices=['text',...(p.id==='profile'?['stats','bio',...(bindable().length?['extra']:[])]:['query'])].filter(k=>k==='text'||k==='extra'||!p.work.blocks.some(b=>b.kind===k));
+ modal.innerHTML=`<div class="line"><h2 id="modalTitle">Add a block</h2>${btn('','close','x','icon','Close')}</div><div class="pad stack">${choices.map(k=>btn(kinds[k][0],'kind:'+k,kinds[k][1],'btn left')).join('')}<p class="muted">Only blocks allowed here are shown.${p.id==='profile'&&!bindable().length?' In Database → Manage fields, allow a custom field in page blocks to enable Player field.':''}</p></div>`;
+ modal.setAttribute('aria-labelledby','modalTitle');modal.showModal();return;
+ }
+ case 'kind':modal.close();return editBlock(p.work.blocks.length,arg);
+ default:return memberActions(a,arg);
+ }
+ render();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)action(b.dataset.act)});
+document.addEventListener('change',e=>{if(e.target.id==='accessRule'){visualMode=false;page().work.access=Number(e.target.value);perspective='pageOnly';render();return}if(e.target.id==='playerPick'){player=+e.target.value;render()}});
+document.addEventListener('input',e=>{
+ const el=e.target,s=el.value.toLowerCase();
+ if(el.closest('.visitorSearch')){updateSearch(el);return}
+ if(el.id==='treeSearch'){document.querySelectorAll('[data-tree]').forEach(t=>t.hidden=!t.dataset.tree.toLowerCase().includes(s));if($('#children'))$('#children').hidden=collapsed&&!s;
+  for(const branch of document.querySelectorAll('.menuBranch[data-parent=roster]'))branch.hidden=collapsed&&!s;
+  for(const node of document.querySelectorAll('.menuChildren'))node.hidden=!s&&!expandedMenus.has(node.previousElementSibling.querySelector('.caret').dataset.act.split(':')[1]);
+ }
+ if(el.id==='recordSearch'){term=el.value;$('#rows').innerHTML=dataRows()}
+ if(el.id==='assetSearch')document.querySelectorAll('.asset').forEach(x=>x.hidden=!x.dataset.search.toLowerCase().includes(s));
+ if(el.closest('.editor')&&['title','desc'].includes(el.name)){
+ const p=page();p.work[el.name]=el.value;$('#pageName').textContent=p.work.title;$('#saveState').innerHTML=dirty(p)?tag('Unsaved changes','warn'):state(p);
+ }
+});
+render();
+</script></body></html>

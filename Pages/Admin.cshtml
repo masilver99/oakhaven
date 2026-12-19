@@ -1,0 +1,65 @@
+@page "/admin/{id:int?}"
+@model AdminModel
+@{
+    var n=Model.Current;
+    var doc=Model.Doc;
+    var groups=Model.Schema.Fields.GroupBy(f=>f.Group).OrderBy(g=>g.Key=="SEO"?1:0).ToList();
+}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oakhaven · @doc.Title</title><link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head>
+<body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong><small>Local workspace</small><a href="/" target="_blank">Portside FC ↗</a></header>
+<div class="shell">
+<aside><div class="label">Content tree</div>
+@foreach(var row in Model.Tree){
+<a class="node @(row.Page.Id==n.Id?"selected":"")" href="/admin/@row.Page.Id">
+<span>@(row.Page.ParentId==null?"⌂":new string('·',row.Page.Path.Count(c=>c=='/'))+" ↳")</span> @row.Title
+@if(row.Page.Draft!=row.Page.Published){<i title="Draft changes">●</i>}</a>
+}
+<details class="create"><summary>＋ Add a page</summary>
+<form method="post" asp-page-handler="Create">
+<label>Parent<select name="parent">@foreach(var row in Model.Tree){<option value="@row.Page.Id" selected="@(n.Id==row.Page.Id)">@row.Page.Path</option>}</select></label>
+<label>Type<select name="type">@foreach(var t in Definitions.Pages){<option value="@t.Key">@t.Label</option>}</select></label>
+<label>Title<input name="title" required maxlength="90"></label><label>URL segment<input name="slug" placeholder="match-day" required pattern="[a-z0-9]+(\-[a-z0-9]+)*"></label>
+<button>Create draft</button></form></details></aside>
+<main><form method="post" id="editor" action="/admin/@n.Id" asp-antiforgery="true">
+<input type="hidden" name="version" value="@Model.Expected">
+<div class="title"><div><h1>@doc.Title</h1><small>@n.Path &nbsp; · &nbsp; @Model.Schema.Label</small></div>
+<div class="actions"><button name="operation" value="save">Save draft</button><button class="primary" name="operation" value="publish">Publish page</button></div></div>
+@if(Model.Error!=null){<div role="alert">@Model.Error</div>}
+<div class="tabs">
+@foreach(var tab in new[]{"Properties","Blocks","Layout","Preview"}){<button type="button" data-tab="@tab">@tab</button>}
+<small id="state">@(n.Published==n.Draft?"Published":n.Published==null?"Draft only":"Draft changes") · v@(n.Draft)</small></div>
+<div class="work">
+<div class="edit">
+<section data-panel="Properties">
+<h2>Page properties</h2>
+@if(groups.Count>2){<input type="search" id="filter" aria-label="Find field" placeholder="Find a field across all groups">}
+@foreach(var group in groups){
+<details class="group" open="@(group.Key=="General"||group.Key=="Match"||Model.Error!=null)">
+<summary>@group.Key <small>@group.Count() @(group.Count()==1?"field":"fields")</small></summary>
+@foreach(var field in group){
+<label data-label="@group.Key @field.Label">@field.Label @(field.Required?"*":"")
+@if(field.Input=="textarea"){<textarea name="field.@field.Key">@doc.Value(field.Key)</textarea>}
+else{<input type="@field.Input" name="field.@field.Key" value="@doc.Value(field.Key)">}
+</label>
+}
+</details>
+}
+</section>
+<section data-panel="Blocks" hidden><h2>Text blocks</h2>
+<div id="blocks">@foreach(var block in doc.Blocks){<partial name="_Block" model="block" />}</div>
+<template id="new"><partial name="_Block" model="@(new TextBlock("",""))" /></template>
+<button type="button" id="add">＋ Add text block</button></section>
+<section data-panel="Layout" hidden><h2>Announcement</h2>
+<p>Children inherit the nearest published announcement. Publishing a change here also updates descendants that inherit it.</p>
+<label>Source<select name="bannerMode">@foreach(var mode in new[]{"inherit","custom","hidden"}){<option value="@mode" selected="@(mode==doc.BannerMode)">@mode</option>}</select></label>
+<label>Message<textarea name="banner">@doc.Banner</textarea></label></section>
+</div>
+<section class="preview"><div class="tools"><h2>Preview</h2><button type="button" id="draft">Draft</button>
+@if(n.Published!=null){<button type="button" id="live" data-url="@n.Path">Published</button><a href="@n.Path" target="_blank">Open ↗</a>}
+</div><iframe title="Website preview"></iframe></section>
+</div></form></main></div>
+@if(Request.Query["notice"].Count>0){<output>@Request.Query["notice"]</output>}
+</body></html>

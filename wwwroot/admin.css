@@ -1,0 +1,33 @@
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 "Segoe UI",sans-serif;color:#192439;--line:#dfe4ec;--vio:#5243cd}
+header,.title,.tabs,.tools,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:65px;border-bottom:1px solid var(--line);padding:0 24px;gap:30px}
+header b{font-size:21px;letter-spacing:-.7px}header strong,a{color:var(--vio);text-decoration:none}
+header small,.tabs small,.tools h2{margin-left:auto}.tools h2{margin:0 auto 0 0}
+.shell{display:grid;grid-template-columns:226px minmax(0,1fr);min-height:calc(100vh - 65px)}
+aside{background:#f8f9fc;border-right:1px solid var(--line);padding:24px 13px}
+.label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.3px;color:#6a758a;margin:0 10px 16px}
+.node{display:flex;align-items:center;color:#394760;padding:11px 9px;gap:8px;border-radius:7px;overflow-wrap:anywhere}
+.node span{white-space:nowrap}.node i{color:#ce7617;margin-left:auto;font-size:10px}
+.node:hover,.selected,.tools button.active{background:#ebeaff;color:var(--vio)}
+.create{margin-top:22px;border-top:1px solid var(--line);padding:15px 7px;color:var(--vio)}
+.title{padding:24px 28px 10px;justify-content:space-between}h1,h2{margin:0;letter-spacing:-.6px;overflow-wrap:anywhere}
+h1{font-size:26px}h2{font-size:17px}small,p{color:#68758c;font-size:13px}
+button,input,textarea,select{font:inherit;color:inherit;border-radius:8px;border:1px solid #d6dce6;padding:9px 12px;background:white}
+button,summary{cursor:pointer;font-weight:600}button:hover{background:#f2f3fc}.primary,.primary:hover{background:var(--vio);color:white;border-color:var(--vio)}
+.tabs{padding:0 28px;border-bottom:1px solid var(--line);gap:22px}
+.tabs button{padding:14px 0;border:0;border-radius:0;border-bottom:3px solid transparent;font-size:13px}
+.tabs .active{color:var(--vio);border-color:var(--vio)}
+.work{display:grid;grid-template-columns:minmax(310px,41fr) minmax(0,59fr);min-height:calc(100vh - 215px)}
+.work.wide{display:block}.wide .edit,[hidden]{display:none!important}
+.edit,.preview{padding:24px;min-width:0}.preview{background:#f3f5f9;border-left:1px solid var(--line)}
+.tools{margin-bottom:16px;gap:7px;font-size:13px}.tools button{padding:6px 10px}
+iframe{width:100%;height:calc(100vh - 315px);min-height:500px;border-radius:12px;border:1px solid #dae1ec;background:white}
+input,select,textarea,label{display:block;width:100%}label{font-weight:600;color:#354059;font-size:13px;margin:13px 0}
+input,textarea,select{margin-top:6px;font-weight:400;font-size:14px}textarea{min-height:80px;resize:vertical}
+fieldset,.group{margin:12px 0;padding:0 15px;border:1px solid var(--line);border-radius:10px;min-width:0}
+fieldset{padding-bottom:14px}summary{padding:11px 0}.group summary small{float:right;font-weight:400}
+.group[open] summary{color:var(--vio);border-bottom:1px solid var(--line)}
+#filter{margin:16px 0}output{position:fixed;bottom:20px;right:20px;background:#1b2845;color:white;padding:12px 18px;border-radius:9px}
+[role=alert]{color:#aa2340;padding:12px 28px;background:#fff0f3}
+@media(max-width:930px){.shell,.work{display:block}.node{display:inline-flex}aside{padding:10px}.label,header small{display:none}.create{margin:0;padding:0}.tabs{gap:12px;padding:0 14px}.edit,.preview,.title{padding:16px}header{gap:14px;padding:0 12px}.tabs small{font-size:11px}.actions{gap:7px}}
+header .wordmark{width:146px;height:auto}@media(max-width:520px){header .wordmark{width:114px}header{gap:10px;font-size:13px}}

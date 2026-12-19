@@ -1,0 +1,6 @@
+@model TextBlock
+<fieldset><label>Heading<input name="heading" value="@Model.Heading"></label>
+<label>Body<textarea name="body">@Model.Body</textarea></label>
+<button type="button" data-move="up">↑ Up</button>
+<button type="button" data-move="down">↓ Down</button>
+<button type="button" data-move="remove">Remove</button></fieldset>

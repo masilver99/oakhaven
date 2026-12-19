@@ -1,0 +1,27 @@
+@model SiteView
+@{
+    var doc=Model.Content;
+    var title=doc.Value("searchTitle");
+}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@(title.Length>0?title:doc.Title) · Portside FC</title>
+<meta name="description" content="@doc.Value("description")">
+<link rel="stylesheet" href="/site.css">
+</head><body>
+<header><strong>◈ PORTSIDE FC</strong><nav>@foreach(var link in Model.Links){<a href="@link.Path">@link.Title</a>}</nav></header>
+@if(Model.Banner.Length>0){<aside>@Model.Banner</aside>}
+<main>
+@if(Model.Type=="fixture"){
+<section class="hero"><small>@doc.Title · First team</small><h1>Portside FC <em>vs</em> @doc.Value("opponent")</h1>
+<div>@doc.Value("date") &nbsp; @doc.Value("kickoff")</div></section>
+<section class="info"><h2>@doc.Value("stadium")</h2><p>@doc.Value("parking")</p>
+<strong>@doc.Value("admission")</strong><p>@doc.Value("sale")</p></section>
+}else{
+<section class="hero"><small>Portside Football Club</small><h1>@doc.Title</h1></section>
+}
+@foreach(var block in doc.Blocks){<section><h2>@block.Heading</h2><p>@block.Body</p></section>}
+</main>
+<footer>Portside FC &nbsp; / &nbsp; Community football</footer>
+</body></html>
