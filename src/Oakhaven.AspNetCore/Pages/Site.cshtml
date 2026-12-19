@@ -1,0 +1,5 @@
+@page "/{**slug}"
+@model SiteModel
+@inject PageDefinitions Definitions
+@{ Layout=null; }
+<partial name="@Definitions.Get(Model.Site.Type).View" model="Model.Site" />

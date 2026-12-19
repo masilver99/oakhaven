@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Oakhaven.AspNetCore/Oakhaven.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Oakhaven.Persistence.Sqlite/Oakhaven.Persistence.Sqlite.csproj" />
+    <ProjectReference Include="../../src/Oakhaven.Persistence.MySql/Oakhaven.Persistence.MySql.csproj" />
+    <ProjectReference Include="../../src/Oakhaven.Persistence.SqlServer/Oakhaven.Persistence.SqlServer.csproj" />
+    <ProjectReference Include="../../src/Oakhaven.Persistence.Postgres/Oakhaven.Persistence.Postgres.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

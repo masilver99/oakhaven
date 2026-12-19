@@ -1,0 +1,48 @@
+using Oakhaven.AspNetCore;
+using Oakhaven.Authoring;
+using Oakhaven.Core;
+using Oakhaven.Delivery;
+using Oakhaven.Persistence.EntityFrameworkCore;
+using Oakhaven.Persistence.Sqlite;
+using Oakhaven.Persistence.SqlServer;
+using Oakhaven.Persistence.MySql;
+using Oakhaven.Persistence.Postgres;
+
+namespace Oakhaven.IntegrationTests;
+
+public sealed class ModuleBoundaryTests
+{
+    [Theory]
+    [InlineData(typeof(Document))]
+    [InlineData(typeof(IPageAuthoring))]
+    [InlineData(typeof(IPublishedPages))]
+    public void ApplicationCodeUsesOnlyCoreAndTheBaseClassLibrary(Type marker)
+    {
+        foreach (var reference in marker.Assembly.GetReferencedAssemblies())
+        {
+            Assert.True(reference.Name == "Oakhaven.Core" || reference.Name!.StartsWith("System.", StringComparison.Ordinal),
+                $"{marker.Assembly.GetName().Name} depends on {reference.Name}");
+        }
+    }
+
+    [Fact]
+    public void RazorPagesHaveNoDatabaseDependencies()
+    {
+        var references = typeof(OakhavenRegistration).Assembly.GetReferencedAssemblies();
+        Assert.DoesNotContain(references, r => r.Name!.StartsWith("Oakhaven.Persistence", StringComparison.Ordinal)
+            || r.Name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+            || r.Name.StartsWith("Microsoft.Data.Sqlite", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PersistenceHasNoWebDependencyAndTheSharedModelHasNoProviderDependency()
+    {
+        var shared = typeof(SiteDb).Assembly.GetReferencedAssemblies();
+        Type[] providers = [typeof(SqliteRegistration), typeof(SqlServerRegistration), typeof(MySqlRegistration), typeof(PostgresRegistration)];
+        var references = providers.SelectMany(p => p.Assembly.GetReferencedAssemblies());
+        string[] drivers = ["Sqlite", "SqlServer", "SqlClient", "Npgsql", "MySql"];
+        Assert.DoesNotContain(shared, r => drivers.Any(d => r.Name!.Contains(d, StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(shared.Concat(references), r => r.Name!.Contains("AspNetCore", StringComparison.Ordinal)
+            || r.Name == "Oakhaven.Web");
+    }
+}

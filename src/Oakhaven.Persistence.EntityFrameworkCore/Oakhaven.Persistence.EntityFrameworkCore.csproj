@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Oakhaven.Authoring/Oakhaven.Authoring.csproj" />
+    <ProjectReference Include="../Oakhaven.Delivery/Oakhaven.Delivery.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+</Project>

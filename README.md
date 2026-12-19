@@ -2,17 +2,21 @@
 
 A local ASP.NET Core 10 Razor Pages proof of concept for editing and publishing a website. Run on a personal development machine. Anyone who can reach the server has editor access. Do not expose it through a proxy or tunnel.
 
+Open [Oakhaven.slnx](Oakhaven.slnx) for the complete solution. The [architecture review](docs/Architecture.md) records the design findings, project boundaries, migration workflow and Phase 1 verification results.
+
 ## Start
 
 Install the .NET 10 SDK or a compatible later SDK with the .NET 10 ASP.NET Core runtime. First restore requires NuGet access or cached packages. On Windows double-click **Start-Oakhaven.cmd**. From this directory you can also run
 
 ```powershell
-dotnet run --project Oakhaven.csproj
+dotnet run --project src/Oakhaven.Web
 ```
 
 Open [the editor](http://127.0.0.1:5188/admin) and [the visitor site](http://127.0.0.1:5188/fixtures) in separate tabs. Stop the server with Ctrl+C. The server listens on IPv4 loopback. Set the environment variable `Oakhaven__Port` to choose another port.
 
-SQLite data and local data protection keys live under `App_Data` outside the web root. Set `Oakhaven__Data` to a different writable directory to start a separate site. Empty databases are seeded once. Changing code or restarting does not reset your pages. Stop the host before backing up the entire data directory.
+SQLite data and local data protection keys live under `App_Data` outside the web root. Running from source still uses the repository's original `App_Data`. A published host defaults to `App_Data` under its content root. Set `Oakhaven__Data` to a different writable directory to start a separate site. Empty databases are seeded once.
+
+The host applies pending SQLite migrations at startup. **Before upgrading an existing site**, stop the host and back up the entire data directory. The first upgrade adds an index on `Nodes.ParentId` and a definition manifest table. Existing pages and revisions stay intact.
 
 ## Try the publishing workflow
 
@@ -24,20 +28,30 @@ SQLite data and local data protection keys live under `App_Data` outside the web
 
 ## Code map
 
-- `Content/Definitions.cs` declares shared and type-specific fields. Stable keys store values. Changing a label, group or order does not move data. The UI lists groups in declaration order and places SEO last.
-- `Content/ContentService.cs` handles revisions, publication and inherited announcements. Each save appends a revision. The published pointer only changes on publication. A stale version returns HTTP 409.
-- `Storage/SiteDb.cs` contains the EF Core context and SQLite baseline migration. Establish provider-specific migration tooling and a model snapshot before evolving the schema.
-- `Pages/Admin.cshtml` renders the form. `Pages/Shared/_Website.cshtml` explicitly chooses which properties appear on the website.
+- [Portside.cs](src/Oakhaven.Web/Portside.cs) registers the sample page types and supplies the initial content. [Core](src/Oakhaven.Core) owns the document and definition contracts.
+- [Authoring](src/Oakhaven.Authoring) handles editing and publication. Each save appends a revision. Stale writes return HTTP 409. [Delivery](src/Oakhaven.Delivery) resolves published pages, navigation and inherited announcements.
+- [EF Core persistence](src/Oakhaven.Persistence.EntityFrameworkCore) owns the model and transactions. SQLite, SQL Server, PostgreSQL and MySQL each have their own provider project, migrations and model snapshot.
+- The [Razor library](src/Oakhaven.AspNetCore) contains the admin editor and public route handler. The host supplies [the website template](src/Oakhaven.Web/Pages/Shared/_Website.cshtml) for preview and published pages.
 
 ## Verify
 
-With Python 3.10+ and the .NET SDK, run `python tests/smoke.py` here. The check publishes to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
+From the repository root, run the following with the .NET SDK and Python 3.10+.
+
+```powershell
+dotnet build Oakhaven.slnx
+dotnet test Oakhaven.slnx
+python tests/smoke.py
+```
+
+The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
+
+For the complete four-engine check, provision disposable test servers and run `python tests/verify.py`. See [provider configuration and test templates](docs/Architecture.md#provider-configuration-and-trials). Unconfigured server tests are explicitly skipped in a regular `dotnet test` run.
 
 ## Development priorities
 
-1. Staff authentication, publishing permissions, audit and conflict recovery before any shared deployment. Add revision history and restore using the stored revisions.
-2. Extend the announcement to ordered, typed section instances with scoped overrides. Add a non-routable menu type and reusable field editors. Keep the HTML prototypes as design references.
-3. Run the same publication checks against SQL Server, PostgreSQL and MySQL before expanding the persistence model. Then add collections, dynamic profiles, media, website search, member identity and apps.
+1. Keep the Phase 1 foundation checks green. Review the [registration and compatibility rules](docs/Architecture.md#phase-1-developer-contract) before changing a definition.
+2. Establish optional routing and revisioned hierarchy before adding menus, sections, reusable fields, collections and dynamic pages.
+3. Require staff authentication, publishing permissions, private previews, audit and recovery before any shared deployment.
 
 This slice has no production login, automatic draft recovery, deletion or restore UI. It uses a single site, fixed routes after creation, a single inherited announcement and text-only content blocks. The fixture example is one page of data. A collection is the next step for many fixtures.
 

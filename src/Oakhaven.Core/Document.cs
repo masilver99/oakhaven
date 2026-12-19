@@ -1,0 +1,16 @@
+namespace Oakhaven.Core;
+
+// Keep the original JSON property names and defaults readable across revisions.
+public sealed record TextBlock(string Heading, string Body);
+
+public sealed record Document(
+    IReadOnlyDictionary<string, string> Fields,
+    IReadOnlyList<TextBlock> Blocks,
+    string BannerMode = "inherit",
+    string Banner = "")
+{
+    public string Value(string key) => Fields.GetValueOrDefault(key, "");
+    public string Title => Value("title");
+    public bool HasValidStructure() =>
+        Blocks.Count <= 50 && BannerMode is "inherit" or "custom" or "hidden";
+}

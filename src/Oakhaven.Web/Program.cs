@@ -1,0 +1,83 @@
+using System.Net;
+using Microsoft.AspNetCore.DataProtection;
+using Oakhaven.AspNetCore;
+using Oakhaven.Core;
+using Oakhaven.Persistence.Sqlite;
+using Oakhaven.Persistence.SqlServer;
+using Oakhaven.Persistence.Postgres;
+using Oakhaven.Persistence.MySql;
+using Oakhaven.Web;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Preserve the original repository-relative data directory when running from source.
+var root = builder.Environment.ContentRootPath;
+if (File.Exists(Path.Combine(root, "Oakhaven.Web.csproj")) && File.Exists(Path.Combine(root, "../../Oakhaven.slnx")))
+    root = Path.GetFullPath("../..", root);
+var data = Path.GetFullPath(builder.Configuration["Oakhaven:Data"] ?? "App_Data", root);
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(data, "keys")));
+builder.Services.AddOakhaven(Portside.Register);
+builder.Services.Configure<AdminOptions>(admin =>
+{
+    admin.SiteName = "Portside FC";
+    admin.InitialPath = "/fixtures";
+});
+var provider = builder.Configuration["Oakhaven:Provider"] ?? "Sqlite";
+string Connection() => builder.Configuration.GetConnectionString("Oakhaven")
+    ?? throw new InvalidOperationException("Set ConnectionStrings__Oakhaven for a server database.");
+switch (provider.ToLowerInvariant())
+{
+    case "sqlite": builder.Services.AddOakhavenSqlite(Path.Combine(data, "oakhaven.db")); break;
+    case "sqlserver": builder.Services.AddOakhavenSqlServer(Connection()); break;
+    case "postgres": builder.Services.AddOakhavenPostgres(Connection()); break;
+    case "mysql": builder.Services.AddOakhavenMySql(Connection()); break;
+    default: throw new InvalidOperationException("Unknown Oakhaven provider.");
+}
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.WebHost.UseStaticWebAssets();
+builder.WebHost.UseUrls($"http://127.0.0.1:{builder.Configuration.GetValue("Oakhaven:Port", 5188)}");
+
+var app = builder.Build();
+var stage = "module and view validation";
+try
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.ValidateOakhaven();
+    var catalog = scope.ServiceProvider.GetRequiredService<PageDefinitions>();
+    if (args.Contains("--manifest"))
+    {
+        Console.WriteLine(catalog.Manifest);
+        return;
+    }
+    stage = "data directory creation";
+    Directory.CreateDirectory(Path.Combine(data, "keys"));
+    stage = "database migration and content compatibility";
+    scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize(Portside.SeedPages);
+    app.Logger.LogInformation("Site initialized with {Provider} and {PageCount} page types", provider, catalog.Pages.Count);
+}
+catch (Exception error)
+{
+    app.Logger.LogCritical("Site initialization failed during {Stage} with {Provider} and {ErrorType}",
+        stage, provider, error.GetType().Name);
+    Environment.ExitCode = 1;
+    return;
+}
+
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip)
+        || ctx.Request.Host.Host is not ("127.0.0.1" or "localhost"))
+    {
+        ctx.Response.StatusCode = 403;
+        return;
+    }
+    ctx.Response.Headers.CacheControl = "no-store";
+    ctx.Response.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
+    await next();
+});
+app.UseMiddleware<RequestDiagnostics>();
+app.UseStaticFiles();
+app.UseRouting();
+app.MapRazorPages();
+app.Run();

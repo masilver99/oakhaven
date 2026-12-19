@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Oakhaven.Core/Oakhaven.Core.csproj" />
+  </ItemGroup>
+</Project>

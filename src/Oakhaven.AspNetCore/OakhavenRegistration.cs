@@ -1,0 +1,50 @@
+using Microsoft.Extensions.DependencyInjection;
+using Oakhaven.Authoring;
+using Oakhaven.Core;
+using Oakhaven.Delivery;
+
+namespace Oakhaven.AspNetCore;
+
+public sealed class AdminOptions
+{
+    public string SiteName { get; set; } = "Website";
+    public string InitialPath { get; set; } = "/";
+}
+
+public static class OakhavenRegistration
+{
+    public static void ValidateOakhaven(this IServiceProvider services)
+    {
+        foreach (var module in services.GetServices<IOakhavenModule>())
+            foreach (var type in module.RequiredServices)
+                services.GetRequiredService(type);
+
+        var views = services.GetRequiredService<Microsoft.AspNetCore.Mvc.Razor.IRazorViewEngine>();
+        foreach (var page in services.GetRequiredService<PageDefinitions>().Pages)
+            if (!views.GetView(null, page.View!, isMainPage: false).Success)
+                throw new InvalidOperationException($"Missing Razor partial for '{page.Key}'.");
+    }
+
+    public static IServiceCollection AddOakhaven(
+        this IServiceCollection services, Action<PageDefinitionsBuilder> register, params IOakhavenModule[] modules)
+    {
+        var definitions = new PageDefinitionsBuilder();
+        register(definitions);
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var module in modules)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(module.Key);
+            if (!keys.Add(module.Key) || module.Version is null)
+                throw new InvalidOperationException($"Duplicate module or missing version for '{module.Key}'.");
+            module.Register(definitions, services);
+            services.AddSingleton<IOakhavenModule>(module);
+        }
+        services.AddSingleton(definitions.Build());
+        services.AddScoped<IPageAuthoring, PageAuthoring>();
+        services.AddScoped<IPublishedPages, PublishedPages>();
+        services.AddScoped<PageViewBuilder>();
+        services.AddScoped<IPagePreview>(sp => sp.GetRequiredService<PageViewBuilder>());
+        services.AddRazorPages();
+        return services;
+    }
+}

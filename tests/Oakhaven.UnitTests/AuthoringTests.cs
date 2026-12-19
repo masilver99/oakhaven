@@ -1,0 +1,71 @@
+using Oakhaven.Authoring;
+using Oakhaven.Core;
+
+namespace Oakhaven.UnitTests;
+
+public sealed class AuthoringTests
+{
+    private readonly Store store = new();
+    private readonly IPageAuthoring authoring;
+
+    public AuthoringTests()
+    {
+        var builder = new PageDefinitionsBuilder();
+        builder.Page("article", "Article", new Field("byline", "Byline", "Author", Required: true));
+        authoring = new PageAuthoring(store, builder.Build());
+    }
+
+    [Fact]
+    public void IncompletePageCanBeSavedButCannotBePublished()
+    {
+        var content = new Document(new Dictionary<string, string> { ["title"] = "News" }, []);
+        Assert.Equal(ChangeStatus.Success, authoring.Save(2, 1, content, false).Status);
+        var result = authoring.Save(2, 2, content, true);
+        Assert.Equal(ChangeStatus.Invalid, result.Status);
+        Assert.Contains("Author / Byline", result.Error);
+        Assert.Equal(1, store.Writes);
+    }
+
+    [Fact]
+    public void ParentAndAnnouncementMustBeReadyToPublish()
+    {
+        var content = new Document(new Dictionary<string, string> { ["title"] = "News", ["byline"] = "Editor" }, []);
+        Assert.Equal("Publish the parent first.", authoring.Save(2, 1, content, true).Error);
+        Assert.Equal(ChangeStatus.Invalid, authoring.Save(1, 1, content with { BannerMode = "custom" }, true).Status);
+        Assert.Equal(0, store.Writes);
+    }
+
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("nested/path")]
+    [InlineData("two--parts")]
+    [InlineData("end\n")]
+    public void InvalidSegmentsNeverReachTheStore(string segment)
+    {
+        Assert.Equal(ChangeStatus.Invalid, authoring.CreateDraft(1, "Title", segment, "article").Status);
+    }
+
+    [Fact]
+    public void UnknownPageTypesAndFieldsAreRejected()
+    {
+        Assert.Equal(ChangeStatus.BadRequest, authoring.CreateDraft(1, "Page", "page", "unknown").Status);
+        var content = new Document(new Dictionary<string, string> { ["title"] = "News", ["extra"] = "Value" }, []);
+        Assert.Equal(ChangeStatus.BadRequest, authoring.Save(1, 1, content, false).Status);
+        Assert.Equal(0, store.Writes);
+    }
+
+    private sealed class Store : IAuthoringStore
+    {
+        public int Writes { get; private set; }
+        public PageInfo? Find(int id) => new(id, id == 1 ? null : 1, "/", "article", 1, null);
+        public bool TryAppend(int id, int expected, Document content, bool publish)
+        {
+            Writes++;
+            return true;
+        }
+
+        public int? TryCreate(int parentId, string path, string type, Document content) => throw new NotSupportedException();
+        public PageDraft? GetDraft(int id) => throw new NotSupportedException();
+        public IReadOnlyList<TreeEntry> Tree() => throw new NotSupportedException();
+    }
+}
