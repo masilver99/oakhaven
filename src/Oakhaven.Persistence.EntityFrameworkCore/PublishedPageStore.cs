@@ -34,6 +34,15 @@ internal sealed class PublishedPageStore(SiteDb db) : IPublishedPageStore, IPubl
                     new PublishedPage(n.Type, n.ParentId, r.Read(), r.Number, n.Path))).ToList();
     }
 
+    public IReadOnlyList<PublishedDescendant> Routed() =>
+        (from n in db.Nodes.AsNoTracking()
+         join r in db.Revisions on new { NodeId = n.Id, Number = n.Published }
+             equals new { r.NodeId, Number = (int?)r.Number }
+         where n.Path != null
+         orderby n.Path
+         select new PublishedDescendant(n.Id, n.Path!,
+             new PublishedPage(n.Type, n.ParentId, r.Read(), r.Number, n.Path))).ToList();
+
     public IReadOnlyList<PageLink> Navigation()
     {
         var rows = (from n in db.Nodes.AsNoTracking()

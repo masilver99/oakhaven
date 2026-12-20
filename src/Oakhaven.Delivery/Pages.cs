@@ -37,6 +37,9 @@ public interface IPublishedPageStore
     PublishedPage? ById(int id);
     IReadOnlyList<PageLink> Navigation();
     IReadOnlyList<PublishedDescendant> Descendants(string path);
+
+    /// <summary>Every page with a route and a published revision. Search and sitemaps read this.</summary>
+    IReadOnlyList<PublishedDescendant> Routed();
 }
 
 public interface IPublishedPages

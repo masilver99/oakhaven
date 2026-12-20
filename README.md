@@ -65,6 +65,8 @@ Administrators can open **Staff → Audit history** to review sign-ins, unsucces
 
 Start the site, then open [Create a member account](http://127.0.0.1:5188/members/register) or follow the link from member sign-in. Enter your email. In the default local setup, open the newest text file in `App_Data/mail` under your configured data directory. Open its link on the same machine and port, choose a password, then sign in. The link is valid for one hour and can be used once. Wait one minute before requesting a replacement.
 
+Forgot your password? Use [Forgot your member password?](http://127.0.0.1:5188/members/recovery) on member sign-in. The emailed link is valid for 30 minutes and can be used once. A reset signs the member out everywhere.
+
 Treat pickup files as private credentials. Keep the data directory outside the web root and delete test messages after use. Local pickup simulates email delivery. It does not establish ownership of a real mailbox. For optional SMTP delivery see [member verification](docs/Architecture.md#member-verification). Public enrollment only grants member access. After initial setup, staff enrollment requires an administrator invitation.
 
 ### Manage members and private pages
@@ -72,6 +74,8 @@ Treat pickup files as private credentials. Keep the data directory outside the w
 As an administrator, open **Members** in the editor header. Search for a member, tick **Coaches** (optionally with an expiry date) and save. The change applies on that member's next request. **Suspend** ends their sessions. Website members never gain CMS rights, and staff accounts never open restricted pages.
 
 To restrict a page, open it in Content and choose the **Access** tab. Pick *Signed-in members* or *Members in any of these groups*, then publish. Every descendant inherits the rule, and dynamic record pages follow their directory. New sites include **Club room** (members only) and **Club room → Coaching notes** (Coaches only) as examples. Existing sites keep their current content, so add your own rules.
+
+The search box in the website header opens `/search`. Results include only published pages and players the visitor can open, so Coaching notes appears only for members in Coaches. `/search` is now a reserved route. If an existing site has a page at `/search`, startup stops and reports the conflict. Page moves are not available yet, so keep the previous version for that site until the page is handled.
 
 ### Try Team Planner
 

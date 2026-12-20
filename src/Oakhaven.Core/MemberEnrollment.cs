@@ -10,4 +10,10 @@ public interface IMemberEnrollment
     PendingMember? Request(string email);
     bool IsPending(PendingMember member);
     bool Activate(PendingMember member, string passwordHash);
+
+    /// <summary>
+    /// Replaces the password of an active member whose security stamp still matches. Rotating the stamp consumes the
+    /// reset link and signs out every session.
+    /// </summary>
+    bool ResetPassword(AccountId<MemberAccount> id, Guid stamp, string passwordHash);
 }

@@ -533,6 +533,15 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             http(planner+"?handler=Assign", dict(team=u12, player=str(secrets.token_hex(16)), __RequestVerificationToken=login_token(planner)), 400)
             client = coach_client
             assert "Coaching notes" in http("/club-room/coaches")
+            # Search shows only what the visitor can open; restricted titles and excerpts stay hidden.
+            found = http("/search?q=session+plans")
+            assert 'href="/club-room/coaches"' in found and "Session plans" in found and 'role="search"' in http("/")
+            assert 'href="/club-room"' in http("/search?q=volunteer")
+            client = anonymous
+            hidden = http("/search?q=volunteer+rotas")
+            assert "No results" in hidden and "Club room" not in hidden
+            assert "Enter 2 to 100" in http("/search?q=x") and "Home" in http("/search?q=home")
+            client = coach_client
             assert 'href="/members/planner"' in http("/members")
             home = http("/members/planner")
             assert "Under 12s" in home and "Under 14s" not in home
@@ -564,6 +573,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "Passing drills" in http(planner) and "coach@example.test" not in http(planner).lower().split("attendance report")[1]
             grant(coach_id)
             client = coach_client
+            assert "No results" in http("/search?q=session+plans")
             http("/members/planner", status=403)
             http("/club-room/coaches", status=403)
             assert "Members only" in http("/club-room") and "Team Planner" not in http("/members")
@@ -600,6 +610,28 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             http("/admin/5", dict(draft, version=2, operation="publish", accessMode="inherit", __RequestVerificationToken=token()))
             client = anonymous
             assert "Members only" in http("/club-room") and "Member sign in" in http("/club-room/coaches")
+            # Member password recovery: own token purpose, single use, and it ends existing sessions.
+            member_recovery = "/members/recovery"
+            def member_reset(address):
+                return http(member_recovery, dict(email=address, __RequestVerificationToken=login_token(member_recovery)))
+            for address in ("missing@example.test", rival, coach):
+                assert "check your email" in member_reset(address)
+            letters = [p.read_text() for p in (root/"data"/"mail").glob("*.txt") if member_recovery+"?" in p.read_text()]
+            assert len(letters) == 1
+            reset_link = letters[0].splitlines()[2][len(url):]
+            assert "Member password recovery" in http(reset_link) and "unavailable" in http(member_recovery+"?code=forged")
+            coach_new = secrets.token_urlsafe(24)
+            fields = dict(code=reset_link.split("=", 1)[1], password=coach_new, confirm=coach_new)
+            http("/admin/recovery?handler=Reset", dict(fields, __RequestVerificationToken=login_token("/admin/recovery")), 400)
+            assert "matching passwords" in http(member_recovery+"?handler=Reset",
+                dict(fields, confirm="different", __RequestVerificationToken=login_token(reset_link)))
+            assert "Password reset" in http(member_recovery+"?handler=Reset", dict(fields, __RequestVerificationToken=login_token(reset_link)))
+            http(member_recovery+"?handler=Reset", dict(fields, __RequestVerificationToken=login_token(member_recovery)), 400)
+            client = coach_client
+            assert "Member sign in" in http("/members")
+            member_session(coach, coach_new)
+            client = owner_client
+            assert "Member password reset" in http("/admin/audit")
             client = owner_client
             http("/admin/logout", dict(__RequestVerificationToken=token()))
         env["Oakhaven__OptionalStaffMfa"] = "true"

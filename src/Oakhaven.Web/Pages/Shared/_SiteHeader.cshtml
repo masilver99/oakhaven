@@ -1,0 +1,7 @@
+@model IReadOnlyList<Oakhaven.Delivery.PageLink>
+@inject Oakhaven.Core.ISiteSettings Settings
+@{ var club = Settings.Get<Oakhaven.Web.ClubIdentity>("club.identity"); }
+<header><strong>◈ @club.Name.ToUpperInvariant()</strong>
+<nav>@foreach(var link in Model){<a href="@link.Path">@link.Title</a>}<a href="/members">Members</a></nav>
+<form class="site-search" method="get" action="/search" role="search"><input type="search" name="q" maxlength="100" placeholder="Search" aria-label="Search the website" value="@Context.Request.Query["q"]"></form>
+</header>

@@ -1,0 +1,105 @@
+using Oakhaven.Core;
+
+namespace Oakhaven.Delivery;
+
+public sealed record SearchResult(string Title, string Path, string Excerpt);
+public sealed record SearchResults(string Query, IReadOnlyList<SearchResult> Items, bool More)
+{
+    public static SearchResults Empty(string query) => new(query, [], false);
+}
+
+/// <summary>
+/// Searches published website pages and published collection records. Results include only what the supplied
+/// member groups can open, so restricted titles and excerpts never reach other visitors.
+/// </summary>
+public interface ISiteSearch
+{
+    const int MaxQueryLength = 100;
+    SearchResults Search(string query, IReadOnlySet<string>? memberGroups, int limit = 20);
+}
+
+// Scans published revisions on each request. That keeps results consistent with publication and revocation without an
+// index to invalidate, and suits club-sized sites. Large sites should replace ISiteSearch with an indexed implementation.
+public sealed class SiteSearch(IPublishedPageStore store, PageDefinitions definitions, IPublishedRecords records) : ISiteSearch
+{
+    private const int ExcerptLength = 180;
+
+    public static IReadOnlyList<string> Terms(string? query)
+    {
+        if (query is null) return [];
+        var text = query.Trim();
+        if (text.Length is < 2 or > ISiteSearch.MaxQueryLength) return [];
+        return text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToArray();
+    }
+
+    public SearchResults Search(string query, IReadOnlySet<string>? memberGroups, int limit = 20)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        var terms = Terms(query);
+        if (terms.Count == 0) return SearchResults.Empty(query);
+
+        var pages = store.Routed().ToDictionary(page => page.Id);
+        var access = new Dictionary<int, AccessRequirement>();
+        AccessRequirement AccessOf(int id)
+        {
+            if (access.TryGetValue(id, out var known)) return known;
+            var page = pages[id].Page;
+            // Mirrors PageViewBuilder: the chain stops at the first ancestor without a published routed revision.
+            var inherited = page.ParentId is int parent && pages.ContainsKey(parent) ? AccessOf(parent) : AccessRequirement.Public;
+            return access[id] = inherited.And(page.Content.Access);
+        }
+
+        var hits = new List<(bool Title, SearchResult Result)>();
+        foreach (var (id, entry) in pages.OrderBy(p => p.Value.Path, StringComparer.Ordinal))
+        {
+            if (!AccessOf(id).Allows(memberGroups)) continue;
+            var content = entry.Page.Content;
+            var schema = definitions.Types.FirstOrDefault(t => t.Key == entry.Page.Type);
+            var texts = schema?.Fields.Where(f => f.Input is "text" or "textarea" && f.Key != "title")
+                .Select(f => content.Value(f.Key)).ToList() ?? [];
+            texts.AddRange(content.Blocks.SelectMany(block => new[] { block.Heading, block.Body }));
+            if (Match(content.Title, texts, terms) is { } excerpt)
+                hits.Add((ContainsAll(content.Title, terms), new(content.Title, entry.Path, excerpt)));
+
+            // Record detail routes need a directory below the root, matching PublishedPages.Get.
+            if (schema?.Collection is not string key || entry.Path == "/") continue;
+            var collection = definitions.Collection(key);
+            var fields = collection.Fields.Where(f => f.Input is "text" or "textarea").Select(f => f.Key).ToArray();
+            foreach (var record in records.Search(key, terms, limit + 1))
+            {
+                var recordTexts = fields.Select(f => record.Fields.GetValueOrDefault(f, "")).ToList();
+                hits.Add((true, new(record.Name, entry.Path + "/" + record.Slug,
+                    Match(record.Name, recordTexts, terms) ?? Excerpt(recordTexts.FirstOrDefault(t => t.Length > 0) ?? "", null))));
+            }
+        }
+
+        var ordered = hits.OrderByDescending(h => h.Title).Select(h => h.Result).Take(limit + 1).ToList();
+        return new(query.Trim(), ordered.Take(limit).ToList(), ordered.Count > limit);
+    }
+
+    private static bool ContainsAll(string text, IReadOnlyList<string> terms) =>
+        terms.All(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
+
+    private static string? Match(string title, IReadOnlyList<string> texts, IReadOnlyList<string> terms)
+    {
+        if (!terms.All(term => title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                               texts.Any(text => text.Contains(term, StringComparison.OrdinalIgnoreCase))))
+            return null;
+        var best = texts.Where(text => text.Length > 0)
+            .OrderByDescending(text => terms.Count(term => text.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .FirstOrDefault() ?? "";
+        return Excerpt(best, terms.FirstOrDefault(term => best.Contains(term, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static string Excerpt(string text, string? term)
+    {
+        text = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length <= ExcerptLength) return text;
+        var at = term is null ? 0 : Math.Max(0, text.IndexOf(term, StringComparison.OrdinalIgnoreCase) - 60);
+        var start = at == 0 ? 0 : text.LastIndexOf(' ', at) + 1;
+        var end = Math.Min(text.Length, start + ExcerptLength);
+        if (end < text.Length && text.LastIndexOf(' ', end) is var space && space > start) end = space;
+        return (start > 0 ? "…" : "") + text[start..end] + (end < text.Length ? "…" : "");
+    }
+}

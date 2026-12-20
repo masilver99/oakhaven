@@ -75,6 +75,24 @@ public sealed class MembershipTests
         Assert.Equal(ChangeStatus.Success, author.Save(room, 2, Page("Club room", null), true).Status);
         Assert.Single(reader.Get("/club-room/notes")!.Access.Rules);
 
+        // Search reads published revisions only and filters by audience before matching.
+        var search = sp.GetRequiredService<ISiteSearch>();
+        Assert.Equal(ChangeStatus.Success, author.Save(notes, 2, Page("Notes draft wording", new(["coaches"])), false).Status);
+        Assert.Empty(search.Search("notes", null).Items);
+        Assert.Empty(search.Search("notes", new HashSet<string>()).Items);
+        Assert.Equal("/club-room/notes", Assert.Single(search.Search("NOTES", new HashSet<string> { "coaches" }).Items).Path);
+        Assert.Empty(search.Search("wording", new HashSet<string> { "coaches" }).Items);
+        var records = sp.GetRequiredService<IRecordStore>();
+        Assert.Equal(ChangeStatus.Success, records.Write("players", new(Guid.Empty, "Ana Brooks", "ana-brooks",
+            new Dictionary<string, string>()), true).Status);
+        Assert.Equal(ChangeStatus.Success, records.Write("players", new(Guid.Empty, "Draft Brooks", "draft-brooks",
+            new Dictionary<string, string>()), false).Status);
+        var published = sp.GetRequiredService<IPublishedRecords>();
+        Assert.Equal("Ana Brooks", Assert.Single(published.Search("players", ["brooks"], 10)).Name);
+        Assert.Single(published.Search("players", ["BROOKS", "ana"], 10));
+        Assert.Empty(published.Search("players", ["brooks", "draft"], 10));
+        Assert.Empty(published.Search("players", ["100%_"], 10));
+
         // Team Planner: assignments decide which practices a coach may see or change.
         var planner = sp.GetRequiredService<PlannerStore>();
         var u12 = planner.CreateTeam("Under 12s")!.Value;
@@ -108,5 +126,16 @@ public sealed class MembershipTests
         var restored = accounts.Find("coach@example.test")!;
         Assert.Contains("coaches", directory.ActiveGroups(restored.Id, restored.Stamp)!);
         Assert.Equal(MemberStatus.Active, directory.Get(coach.Id)!.Status);
+
+        // A password reset needs the current stamp, so each link works once and older sessions end.
+        var enrollment = sp.GetRequiredService<IMemberEnrollment>();
+        Assert.False(enrollment.ResetPassword(restored.Id, Guid.NewGuid(), "reset-hash"));
+        Assert.True(enrollment.ResetPassword(restored.Id, restored.Stamp, "reset-hash"));
+        Assert.False(enrollment.ResetPassword(restored.Id, restored.Stamp, "again-hash"));
+        var reset = accounts.Find("coach@example.test")!;
+        Assert.Equal("reset-hash", reset.PasswordHash);
+        Assert.Null(directory.ActiveGroups(restored.Id, restored.Stamp));
+        Assert.True(directory.SetActive(actor, coach.Id, false));
+        Assert.False(enrollment.ResetPassword(reset.Id, accounts.Find("coach@example.test")!.Stamp, "suspended-hash"));
     }
 }

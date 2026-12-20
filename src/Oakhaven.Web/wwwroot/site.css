@@ -20,3 +20,13 @@ blockquote.widget{font-size:1.2rem;border-left:4px solid #77ad86;padding-left:18
 @media(max-width:760px){.page-body:has(.rail){display:block}}
 .page-body a,.widget a{color:#195e52;text-decoration:underline;text-underline-offset:3px}
 .widget summary{cursor:pointer;font-weight:600}
+header nav{display:flex;flex-wrap:wrap;gap:4px 0;margin-left:auto}
+.site-search input,.search-page input{font:inherit;font-size:14px;border-radius:999px;border:1px solid #42605a;padding:6px 14px;width:min(220px,100%);color:#102e30}
+.site-search{flex:0 1 220px}
+.search-page{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.search-page input{flex:1 1 220px;max-width:480px;font-size:16px;padding:9px 16px}
+.search-page button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:9px 20px;background:#175955;color:white;cursor:pointer}
+.search-results{list-style:none;padding:0;margin:0}
+.search-results li{padding:14px 0;border-bottom:1px solid #d8e6dd}
+.search-results a{font-weight:600;font-size:18px}
+.search-results p{margin:4px 0 0}

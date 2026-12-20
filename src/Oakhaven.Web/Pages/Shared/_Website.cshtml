@@ -14,7 +14,7 @@
 <meta name="description" content="@doc.Value("description")">
 <link rel="stylesheet" href="/site.css">
 </head><body>
-<header><strong>◈ @club.Name.ToUpperInvariant()</strong><nav>@foreach(var link in Model.Links){<a href="@link.Path">@link.Title</a>}<a href="/members">Members</a></nav></header>
+<partial name="_SiteHeader" model="Model.Links" />
 @if(Model.Banner.Length>0){<aside>@Model.Banner</aside>}
 @await Html.CmsLayoutPositionAsync("before", Model)
 <div class="page-body">

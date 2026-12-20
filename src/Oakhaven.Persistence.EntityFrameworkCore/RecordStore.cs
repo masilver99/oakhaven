@@ -44,6 +44,15 @@ internal sealed class RecordStore(SiteDb db, StaffActor actor) : IRecordStore, I
     public IReadOnlyList<CollectionRecord> List(string key, int offset, int count) =>
         Page(Query(key, true), offset, count);
 
+    public IReadOnlyList<CollectionRecord> Search(string key, IReadOnlyList<string> terms, int count)
+    {
+        var query = Query(key, true);
+        // upper() translates on every provider, so matching ignores case even under case-sensitive collations.
+        foreach (var term in terms.Select(t => t.ToUpperInvariant()))
+            query = query.Where(r => r.Revision.Name.ToUpper().Contains(term));
+        return Page(query, 0, count);
+    }
+
     public RecordChange Write(string key, CollectionRecord record, bool publish)
     {
         var id = record.Id == Guid.Empty ? Guid.NewGuid() : record.Id;

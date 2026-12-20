@@ -1,0 +1,17 @@
+@model Oakhaven.AspNetCore.Pages.SearchView
+@{ var results = Model.Results; }
+@if (Model.Invalid)
+{
+    <p role="status">Enter 2 to 100 characters.</p>
+}
+else if (results.Query.Length > 0)
+{
+    <p role="status">@(results.Items.Count == 0 ? "No results for" : results.More ? $"First {results.Items.Count} results for" : $"{results.Items.Count} result{(results.Items.Count == 1 ? "" : "s")} for") “@results.Query”</p>
+    <ol class="search-results">
+    @foreach (var item in results.Items)
+    {
+        <li><a href="@item.Path">@item.Title</a>@if (item.Excerpt.Length > 0){<p>@item.Excerpt</p>}</li>
+    }
+    </ol>
+    @if (results.More){<p>Refine your search to see other matches.</p>}
+}

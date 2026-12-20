@@ -60,4 +60,17 @@ internal sealed class MemberEnrollment(SiteDb db, TimeProvider clock) : IMemberE
             .SetProperty(m => m.VerificationRequestedAt, (long?)null)
             .SetProperty(m => m.Stamp, stamp)) == 1;
     }
+
+    public bool ResetPassword(AccountId<MemberAccount> id, Guid stamp, string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        using var transaction = db.Database.BeginTransaction();
+        if (Members.Where(m => m.Id == id.Value && m.Stamp == stamp && m.Active)
+                .ExecuteUpdate(set => set.SetProperty(m => m.PasswordHash, passwordHash)
+                    .SetProperty(m => m.Stamp, Guid.NewGuid())) != 1) return false;
+        db.Audit(null, "Member password reset", $"Member {id.Value}");
+        db.SaveChanges();
+        transaction.Commit();
+        return true;
+    }
 }

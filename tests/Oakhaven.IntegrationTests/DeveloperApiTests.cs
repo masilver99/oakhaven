@@ -31,6 +31,7 @@ public sealed class DeveloperApiTests
         public CollectionRecord? ById(string key, Guid id) => key == "cards" && id == Row.Id ? Row : null;
         public IReadOnlyList<CollectionRecord> List(string key, int offset, int count) =>
             key == "cards" && offset == 0 && count == 1 ? [Row] : [];
+        public IReadOnlyList<CollectionRecord> Search(string key, IReadOnlyList<string> terms, int count) => [];
     }
 
     [Fact]

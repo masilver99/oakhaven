@@ -1,0 +1,23 @@
+@model Oakhaven.AspNetCore.Pages.SearchView
+@inject Oakhaven.Core.ISiteSettings Settings
+@{ var club = Settings.Get<Oakhaven.Web.ClubIdentity>("club.identity"); }
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Search · @club.Name</title>
+<link rel="stylesheet" href="/site.css">
+</head><body>
+<partial name="_SiteHeader" model="Model.Links" />
+<div class="page-body"><main>
+<section class="hero"><small>@club.Name</small><h1>Search</h1></section>
+<section>
+<form class="search-page" method="get" action="/search" role="search">
+<input type="search" name="q" value="@Model.Results.Query" maxlength="100" aria-label="Search the website">
+<button>Search</button>
+</form>
+<partial name="_SearchResults" model="Model" />
+</section>
+</main></div>
+<footer>@club.Name @if(club.Tagline.Length > 0){<span> / @club.Tagline</span>}</footer>
+</body></html>

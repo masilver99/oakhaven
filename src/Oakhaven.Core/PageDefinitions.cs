@@ -26,7 +26,7 @@ public sealed class PageDefinitions
     public IReadOnlyList<SettingsDefinition> Settings { get; }
 
     public IReadOnlyList<MemberGroupDefinition> MemberGroups { get; internal init; } = [];
-    public IReadOnlyList<string> ReservedRoutes { get; internal init; } = ["/admin", "/members"];
+    public IReadOnlyList<string> ReservedRoutes { get; internal init; } = ["/admin", "/members", "/search"];
 
     /// <summary>True when the path belongs to the host or an app mount rather than the content tree.</summary>
     public bool IsReserved(string path) => ReservedRoutes.Any(prefix =>

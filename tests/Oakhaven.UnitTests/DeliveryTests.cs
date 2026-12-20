@@ -50,6 +50,7 @@ public sealed class DeliveryTests
             _ => null
         };
         public IReadOnlyList<PublishedDescendant> Descendants(string path) => [];
+        public IReadOnlyList<PublishedDescendant> Routed() => [];
         public IReadOnlyList<PageLink> Navigation() => [new("/news", "Live")];
     }
 }

@@ -66,6 +66,7 @@ public static class OakhavenRegistration
         services.AddScoped<IPageAuthoring, PageAuthoring>();
         services.AddScoped<IPublishedCollections, PublishedCollections>();
         services.AddScoped<IPublishedPages, PublishedPages>();
+        services.AddScoped<ISiteSearch, SiteSearch>();
         services.AddScoped<PageViewBuilder>();
         services.AddScoped<IPagePreview>(sp => sp.GetRequiredService<PageViewBuilder>());
         services.AddRazorPages();

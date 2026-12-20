@@ -22,6 +22,7 @@ internal static class SiteAccess
 {
     internal const string Invitations = "StaffInvitations";
     internal const string Enrollment = "MemberEnrollment";
+    internal const string MemberRecovery = "MemberRecovery";
     internal const string Staff = "Staff";
     internal const string Member = MemberAccess.Scheme;
 
@@ -58,7 +59,7 @@ internal static class SiteAccess
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            foreach (var scheme in new[] { Staff, Member, Enrollment, Invitations, "Recovery" })
+            foreach (var scheme in new[] { Staff, Member, Enrollment, Invitations, "Recovery", MemberRecovery })
                 options.AddFixedWindowLimiter(scheme, limiter =>
                 {
                     limiter.PermitLimit = 30;
