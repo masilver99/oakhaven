@@ -634,6 +634,44 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "Member password reset" in http("/admin/audit")
             client = owner_client
             http("/admin/logout", dict(__RequestVerificationToken=token()))
+        with host():
+            # Phase 4: Trash and restore, the sitemap and robots.txt.
+            assert "Database" in login("/admin/login", new_staff)
+            assert "Sitemap: "+url+"/sitemap.xml" in http("/robots.txt")
+            sitemap = http("/sitemap.xml")
+            assert "<loc>"+url+"/fixtures/visiting</loc>" in sitemap and "<loc>"+url+"/</loc>" in sitemap
+            # Club room was made public at the end of Phase 3; its coaches page still needs the Coaches group.
+            assert "/club-room</loc>" in sitemap and "/club-room/coaches" not in sitemap
+            assert "/admin" not in sitemap and "Club links" not in sitemap and "/search" not in sitemap
+            def version_of(node):
+                return re.search(r'name="version" value="(\d+)"', http(f"/admin/{node}"))[1]
+            def trash(node, status=200):
+                return http(f"/admin/{node}?handler=Trash", dict(version=version_of(node), __RequestVerificationToken=token()), status)
+            assert "?handler=Trash" in http("/admin/3") and "?handler=Trash" not in http("/admin/1")
+            assert "Club links" in trash(3, 422)
+            http("/admin/3?handler=Trash", dict(version="1", __RequestVerificationToken=token()), 409)
+            created = http("/admin?handler=Create", dict(parent=1, title="Old news", slug="old-news", type="standard",
+                                                        __RequestVerificationToken=token()))
+            old_id = re.search('id="editor" action="/admin/([0-9]+)"', created)[1]
+            http(f"/admin/{old_id}", {"version":1, "field.title":"Old news", "bannerMode":"inherit", "heading":"Archive",
+                                      "body":"Season review archive.", "operation":"publish", "__RequestVerificationToken":token()})
+            assert "Season review" in http("/old-news") and "/old-news</loc>" in http("/sitemap.xml")
+            assert 'href="/old-news"' in http("/search?q=season+review")
+            assert "Moved to Trash" in trash(old_id)
+            http("/old-news", status=404)
+            http(f"/admin/{old_id}", status=404)
+            assert "/old-news" not in http("/sitemap.xml") and "No results" in http("/search?q=season+review")
+            assert "Old news" in http("/admin/trash") and "Old news" not in http("/admin")
+            again = http("/admin?handler=Create", dict(parent=1, title="Old news", slug="old-news", type="standard",
+                                                      __RequestVerificationToken=token()))
+            assert "already in use" in again
+            restored = http("/admin/trash?handler=Restore", dict(id=old_id, __RequestVerificationToken=token()))
+            assert "Restored from Trash" in restored and "Season review" in http("/old-news")
+            assert "Trash is empty" in http("/admin/trash")
+            history = http("/admin/audit")
+            assert "Moved to Trash" in history and "Restored from Trash" in history
+            http("/admin/logout", dict(__RequestVerificationToken=token()))
+            assert "Staff sign in" in http("/admin/trash?handler=Restore", dict(id=old_id))
         env["Oakhaven__OptionalStaffMfa"] = "true"
         with host():
             assert "Verify your sign-in" in staff_password(new_staff, True)

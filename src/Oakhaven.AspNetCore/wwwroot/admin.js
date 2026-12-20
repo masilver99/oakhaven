@@ -100,6 +100,13 @@ if(frame) $('#blocks').onclick=e=>{
   if(action==='down'&&block.nextElementSibling)block.nextElementSibling.after(block);
   changed();
 };
+// Destructive buttons ask first. Unsaved edits are discarded by the move, so say so when there are any.
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-confirm]');
+  if (!button) return;
+  const unsaved = $('#state')?.textContent === 'Unsaved changes' ? '\n\nUnsaved changes will be lost.' : '';
+  if (!confirm(button.dataset.confirm + unsaved)) e.preventDefault();
+});
 editor.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()};
 setTimeout(()=>$('output')?.remove(),3000);
 if(frame) preview();

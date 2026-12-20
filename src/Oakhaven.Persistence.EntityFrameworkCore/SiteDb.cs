@@ -35,6 +35,10 @@ internal sealed class Node
     public required string Type { get; set; }
     public int Draft { get; set; }
     public int? Published { get; set; }
+    /// <summary>Unix seconds when the node entered Trash. Trashed nodes keep their path reserved.</summary>
+    public long? TrashedAt { get; set; }
+    /// <summary>The node the editor moved to Trash. Its descendants share the value and restore with it.</summary>
+    public int? TrashRoot { get; set; }
 }
 
 internal sealed class Revision
@@ -141,6 +145,9 @@ public sealed class SiteDb(DbContextOptions<SiteDb> options) : DbContext(options
         nodes.Property(n => n.Draft).IsConcurrencyToken();
         nodes.HasOne<Node>().WithMany().HasForeignKey(n => n.ParentId);
         nodes.HasIndex(n => n.ParentId);
+        nodes.HasIndex(n => n.TrashRoot);
+        // Every read path, public or editorial, skips Trash unless it opts out with IgnoreQueryFilters.
+        nodes.HasQueryFilter(n => n.TrashedAt == null);
 
         var revisions = model.Entity<Revision>();
         revisions.ToTable("Revisions");

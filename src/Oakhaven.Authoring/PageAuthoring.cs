@@ -40,6 +40,32 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
             : new(ChangeStatus.Invalid, Error: "That URL is already in use.");
     }
 
+    public IReadOnlyList<TrashEntry> Trash() => store.Trashed();
+
+    public PageChange MoveToTrash(int id, int expected)
+    {
+        if (store.Find(id) is not { } page) return new(ChangeStatus.NotFound);
+        if (page.ParentId is null) return new(ChangeStatus.Invalid, Error: "The home page cannot be moved to Trash.");
+        if (page.Draft != expected) return new(ChangeStatus.Conflict);
+        var branch = store.Branch(id);
+        var references = store.ReferencesTo(branch.ToHashSet());
+        if (references.Count > 0)
+            return new(ChangeStatus.Invalid, Error: "Remove or change these references first: " +
+                string.Join(", ", references.Take(8)) + (references.Count > 8 ? $" and {references.Count - 8} more" : "") + ".");
+        return store.TryTrash(id, expected, branch) ? new(ChangeStatus.Success, page.ParentId) : new(ChangeStatus.Conflict);
+    }
+
+    public PageChange Restore(int id)
+    {
+        if (store.Trashed().SingleOrDefault(t => t.Page.Id == id) is not { } entry) return new(ChangeStatus.NotFound);
+        // An app installed since the move may own one of these paths now.
+        if (entry.Paths.FirstOrDefault(definitions.IsReserved) is string reserved)
+            return new(ChangeStatus.Invalid, Error: $"{reserved} is now reserved by the website or an installed app.");
+        return store.TryRestore(id)
+            ? new(ChangeStatus.Success, id)
+            : new(ChangeStatus.Invalid, Error: "Restore the parent page first.");
+    }
+
     public PageChange Save(int id, int expected, Document content, bool publish) =>
         Write(id, expected, content, publish, layoutOnly: false);
 

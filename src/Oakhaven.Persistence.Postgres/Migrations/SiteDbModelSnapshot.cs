@@ -194,6 +194,12 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                     b.Property<int?>("Published")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("TrashRoot")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("TrashedAt")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text");
@@ -204,6 +210,8 @@ namespace Oakhaven.Persistence.Postgres.Migrations
 
                     b.HasIndex("Path")
                         .IsUnique();
+
+                    b.HasIndex("TrashRoot");
 
                     b.ToTable("Nodes", (string)null);
                 });

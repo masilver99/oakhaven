@@ -5,7 +5,8 @@ using Oakhaven.Core;
 
 namespace Oakhaven.Persistence.EntityFrameworkCore;
 
-internal sealed class AuthoringStore(SiteDb db, StaffActor actor) : IAuthoringStore
+internal sealed class AuthoringStore(SiteDb db, StaffActor actor, PageDefinitions definitions, ISettingsStore settings,
+    TimeProvider clock) : IAuthoringStore
 {
     private static PageInfo Info(Node node) =>
         new(node.Id, node.ParentId, node.Path, node.Type, node.Draft, node.Published);
@@ -29,7 +30,8 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor) : IAuthoringSt
 
     public int? TryCreate(int parentId, string? path, string type, Document content)
     {
-        if (path != null && db.Nodes.Any(n => n.Path == path))
+        // A page in Trash keeps its path, so restoring it can never collide with a newer page.
+        if (path != null && db.Nodes.IgnoreQueryFilters().Any(n => n.Path == path))
             return null;
 
         try
@@ -48,7 +50,7 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor) : IAuthoringSt
         {
             // A competing request can reserve the unique path after our first lookup.
             db.ChangeTracker.Clear();
-            if (path != null && db.Nodes.Any(n => n.Path == path))
+            if (path != null && db.Nodes.IgnoreQueryFilters().Any(n => n.Path == path))
                 return null;
             throw;
         }
@@ -118,6 +120,122 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor) : IAuthoringSt
         if (actor.Id != null && publish && previousAccess != JsonSerializer.Serialize(content.Access))
             db.Audit(actor.Id, "Page access published", $"Node {id} v{next}");
         db.Revisions.Add(Revision.Create(id, next, content));
+        db.SaveChanges();
+        transaction.Commit();
+        return true;
+    }
+
+    public IReadOnlyList<int> Branch(int id)
+    {
+        var children = db.Nodes.AsNoTracking().Select(n => new { n.Id, n.ParentId }).ToList().ToLookup(n => n.ParentId, n => n.Id);
+        var branch = new List<int>();
+        var pending = new Stack<int>([id]);
+        while (pending.TryPop(out var next))
+        {
+            branch.Add(next);
+            foreach (var child in children[next]) pending.Push(child);
+        }
+        return branch;
+    }
+
+    public IReadOnlyList<string> ReferencesTo(IReadOnlySet<int> branch)
+    {
+        var live = db.Nodes.AsNoTracking().ToDictionary(n => n.Id);
+        bool Current(int target, string? type) => live.TryGetValue(target, out var n) && n.Published != null &&
+            (type == null ? n.Path != null : n.Type == type);
+        bool After(int target, string? type) => !branch.Contains(target) && Current(target, type);
+        // Only references the move would break count, so unrelated stored problems never block it.
+        bool Breaks(Func<Func<int, string?, bool>, string?> check) => check(After) != null && check(Current) == null;
+
+        var found = new List<string>();
+        var published = (from n in db.Nodes.AsNoTracking()
+                         join r in db.Revisions on new { NodeId = n.Id, Number = n.Published }
+                             equals new { r.NodeId, Number = (int?)r.Number }
+                         select new { n.Id, n.Path, n.Type, r.Payload }).ToList();
+        foreach (var row in published.Where(row => !branch.Contains(row.Id)))
+        {
+            var document = new Revision { Payload = row.Payload }.Read();
+            var schema = definitions.Get(row.Type);
+            if (Breaks(a => Field.FirstError(schema.Fields, document.Fields, available: a) ??
+                           definitions.Layout.FieldError(document, available: a)))
+                found.Add(row.Path is null ? $"{document.Title} ({schema.Label})" : $"{document.Title} ({row.Path})");
+        }
+        foreach (var group in definitions.Settings)
+        {
+            var values = settings.Read(group.Key)?.Overrides ?? group.Defaults;
+            if (Breaks(a => group.Error(values, a))) found.Add($"Settings · {group.Label}");
+        }
+        foreach (var collection in definitions.Collections.Where(c => c.Fields.Any(f => f.Input is "link" or "reference" or "repeater")))
+        {
+            var rows = (from head in db.Set<RecordHead>().AsNoTracking()
+                        join version in db.Set<RecordVersion>().AsNoTracking()
+                            on new { RecordId = head.Id, Number = head.Published }
+                            equals new { version.RecordId, Number = (int?)version.Number }
+                        where head.Collection == collection.Key
+                        select new { version.Name, version.Payload }).ToList();
+            foreach (var row in rows)
+            {
+                var fields = JsonSerializer.Deserialize<Dictionary<string, string>>(row.Payload)!;
+                if (Breaks(a => Field.FirstError(collection.Fields, fields, available: a)))
+                    found.Add($"{row.Name} ({collection.Label})");
+            }
+        }
+        return found;
+    }
+
+    public bool TryTrash(int id, int expected, IReadOnlyList<int> branch)
+    {
+        using var transaction = db.Database.BeginTransaction();
+        var now = clock.GetUtcNow().ToUnixTimeSeconds();
+        if (db.Nodes.Where(n => n.Id == id && n.Draft == expected && n.ParentId != null)
+                .ExecuteUpdate(set => set.SetProperty(n => n.TrashedAt, now).SetProperty(n => n.TrashRoot, id)) != 1)
+            return false;
+        var pending = branch.Where(n => n != id).ToList();
+        while (pending.Count > 0)
+        {
+            var batch = pending;
+            db.Nodes.Where(n => batch.Contains(n.Id))
+                .ExecuteUpdate(set => set.SetProperty(n => n.TrashedAt, now).SetProperty(n => n.TrashRoot, id));
+            // Include children created by a concurrent request after the branch was read. IgnoreQueryFilters
+            // applies to the whole query, so the child side needs its own live check.
+            pending = (from child in db.Nodes.IgnoreQueryFilters()
+                       join parent in db.Nodes.IgnoreQueryFilters() on child.ParentId equals parent.Id
+                       where parent.TrashRoot == id && child.TrashedAt == null
+                       select child.Id).ToList();
+        }
+        if (actor.Id != null) db.Audit(actor.Id, "Moved to Trash", $"Node {id} · {branch.Count} item{(branch.Count == 1 ? "" : "s")}");
+        db.SaveChanges();
+        transaction.Commit();
+        return true;
+    }
+
+    public IReadOnlyList<TrashEntry> Trashed()
+    {
+        var rows = (from n in db.Nodes.IgnoreQueryFilters().AsNoTracking()
+                    join r in db.Revisions on new { NodeId = n.Id, Number = n.Draft } equals new { r.NodeId, r.Number }
+                    where n.TrashRoot != null
+                    select new { Node = n, r.Payload }).ToList();
+        return rows.Where(row => row.Node.TrashRoot == row.Node.Id)
+            .OrderByDescending(row => row.Node.TrashedAt).ThenBy(row => row.Node.Id)
+            .Select(row =>
+            {
+                var members = rows.Where(other => other.Node.TrashRoot == row.Node.Id).ToList();
+                return new TrashEntry(Info(row.Node), new Revision { Payload = row.Payload }.Read().Title,
+                    DateTimeOffset.FromUnixTimeSeconds(row.Node.TrashedAt ?? 0),
+                    members.Where(m => m.Node.Path != null).Select(m => m.Node.Path!).Order(StringComparer.Ordinal).ToList(),
+                    members.Count);
+            }).ToList();
+    }
+
+    public bool TryRestore(int id)
+    {
+        using var transaction = db.Database.BeginTransaction();
+        // The parent must be live, or the restored branch would hang beneath a trashed node.
+        var root = db.Nodes.IgnoreQueryFilters().AsNoTracking().SingleOrDefault(n => n.Id == id && n.TrashRoot == id);
+        if (root?.ParentId is not int parent || !db.Nodes.Any(n => n.Id == parent)) return false;
+        var count = db.Nodes.IgnoreQueryFilters().Where(n => n.TrashRoot == id)
+            .ExecuteUpdate(set => set.SetProperty(n => n.TrashedAt, (long?)null).SetProperty(n => n.TrashRoot, (int?)null));
+        if (actor.Id != null) db.Audit(actor.Id, "Restored from Trash", $"Node {id} · {count} item{(count == 1 ? "" : "s")}");
         db.SaveChanges();
         transaction.Commit();
         return true;

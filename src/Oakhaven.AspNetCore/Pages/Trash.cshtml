@@ -1,0 +1,26 @@
+@page "/admin/trash"
+@model TrashModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trash · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a></header>
+<main class="settings">
+<h1>Trash</h1>
+<p>Pages in Trash are off the website, out of search and the sitemap, and read-only. They keep their URLs, drafts, history and access rules. Restore returns a branch exactly as it was, so published pages go live again immediately. Collection records are never deleted with a directory page.</p>
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+@if (Model.Entries.Count == 0) { <p role="status">Trash is empty.</p> }
+@foreach (var entry in Model.Entries)
+{
+    <article class="trash-entry" aria-label="@entry.Title">
+        <div><strong>@entry.Title</strong>
+        <div><small>@(entry.Page.Path ?? entry.Page.Type) · @entry.Count item@(entry.Count == 1 ? "" : "s") · @(entry.Page.Published == null ? "never published" : "was published") · moved @entry.TrashedAt.ToString("yyyy-MM-dd HH:mm") UTC</small></div></div>
+        @if (User.CanPublish())
+        {
+            <form method="post" asp-page-handler="Restore"><input type="hidden" name="id" value="@entry.Page.Id"><button>Restore</button></form>
+        }
+    </article>
+}
+</main></body></html>

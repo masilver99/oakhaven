@@ -48,7 +48,7 @@ internal static class SiteAccess
         services.AddScoped<StaffTokens>();
         services.AddRazorPages(options =>
         {
-            foreach (var page in new[] { "/Admin", "/Database", "/StaffLogout" })
+            foreach (var page in new[] { "/Admin", "/Database", "/Trash", "/StaffLogout" })
                 options.Conventions.AuthorizePage(page, Staff);
             options.Conventions.AuthorizePage("/Settings", StaffPermissions.Settings);
             options.Conventions.AuthorizePage("/Audit", StaffPermissions.Manage);

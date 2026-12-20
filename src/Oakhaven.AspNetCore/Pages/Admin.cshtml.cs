@@ -67,6 +67,30 @@ public sealed class AdminModel(
         return Page();
     }
 
+    public IActionResult OnPostTrash(int id, int version)
+    {
+        // Moving to Trash takes pages off the website, so it needs the same right as publishing.
+        if (!User.CanPublish()) return StatusCode(403);
+        if (!Tree.Any(t => t.Page.Id == id)) return NotFound();
+        var result = authoring.MoveToTrash(id, version);
+        switch (result.Status)
+        {
+            case ChangeStatus.Success:
+                return RedirectToPage(new { id = result.PageId, notice = "Moved to Trash." });
+            case ChangeStatus.Invalid when authoring.GetDraft(id) is { } draft:
+                Current = draft.Page;
+                Expected = Current.Draft;
+                Doc = draft.Content;
+                Error = result.Error;
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+                return Page();
+            case ChangeStatus.Conflict:
+                return StatusCode(409, "The page changed. Reload the editor before trying again.");
+            default:
+                return NotFound();
+        }
+    }
+
     public IActionResult OnPostCreate(int parent, string title, string? slug, string type)
     {
         if (!Tree.Any(t => t.Page.Id == parent)) return NotFound();

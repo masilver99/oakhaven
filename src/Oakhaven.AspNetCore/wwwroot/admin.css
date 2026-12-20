@@ -97,3 +97,6 @@ fieldset:has(input[value=groups]:not(:checked)) label.choice.nested{opacity:.55}
 .pages{display:flex;gap:16px;margin-top:16px}
 .report{width:100%;border-collapse:collapse;display:block;overflow-x:auto}
 .report th,.report td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}
+.actions .danger{color:#a62946}.actions .danger:hover{background:#fff0f3}
+.trash-entry{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.trash-entry form{margin:0}

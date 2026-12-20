@@ -16,6 +16,30 @@ public sealed class AuthoringTests
     }
 
     [Fact]
+    public void TrashChecksHomeVersionAndReferencesBeforeMoving()
+    {
+        Assert.Equal(ChangeStatus.Invalid, authoring.MoveToTrash(1, 1).Status);
+        Assert.Equal(ChangeStatus.Conflict, authoring.MoveToTrash(2, 7).Status);
+        store.References = Enumerable.Range(1, 10).Select(i => $"Page {i}").ToArray();
+        var blocked = authoring.MoveToTrash(2, 1);
+        Assert.Equal(ChangeStatus.Invalid, blocked.Status);
+        Assert.Contains("Page 8 and 2 more", blocked.Error);
+        Assert.Equal(0, store.Trashes);
+        store.References = [];
+        Assert.Equal(new PageChange(ChangeStatus.Success, 1), authoring.MoveToTrash(2, 1));
+        Assert.Equal(1, store.Trashes);
+    }
+
+    [Fact]
+    public void RestoreRefusesPathsReservedSinceTheMove()
+    {
+        Assert.Equal(ChangeStatus.NotFound, authoring.Restore(5).Status);
+        var result = authoring.Restore(4);
+        Assert.Equal(ChangeStatus.Invalid, result.Status);
+        Assert.Contains("/members/x is now reserved", result.Error);
+    }
+
+    [Fact]
     public void IncompletePageCanBeSavedButCannotBePublished()
     {
         var content = new Document(new Dictionary<string, string> { ["title"] = "News" }, []);
@@ -69,5 +93,18 @@ public sealed class AuthoringTests
         public int? TryCreate(int parentId, string? path, string type, Document content) => throw new NotSupportedException();
         public PageDraft? GetDraft(int id) => throw new NotSupportedException();
         public IReadOnlyList<TreeEntry> Tree() => throw new NotSupportedException();
+        public IReadOnlyList<string> References { get; set; } = [];
+        public int Trashes { get; private set; }
+        public IReadOnlyList<int> Branch(int id) => [id, 9];
+        public IReadOnlyList<string> ReferencesTo(IReadOnlySet<int> branch) =>
+            branch.SetEquals([2, 9]) ? References : throw new InvalidOperationException();
+        public bool TryTrash(int id, int expected, IReadOnlyList<int> branch)
+        {
+            Trashes++;
+            return true;
+        }
+        public IReadOnlyList<TrashEntry> Trashed() =>
+            [new(new(4, 1, "/admin-news", "article", 2, 2), "Old", DateTimeOffset.UnixEpoch, ["/admin-news", "/members/x"], 2)];
+        public bool TryRestore(int id) => false;
     }
 }

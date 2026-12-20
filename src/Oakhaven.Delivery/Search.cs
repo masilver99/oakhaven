@@ -3,6 +3,24 @@ using Oakhaven.Core;
 namespace Oakhaven.Delivery;
 
 public sealed record SearchResult(string Title, string Path, string Excerpt);
+
+/// <summary>Computes page audiences over a set of published routed pages, the same way page delivery does.</summary>
+public static class PublishedAudience
+{
+    public static Func<int, AccessRequirement> Resolver(IReadOnlyDictionary<int, PublishedDescendant> pages)
+    {
+        var known = new Dictionary<int, AccessRequirement>();
+        AccessRequirement Resolve(int id)
+        {
+            if (known.TryGetValue(id, out var access)) return access;
+            var page = pages[id].Page;
+            // Mirrors PageViewBuilder: the chain stops at the first ancestor without a published routed revision.
+            var inherited = page.ParentId is int parent && pages.ContainsKey(parent) ? Resolve(parent) : AccessRequirement.Public;
+            return known[id] = inherited.And(page.Content.Access);
+        }
+        return Resolve;
+    }
+}
 public sealed record SearchResults(string Query, IReadOnlyList<SearchResult> Items, bool More)
 {
     public static SearchResults Empty(string query) => new(query, [], false);
@@ -40,15 +58,7 @@ public sealed class SiteSearch(IPublishedPageStore store, PageDefinitions defini
         if (terms.Count == 0) return SearchResults.Empty(query);
 
         var pages = store.Routed().ToDictionary(page => page.Id);
-        var access = new Dictionary<int, AccessRequirement>();
-        AccessRequirement AccessOf(int id)
-        {
-            if (access.TryGetValue(id, out var known)) return known;
-            var page = pages[id].Page;
-            // Mirrors PageViewBuilder: the chain stops at the first ancestor without a published routed revision.
-            var inherited = page.ParentId is int parent && pages.ContainsKey(parent) ? AccessOf(parent) : AccessRequirement.Public;
-            return access[id] = inherited.And(page.Content.Access);
-        }
+        var AccessOf = PublishedAudience.Resolver(pages);
 
         var hits = new List<(bool Title, SearchResult Result)>();
         foreach (var (id, entry) in pages.OrderBy(p => p.Value.Path, StringComparer.Ordinal))

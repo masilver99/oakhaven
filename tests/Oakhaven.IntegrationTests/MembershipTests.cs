@@ -82,6 +82,20 @@ public sealed class MembershipTests
         Assert.Empty(search.Search("notes", new HashSet<string>()).Items);
         Assert.Equal("/club-room/notes", Assert.Single(search.Search("NOTES", new HashSet<string> { "coaches" }).Items).Path);
         Assert.Empty(search.Search("wording", new HashSet<string> { "coaches" }).Items);
+        // Trash takes the branch off every read path, keeps its paths reserved and restores it intact.
+        var roomVersion = author.GetDraft(room)!.Page.Draft;
+        Assert.Equal(ChangeStatus.Conflict, author.MoveToTrash(room, roomVersion - 1).Status);
+        Assert.Equal(ChangeStatus.Success, author.MoveToTrash(room, roomVersion).Status);
+        Assert.Null(reader.Get("/club-room/notes"));
+        Assert.DoesNotContain(reader.Get("/")!.Links, l => l.Path.StartsWith("/club-room", StringComparison.Ordinal));
+        Assert.Empty(search.Search("notes", new HashSet<string> { "coaches" }).Items);
+        Assert.DoesNotContain(author.Tree(), t => t.Page.Id == notes);
+        Assert.Equal(ChangeStatus.Invalid, author.CreateDraft(1, "Club room", "club-room", "page").Status);
+        Assert.Equal(ChangeStatus.NotFound, author.Save(notes, 2, Page("Notes", new(["coaches"])), true).Status);
+        Assert.Equal(["/club-room", "/club-room/notes"], Assert.Single(author.Trash()).Paths);
+        Assert.Equal(ChangeStatus.Success, author.Restore(room).Status);
+        Assert.Equal("/club-room/notes", Assert.Single(search.Search("NOTES", new HashSet<string> { "coaches" }).Items).Path);
+
         var records = sp.GetRequiredService<IRecordStore>();
         Assert.Equal(ChangeStatus.Success, records.Write("players", new(Guid.Empty, "Ana Brooks", "ana-brooks",
             new Dictionary<string, string>()), true).Status);

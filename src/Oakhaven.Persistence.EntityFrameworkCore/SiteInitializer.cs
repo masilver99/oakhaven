@@ -17,10 +17,10 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions, Oa
         if (previous != null)
             definitions.CheckCompatibility(previous.Json);
 
-        if (!db.Nodes.Any())
+        if (!db.Nodes.IgnoreQueryFilters().Any())
             Seed(pages);
 
-        foreach (var type in db.Nodes.Select(n => n.Type).Distinct())
+        foreach (var type in db.Nodes.IgnoreQueryFilters().Select(n => n.Type).Distinct())
             definitions.Get(type);
         // Host endpoints and app mounts take precedence over the catch-all, so a page beneath them is unreachable.
         foreach (var path in db.Nodes.Where(n => n.Path != null).Select(n => n.Path!).ToList())
@@ -49,7 +49,8 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions, Oa
 
     private void ValidateStoredContent()
     {
-        var nodes = db.Nodes.AsNoTracking().ToDictionary(n => n.Id);
+        // Trashed revisions must stay valid too, so a restore never brings back content the definitions reject.
+        var nodes = db.Nodes.IgnoreQueryFilters().AsNoTracking().ToDictionary(n => n.Id);
         foreach (var node in nodes.Values)
         {
             if ((node.Path == null) != (definitions.Get(node.Type).View == null))

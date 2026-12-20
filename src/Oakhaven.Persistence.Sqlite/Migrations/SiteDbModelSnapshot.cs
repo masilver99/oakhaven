@@ -187,6 +187,12 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                     b.Property<int?>("Published")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("TrashRoot")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("TrashedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -197,6 +203,8 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
 
                     b.HasIndex("Path")
                         .IsUnique();
+
+                    b.HasIndex("TrashRoot");
 
                     b.ToTable("Nodes", (string)null);
                 });

@@ -15,7 +15,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oakhaven · @doc.Title</title><link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/fields.js" defer></script><script src="/admin.js" defer></script><script src="/sections.js" defer></script></head>
 <body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<a href="/admin/trash">Trash</a><small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
 <div class="shell">
 <aside><div class="label">Content tree</div>
 @foreach(var (row, depth) in Model.Branches()){
@@ -33,7 +33,8 @@
 <main><form method="post" id="editor" action="/admin/@n.Id" data-targets="@JsonSerializer.Serialize(targets)" asp-antiforgery="true">
 <input type="hidden" name="version" value="@Model.Expected">
 <div class="title"><div><h1>@doc.Title</h1><small>@(n.Path ?? "No public URL") &nbsp; · &nbsp; @Model.Schema.Label</small></div>
-<div class="actions"><button name="operation" value="save">Save draft</button>@if(User.CanPublish()){<button class="primary" name="operation" value="publish">@(routed ? "Publish page" : "Publish content")</button>}</div></div>
+<div class="actions"><button name="operation" value="save">Save draft</button>@if(User.CanPublish()){<button class="primary" name="operation" value="publish">@(routed ? "Publish page" : "Publish content")</button>
+@if(n.ParentId != null){<button class="danger" formaction="/admin/@n.Id?handler=Trash" formnovalidate data-confirm="@(routed ? $"Move this page{(Model.Descendants > 0 ? $" and {Model.Descendants} descendant page{(Model.Descendants == 1 ? "" : "s")}" : "")} to Trash? It leaves the website immediately." : "Move this content to Trash?")">Move to Trash</button>}}</div></div>
 @if(Model.Error!=null){<div role="alert" data-panel-error="@Model.ErrorTab">@Model.Error</div>}
 <div class="tabs">
 @foreach(var tab in routed ? new[]{"Properties","Blocks","Layout","Access","Preview"} : new[]{"Properties"}){<button type="button" data-tab="@tab">@tab</button>}

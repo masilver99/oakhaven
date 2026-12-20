@@ -194,6 +194,12 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                     b.Property<int?>("Published")
                         .HasColumnType("int");
 
+                    b.Property<int?>("TrashRoot")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("TrashedAt")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -205,6 +211,8 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                     b.HasIndex("Path")
                         .IsUnique()
                         .HasFilter("[Path] IS NOT NULL");
+
+                    b.HasIndex("TrashRoot");
 
                     b.ToTable("Nodes", (string)null);
                 });

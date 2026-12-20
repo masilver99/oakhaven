@@ -94,6 +94,7 @@ Resolve these scoped services through constructor injection or Razor `@inject`. 
 | `IPublishedCollections.Open<T>(key)` | Open a collection with the exact model type declared at registration. |
 | `IPublishedRecords` | Read raw published collection rows when implementing a custom projection. |
 | `ISiteSettings.Get<T>(key)` | Read effective settings with site overrides applied. |
+| `IPageAuthoring.MoveToTrash(id, version)` / `Restore(id)` | Take a branch off the website with its history kept, or bring it back. `Trash()` lists trashed branches. |
 | `ISiteSearch.Search(query, groups)` | Search published pages and records the given member groups can open. Pass `null` for an anonymous visitor. Replace the scoped service with an indexed implementation for large sites. Override `Pages/Shared/_Search.cshtml` to style `/search`. |
 
 [PublishedCollection<T>](../src/Oakhaven.Delivery/PublishedCollections.cs) exposes `ById(Guid)`, `BySlug(string)` and `List(offset, count)`. The first two return null for missing published rows. A historical slug resolves to the current slug. List uses a zero-based offset and positive count, ordered by name and then ID. Each result carries `Id`, `Slug`, `Version` and `Model`. The typed projection does not expose the raw field dictionary unless the binding includes it.

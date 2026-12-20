@@ -53,6 +53,16 @@ public static class StaffPermissions
         return tree.Where(t => allowed.Contains(t.Page.Id)).ToArray();
     }
 
+    /// <summary>Trashed branches the user could edit before the move: assigned directly or beneath an accessible parent.</summary>
+    public static IReadOnlyList<TrashEntry> AccessibleTrash(this ClaimsPrincipal user, IReadOnlyList<TreeEntry> live,
+        IReadOnlyList<TrashEntry> trash)
+    {
+        if (user.HasClaim(Site, "all")) return trash;
+        var parents = user.AccessibleTree(live).Select(t => t.Page.Id).ToHashSet();
+        return trash.Where(t => user.HasClaim(Branch, t.Page.Id.ToString()) ||
+            t.Page.ParentId is int parent && parents.Contains(parent)).ToArray();
+    }
+
     public static bool CanPublish(this ClaimsPrincipal user) => user.HasClaim(Claim, Publish);
     public static bool CanManageMembers(this ClaimsPrincipal user) => user.HasClaim(Claim, Members);
 }

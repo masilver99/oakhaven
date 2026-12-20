@@ -189,6 +189,12 @@ namespace Oakhaven.Persistence.MySql.Migrations
                     b.Property<int?>("Published")
                         .HasColumnType("int");
 
+                    b.Property<int?>("TrashRoot")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("TrashedAt")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -199,6 +205,8 @@ namespace Oakhaven.Persistence.MySql.Migrations
 
                     b.HasIndex("Path")
                         .IsUnique();
+
+                    b.HasIndex("TrashRoot");
 
                     b.ToTable("Nodes", (string)null);
                 });
