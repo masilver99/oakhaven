@@ -76,7 +76,7 @@ The host calls `AddOakhaven` once, then selects one [database provider](Architec
 | Define records | `Collection<T>` and `DynamicPage` | The collection supplies the model. A directory reserves its child URLs for record slugs. |
 | Configure a module | `Settings<T>` | Declares defaults, a policy, binding, optional validation and a post-commit callback. |
 | Grant website audiences | `MemberGroup(key, label)` | Registers an approved group that staff can grant and page rules can name. Re-registering the same key and label is allowed. |
-| Mount an app | `ReserveRoute(prefix)` | Keeps the content tree out of the prefix. Startup fails if a stored page conflicts. `/admin`, `/members` and `/search` are always reserved. |
+| Mount an app | `ReserveRoute(prefix)` | Keeps the content tree out of the prefix. Startup fails if a stored page conflicts. `/admin`, `/members`, `/search` and `/media` are always reserved. |
 
 Use stable keys for stored definitions. Labels and group captions can change. A [PropertyGroup](../src/Oakhaven.Core/Fields.cs) reuses field definitions across owners. Values remain independent. See the [field reference](Architecture.md#reusable-fields-and-property-groups) for choice IDs, numeric bounds, references, links and repeated rows. Keep bindings pure and handle missing values because previews may contain incomplete drafts.
 
@@ -94,6 +94,7 @@ Resolve these scoped services through constructor injection or Razor `@inject`. 
 | `IPublishedCollections.Open<T>(key)` | Open a collection with the exact model type declared at registration. |
 | `IPublishedRecords` | Read raw published collection rows when implementing a custom projection. |
 | `ISiteSettings.Get<T>(key)` | Read effective settings with site overrides applied. |
+| `Html.CmsImageAsync(value)` | Render a `media` field as an image when the visitor may see the asset. `IMediaLibrary.Get(id)` reads metadata; `MediaAsset.Url` is the protected address. |
 | `IPageAuthoring.Move(id, version, parentId, segment)` | Move a branch. Old routed addresses redirect permanently. `IPublishedPages.Redirect(path)` resolves them. |
 | `IPageAuthoring.MoveToTrash(id, version)` / `Restore(id)` | Take a branch off the website with its history kept, or bring it back. `Trash()` lists trashed branches. |
 | `ISiteSearch.Search(query, groups)` | Search published pages and records the given member groups can open. Pass `null` for an anonymous visitor. Replace the scoped service with an indexed implementation for large sites. Override `Pages/Shared/_Search.cshtml` to style `/search`. |

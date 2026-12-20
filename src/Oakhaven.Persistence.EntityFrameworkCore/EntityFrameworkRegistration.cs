@@ -22,6 +22,7 @@ public static class EntityFrameworkRegistration
         services.AddScoped<IMemberDirectory, MemberDirectory>();
         services.AddScoped<IAccountDirectory<StaffAccount>, AccountDirectory<StaffAccount>>();
         services.AddScoped<IAccountDirectory<MemberAccount>, AccountDirectory<MemberAccount>>();
+        services.AddScoped<IMediaLibrary, MediaLibrary>();
         services.AddScoped<IRecordStore, RecordStore>();
         services.AddScoped<IPublishedRecords, RecordStore>();
         services.AddScoped<ISettingsStore, SettingsStore>();

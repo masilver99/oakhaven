@@ -60,7 +60,7 @@ public interface IMemberDirectory
 public sealed partial class PageDefinitionsBuilder
 {
     private readonly List<MemberGroupDefinition> groups = [];
-    private readonly List<string> reserved = ["/admin", "/members", "/search"];
+    private readonly List<string> reserved = ["/admin", "/members", "/search", "/media"];
 
     public void MemberGroup(string key, string label)
     {

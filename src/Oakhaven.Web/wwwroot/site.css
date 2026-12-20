@@ -30,3 +30,4 @@ header nav{display:flex;flex-wrap:wrap;gap:4px 0;margin-left:auto}
 .search-results li{padding:14px 0;border-bottom:1px solid #d8e6dd}
 .search-results a{font-weight:600;font-size:18px}
 .search-results p{margin:4px 0 0}
+.media-figure{padding-bottom:0}.media-figure img{display:block;max-width:100%;height:auto;max-height:520px;border-radius:14px}

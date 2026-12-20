@@ -4,7 +4,7 @@ import base64, hmac, secrets
 from http.cookiejar import CookieJar
 import json, os, re, socket, subprocess, tempfile, time
 from pathlib import Path
-from urllib.request import build_opener, HTTPCookieProcessor
+from urllib.request import build_opener, HTTPCookieProcessor, Request
 from urllib.parse import urlencode
 from urllib.error import HTTPError, URLError
 
@@ -686,7 +686,66 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "old address now redirects" in move(old_id, 6, "archive", confirmAudience="true")
             assert "Member sign in" in http("/old-news") and "Member sign in" in http("/fixtures/archive")
             assert "/archive" not in http("/sitemap.xml")
+            # Media: sniffed uploads, private drafts, audience-checked delivery and in-use protection.
+            def upload(name, payload, alt=""):
+                boundary = "oakhaven" + secrets.token_hex(8)
+                body = b"".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+                                for key, value in (("__RequestVerificationToken", token()), ("alt", alt)))
+                body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                         'Content-Type: image/png\r\n\r\n').encode() + payload + f"\r\n--{boundary}--\r\n".encode()
+                request = Request(url+"/admin/media?handler=Upload", body,
+                                  {"Content-Type": "multipart/form-data; boundary="+boundary})
+                try:
+                    with client.open(request, timeout=10) as resp:
+                        return resp.status, resp.read().decode()
+                except HTTPError as exc:
+                    return exc.code, exc.read().decode()
+            def fetch(path):
+                try:
+                    with client.open(url+path, timeout=5) as resp:
+                        return resp.status, resp.headers, resp.read(), resp.url
+                except HTTPError as exc:
+                    return exc.code, exc.headers, exc.read(), path
+            png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+            status, page = upload("evil.png", b"<svg onload=alert(1)><script>alert(1)</script></svg>")
+            assert status == 422 and "Upload a JPEG" in page
+            status, page = upload("Squad Photo.PNG", png, alt="The squad")
+            assert status == 200 and "Uploaded as a draft" in page and "squad-photo.png" in page
+            asset = re.search(r'name="id" value="([0-9a-f-]{36})"', page)[1]
+            media_path = f"/media/{asset}/squad-photo.png"
+            assert fetch(media_path)[0] == 404
+            status, headers, content, _ = fetch(f"/admin/media/{asset}/file")
+            assert status == 200 and content == png and headers["X-Content-Type-Options"] == "nosniff"
+            created = http("/admin?handler=Create", dict(parent=1, title="Gallery", slug="gallery", type="standard",
+                                                        __RequestVerificationToken=token()))
+            gallery = re.search('id="editor" action="(/admin/[0-9]+)"', created)[1]
+            assert "squad-photo.png (draft)" in created
+            gallery_form = {"version":1, "field.title":"Gallery", "bannerMode":"inherit", "field.image":asset,
+                            "operation":"publish", "__RequestVerificationToken":token()}
+            assert "media file chosen for Image" in http(gallery, gallery_form)
+            def media_update(version, **fields):
+                return http("/admin/media?handler=Update", dict(id=asset, version=version, alt="The squad",
+                            __RequestVerificationToken=token(), **fields))
+            assert "Media saved" in media_update(1, published="true", accessMode="everyone")
+            assert "Page published" in http(gallery, gallery_form)
+            staff_client, client = client, anonymous
+            assert f'src="{media_path}"' in http("/gallery") and 'alt="The squad"' in http("/gallery")
+            status, headers, content, _ = fetch(media_path)
+            assert status == 200 and content == png and headers["Content-Type"] == "image/png"
+            assert headers["X-Content-Type-Options"] == "nosniff" and "sandbox" in headers["Content-Security-Policy"]
+            assert fetch(f"/admin/media/{asset}/file")[3].startswith(url+"/admin/login")
+            client = staff_client
+            assert "Still used by Gallery" in http("/admin/media?handler=Update", dict(id=asset, version=2, alt="",
+                __RequestVerificationToken=token()), 422)
+            assert "Still used by Gallery" in http("/admin/media?handler=Delete", dict(id=asset, version=2,
+                __RequestVerificationToken=token()), 422)
+            assert "Media saved" in media_update(2, published="true", accessMode="groups", accessGroup="coaches")
+            client = anonymous
+            assert media_path not in http("/gallery")
+            assert "/members/login" in fetch(media_path)[3]
+            client = staff_client
             history = http("/admin/audit")
+            assert "Media uploaded" in history and "Media updated" in history
             assert "Moved to Trash" in history and "Restored from Trash" in history and "Page moved" in history
             http("/admin/logout", dict(__RequestVerificationToken=token()))
             assert "Staff sign in" in http("/admin/trash?handler=Restore", dict(id=old_id))

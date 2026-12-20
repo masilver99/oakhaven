@@ -27,7 +27,8 @@ internal static class Portside
         var links = new Field("links", "Links", "Navigation", "repeater", MaxRows: 12,
             Children: [..destination, new("children", "Sublinks", Input: "repeater", Children: destination, MaxRows: 8)]);
         var shared = new Field("navigation", "Shared links", "Navigation", "reference", TargetType: "navigation");
-        cms.Page("standard", "Content page", [..link.Fields, links, shared]);
+        cms.Page("standard", "Content page", [..link.Fields, links, shared,
+            new("image", "Image", "Media", "media", Hint: "Choose a published image from Media.")]);
         cms.Page("fixture", "Fixture", [
             new("opponent", "Opponent", "Match", Required: true),
             new("date", "Match date", "Match", "date", true),

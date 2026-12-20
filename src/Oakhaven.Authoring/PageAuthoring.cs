@@ -3,7 +3,7 @@ using Oakhaven.Core;
 
 namespace Oakhaven.Authoring;
 
-public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definitions) : IPageAuthoring
+public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definitions, IMediaLibrary? media = null) : IPageAuthoring
 {
     public PageDraft? GetDraft(int id) => store.GetDraft(id);
     public IReadOnlyList<TreeEntry> Tree() => store.Tree();
@@ -164,6 +164,9 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
                 return new(ChangeStatus.Invalid, Error: rowError);
             if (definitions.Layout.FieldError(content, publishing: true) is string layoutError)
                 return new(ChangeStatus.Invalid, Error: layoutError, LayoutError: true);
+            if (!layoutOnly && schema.Fields.FirstOrDefault(f => f.Input == "media" && content.Value(f.Key).Length > 0 &&
+                    media?.Get(Guid.Parse(content.Value(f.Key))) is not { Published: true }) is { } unpublished)
+                return new(ChangeStatus.Invalid, Error: $"Publish the media file chosen for {unpublished.Label} first.");
             if (!layoutOnly && page.ParentId is int parent && store.Find(parent)?.Published is null)
                 return new(ChangeStatus.Invalid, Error: "Publish the parent first.");
             if (content.BannerMode == "custom" && string.IsNullOrWhiteSpace(content.Banner))

@@ -75,7 +75,7 @@ As an administrator, open **Members** in the editor header. Search for a member,
 
 To restrict a page, open it in Content and choose the **Access** tab. Pick *Signed-in members* or *Members in any of these groups*, then publish. Every descendant inherits the rule, and dynamic record pages follow their directory. New sites include **Club room** (members only) and **Club room → Coaching notes** (Coaches only) as examples. Existing sites keep their current content, so add your own rules.
 
-The search box in the website header opens `/search`. Results include only published pages and players the visitor can open, so Coaching notes appears only for members in Coaches. `/search` is now a reserved route. If an existing site has a page at `/search`, startup stops and reports the conflict. Page moves are not available yet, so keep the previous version for that site until the page is handled.
+The search box in the website header opens `/search`. Results include only published pages and players the visitor can open, so Coaching notes appears only for members in Coaches. `/search` and `/media` are now reserved routes. If an existing site has a page at either, startup stops and reports the conflict. Page moves are not available yet, so keep the previous version for that site until the page is handled.
 
 ### Try Team Planner
 
@@ -129,6 +129,7 @@ The host applies pending SQLite migrations at startup. **Before upgrading an exi
 17. Open a page you added and choose **Move to Trash**. It leaves the website, search and the sitemap at once, with its descendants. If a published page, shared links list, setting or player still links to it, the editor names them so you can remove the link first. Open **Trash** in the header and choose **Restore** to bring the branch back as it was. A page in Trash keeps its URL, so you cannot reuse that address until you restore it.
 18. Open [/sitemap.xml](http://127.0.0.1:5188/sitemap.xml). It lists published public pages and player profiles only. Members-only pages, drafts, shared content and Trash never appear. `/robots.txt` points crawlers to it.
 19. Open a page you added, expand **Location** under Properties, choose another parent or URL segment and select **Move**. Its descendants move too, and the old address redirects permanently to the new one, query string included. If the new parent changes who can open the branch, the editor shows both audiences and asks you to confirm.
+20. Open **Media** in the editor header and upload a JPEG, PNG, GIF, WebP or PDF of up to 10 MB with alternative text. It starts as a draft that only staff can see. Publish it, then choose it under **Media → Image** on a content page and publish the page. Member managers can limit a file to signed-in members or groups. A file that published content still uses cannot be unpublished or deleted.
 
 ## Code map
 

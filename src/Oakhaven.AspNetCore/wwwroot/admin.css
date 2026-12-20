@@ -100,3 +100,11 @@ fieldset:has(input[value=groups]:not(:checked)) label.choice.nested{opacity:.55}
 .actions .danger{color:#a62946}.actions .danger:hover{background:#fff0f3}
 .trash-entry{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .trash-entry form{margin:0}
+.media .upload{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border:1px solid var(--line);border-radius:10px;padding:14px;margin:16px 0 24px}
+.media .upload label{flex:1 1 220px;margin:0}
+.media-item{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.media-item .thumb{width:120px;height:90px;border-radius:8px;background:#f3f5f9;display:grid;place-items:center;overflow:hidden;font-weight:700;color:#68758c}
+.media-item .thumb img{width:100%;height:100%;object-fit:cover}
+.media-item strong,.media-item small,.media-item code{display:block;overflow-wrap:anywhere}
+.media-item code{font-size:12px;margin-top:4px}
+@media(max-width:520px){.media-item{grid-template-columns:minmax(0,1fr)}}

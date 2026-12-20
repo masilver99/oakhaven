@@ -30,6 +30,8 @@ public sealed partial record Field(string Key, string Label, string Group = "", 
         ["link"] = new("link", s => TryPage(s, out _) || IsWebAddress(s), "Choose a page or enter an HTTP or HTTPS address."),
         ["repeater"] = new("repeater", _ => true, ""),
         ["text"] = new("text", _ => true, ""),
+        // Stores an asset ID. Publishing checks that the asset itself is published.
+        ["media"] = new("media", s => Guid.TryParseExact(s, "D", out _), "Choose a media file."),
         ["textarea"] = new("textarea", _ => true, ""),
         ["date"] = new("date", s => DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out _), "Enter a valid date."),

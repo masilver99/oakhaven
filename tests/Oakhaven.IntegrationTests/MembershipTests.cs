@@ -116,6 +116,27 @@ public sealed class MembershipTests
             new Dictionary<string, string>()), true).Status);
         Assert.Equal(ChangeStatus.Success, records.Write("players", new(Guid.Empty, "Draft Brooks", "draft-brooks",
             new Dictionary<string, string>()), false).Status);
+        // Media: drafts stay private, and published use blocks unpublishing and deletion on every provider.
+        var media = sp.GetRequiredService<IMediaLibrary>();
+        var photo = new MediaAsset(Guid.NewGuid(), "squad-photo.png", "image/png", 68, new string('a', 64), "Squad ⚽",
+            null, false, DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), 1);
+        media.Add(photo);
+        Assert.Equal(photo, media.Get(photo.Id));
+        Assert.Equal(MediaChange.Stale, media.Update(photo.Id, 9, "x", null, true));
+        Assert.Equal(MediaChange.Saved, media.Update(photo.Id, 1, "Squad ⚽", new(["coaches"]), true));
+        Assert.Equal((true, 2), (media.Get(photo.Id)!.Published, media.Get(photo.Id)!.Version));
+        Assert.False(media.Get(photo.Id)!.Access.Allows(new HashSet<string>()));
+        var holder = records.Write("players", new(Guid.Empty, "Photo Holder", "photo-holder",
+            new Dictionary<string, string> { ["photo"] = photo.Id.ToString() }), true);
+        Assert.Equal(["Photo Holder"], media.UsedBy(photo.Id));
+        Assert.Equal(MediaChange.InUse, media.Update(photo.Id, 2, "Squad", null, false));
+        Assert.Equal(MediaChange.InUse, media.Delete(photo.Id, 2));
+        Assert.Equal(ChangeStatus.Success, records.Write("players", new(holder.Id, "Photo Holder", "photo-holder",
+            new Dictionary<string, string>(), 1), true).Status);
+        Assert.Empty(media.UsedBy(photo.Id));
+        Assert.Equal(MediaChange.Saved, media.Delete(photo.Id, 2));
+        Assert.Null(media.Get(photo.Id));
+
         var published = sp.GetRequiredService<IPublishedRecords>();
         Assert.Equal("Ana Brooks", Assert.Single(published.Search("players", ["brooks"], 10)).Name);
         Assert.Single(published.Search("players", ["BROOKS", "ana"], 10));

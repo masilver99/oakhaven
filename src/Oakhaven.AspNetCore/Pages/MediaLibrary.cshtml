@@ -1,0 +1,52 @@
+@page "/admin/media"
+@model MediaLibraryModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/admin-confirm.js" defer></script>
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Media</strong></header>
+<main class="settings media">
+<h1>Media</h1>
+<p>Files are stored privately and served from <code>/media</code> only once published, and only to their audience. Upload JPEG, PNG, GIF, WebP or PDF files of up to 10 MB. Choose an image for a page in its <strong>Media</strong> properties.</p>
+@if (Model.Notice is { Length: > 0 }) { <p role="status">@Model.Notice</p> }
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+<form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="upload">
+<label>File<input type="file" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"></label>
+<label>Alternative text<input name="alt" maxlength="250" placeholder="Describe the image for people who cannot see it"></label>
+<button class="primary">Upload</button>
+</form>
+@if (Model.Assets.Count == 0) { <p role="status">No media yet.</p> }
+@foreach (var asset in Model.Assets)
+{
+    var mode = asset.Audience == null ? "everyone" : asset.Audience.Groups.Length == 0 ? "members" : "groups";
+    <article class="media-item" aria-label="@asset.FileName">
+        <div class="thumb">@if (asset.IsImage){<img src="/admin/media/@asset.Id/file" alt="">}else{<span>PDF</span>}</div>
+        <form method="post" asp-page-handler="Update" asp-route-p="@Model.Number">
+            <input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
+            <strong>@asset.FileName</strong>
+            <small>@(asset.Length / 1024 + 1) KB · @asset.ContentType · @(asset.Published ? "Published" : "Draft") · @asset.Access.Describe(Model.Groups)</small>
+            @if (asset.Published){<code>@asset.Url</code>}
+            <label>Alternative text<input name="alt" maxlength="250" value="@asset.Alt"></label>
+            @if (User.CanPublish()){<label class="choice"><input type="checkbox" name="published" value="true" checked="@asset.Published"> Published</label>}
+            else{<input type="hidden" name="published" value="@(asset.Published ? "true" : "false")">}
+            @if (User.CanManageMembers())
+            {
+                <fieldset><legend>Audience</legend>
+                <label class="choice"><input type="radio" name="accessMode" value="everyone" checked="@(mode == "everyone")"> Everyone</label>
+                <label class="choice"><input type="radio" name="accessMode" value="members" checked="@(mode == "members")"> Signed-in members</label>
+                <label class="choice"><input type="radio" name="accessMode" value="groups" checked="@(mode == "groups")"> Members in any of these groups</label>
+                @foreach (var group in Model.Groups)
+                {
+                    <label class="choice nested"><input type="checkbox" name="accessGroup" value="@group.Key" checked="@(asset.Audience?.Groups.Contains(group.Key) == true)"> @group.Label</label>
+                }
+                </fieldset>
+            }
+            <div class="actions"><button>Save</button>
+            @if (User.CanPublish()){<button class="danger" formaction="?handler=Delete&amp;p=@Model.Number" data-confirm="Delete @asset.FileName permanently?">Delete</button>}</div>
+        </form>
+    </article>
+}
+<div class="pages">@if (Model.Number > 1){<a href="?p=@(Model.Number - 1)">Previous</a>}@if (Model.More){<a href="?p=@(Model.Number + 1)">Next</a>}</div>
+</main></body></html>

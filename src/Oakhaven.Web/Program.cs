@@ -28,6 +28,7 @@ builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(P
 builder.Services.AddOakhaven(Portside.Register, new RosterModule(), new TeamPlannerModule("players"));
 builder.Services.AddSiteAccess();
 builder.Services.AddScoped<MemberVerification>();
+builder.Services.AddSingleton<IMediaFiles>(new FolderMediaFiles(Path.Combine(data, "media")));
 builder.Services.AddScoped<StaffInvitations>();
 var smtp = builder.Configuration.GetSection("Oakhaven:Smtp");
 if (string.IsNullOrWhiteSpace(smtp["Host"]))

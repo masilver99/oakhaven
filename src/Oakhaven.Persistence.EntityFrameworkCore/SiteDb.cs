@@ -119,6 +119,7 @@ public sealed class SiteDb(DbContextOptions<SiteDb> options) : DbContext(options
         AccountRow<StaffAccount>.Configure(model, "StaffAccounts");
         AccountRow<MemberAccount>.Configure(model, "MemberAccounts");
         GroupGrantRow.Configure(model);
+        MediaRow.Configure(model);
 
         var records = model.Entity<RecordHead>();
         records.ToTable("CollectionRecords");

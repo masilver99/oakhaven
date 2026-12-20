@@ -2,6 +2,7 @@
 @model AdminModel
 @inject Oakhaven.AspNetCore.SettingsAccess SettingsAccess
 @inject Oakhaven.AspNetCore.AdminTools AdminTools
+@inject IMediaLibrary Media
 @using System.Text.Json
 @{
     var routed=Model.Schema.View != null;
@@ -15,7 +16,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oakhaven · @doc.Title</title><link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/fields.js" defer></script><script src="/admin.js" defer></script><script src="/sections.js" defer></script></head>
 <body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<a href="/admin/trash">Trash</a><small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<a href="/admin/media">Media</a><a href="/admin/trash">Trash</a><small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
 <div class="shell">
 <aside><div class="label">Content tree</div>
 @foreach(var (row, depth) in Model.Branches()){
@@ -72,7 +73,15 @@
 continue;
 }
 <label data-label="@group.Key @field.Label">@field.Label @(field.Required?"*":"")
-@if(field.Choices is { } choices){
+@if(field.Input == "media"){
+<select name="field.@field.Key">
+<option value="">None</option>
+@foreach(var asset in Media.List(0, 200).Where(a => a.IsImage || a.Id.ToString() == doc.Value(field.Key))){
+<option value="@asset.Id" selected="@(asset.Id.ToString() == doc.Value(field.Key))">@asset.FileName@(asset.Published ? "" : " (draft)") · @asset.Access.Describe(Model.Groups)</option>
+}
+</select>
+}
+else if(field.Choices is { } choices){
 <select name="field.@field.Key">
 <option value="">Unspecified</option>
 @foreach(var option in choices){
