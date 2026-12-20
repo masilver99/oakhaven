@@ -2,4 +2,9 @@
 @model SiteModel
 @inject PageDefinitions Definitions
 @{ Layout=null; }
+@if (Model.Denied)
+{
+    <partial name="_AccessDenied" />
+    return;
+}
 <partial name="@Definitions.Get(Model.Site.Type).View" model="Model.Site" />

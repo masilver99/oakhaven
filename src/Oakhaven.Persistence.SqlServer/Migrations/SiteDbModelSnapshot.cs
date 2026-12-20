@@ -22,6 +22,83 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.AccountRow<Oakhaven.Core.MemberAccount>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("Stamp")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("VerificationRequestedAt")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("MemberAccounts", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.AccountRow<Oakhaven.Core.StaffAccount>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("Factor")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("FactorVersion")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("Editor");
+
+                    b.Property<string>("ScopeJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("Stamp")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("StaffAccounts", (string)null);
+                });
+
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.DefinitionManifest", b =>
                 {
                     b.Property<int>("Id")
@@ -34,6 +111,66 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DefinitionManifests", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.GroupGrantRow", b =>
+                {
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("GroupKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long?>("ExpiresAt")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MemberId", "GroupKey");
+
+                    b.ToTable("MemberGroupGrants", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.InvitationRow", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<long?>("AcceptedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ExpiresAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("IssuedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("Issuer")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IssuerStamp")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("RevokedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ScopeJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Email");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.ToTable("StaffInvitations", (string)null);
                 });
 
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.Node", b =>
@@ -181,6 +318,42 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                     b.HasKey("GroupKey", "Version");
 
                     b.ToTable("SettingRevisions", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.StaffEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("Actor")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("Time")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StaffHistory", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.GroupGrantRow", b =>
+                {
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.AccountRow<Oakhaven.Core.MemberAccount>", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.Node", b =>

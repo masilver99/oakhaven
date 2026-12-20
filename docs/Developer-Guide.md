@@ -1,6 +1,6 @@
 # Oakhaven developer guide
 
-Oakhaven's Phase 2 API runs inside an ASP.NET Core application. A host registers content definitions and trusted modules at startup. Editors work with revisions. Razor views decide which published values reach visitors. This guide uses the projects in this repository and the .NET 10 runtime. The local host gives anyone who can reach it editor access. Keep it on loopback.
+Oakhaven's Phase 2 API runs inside an ASP.NET Core application. A host registers content definitions and trusted modules at startup. Editors work with revisions. Razor views decide which published values reach visitors. This guide uses the projects in this repository and the .NET 10 runtime. Portside requires separate [staff and member accounts](../README.md#create-local-accounts). Keep it on loopback.
 
 [First extension](#add-a-callout-to-portside) · [Registration](#registration-reference) · [Reading data](#reading-published-data) · [Rendering](#razor-views) · [Writes](#authoring-and-publication) · [Upgrades](#check-an-upgrade)
 
@@ -49,13 +49,15 @@ builder.Services.AddOakhaven(Portside.Register, new RosterModule(), new CalloutM
 
 ```powershell
 $demo = Join-Path ([IO.Path]::GetTempPath()) ("oak-demo-" + [guid]::NewGuid())
+$env:Oakhaven__Data = $demo
+dotnet run --project src/Oakhaven.Web -- --create-staff editor@example.test
 ./run.ps1 -Data $demo -Port 5190
 ```
 
 1. Open [Fixtures in the editor](http://127.0.0.1:5190/admin/2) on the freshly seeded site. Choose **Layout → Above content → Alerts**, add the section, then add a **Callout** widget. Choose **This page only**.
 2. Save a draft with an empty message. Publication should identify the missing field. Try a 241-character message to exercise the module validator.
 3. Enter `Gates open at noon` and publish. Check [the public page](http://127.0.0.1:5190/fixtures). The section renders through the host panel, which delegates the widget markup to the new partial.
-4. Stop the host with Ctrl+C. If you remove the example, use a separate data directory next time. Its manifest now contains the sample keys.
+4. Stop the host with Ctrl+C and close the demo PowerShell session to clear the data path override. If you remove the example, use a separate data directory next time. Its manifest now contains the sample keys.
 
 For a module already built and exercised by the solution, follow [RosterModule](../src/Oakhaven.Web/RosterModule.cs) through [the website partial](../src/Oakhaven.Web/Pages/Shared/_Website.cshtml) and [HTTP tests](../tests/smoke.py).
 
@@ -73,6 +75,8 @@ The host calls `AddOakhaven` once, then selects one [database provider](Architec
 | Compose layouts | `Position`, `Section`, `Widget`, `Widget<T>` | The host supplies slots. Sections allow specific widgets. Typed bindings and validators run in application code. |
 | Define records | `Collection<T>` and `DynamicPage` | The collection supplies the model. A directory reserves its child URLs for record slugs. |
 | Configure a module | `Settings<T>` | Declares defaults, a policy, binding, optional validation and a post-commit callback. |
+| Grant website audiences | `MemberGroup(key, label)` | Registers an approved group that staff can grant and page rules can name. Re-registering the same key and label is allowed. |
+| Mount an app | `ReserveRoute(prefix)` | Keeps the content tree out of the prefix. Startup fails if a stored page conflicts. |
 
 Use stable keys for stored definitions. Labels and group captions can change. A [PropertyGroup](../src/Oakhaven.Core/Fields.cs) reuses field definitions across owners. Values remain independent. See the [field reference](Architecture.md#reusable-fields-and-property-groups) for choice IDs, numeric bounds, references, links and repeated rows. Keep bindings pure and handle missing values because previews may contain incomplete drafts.
 
@@ -94,6 +98,17 @@ Resolve these scoped services through constructor injection or Razor `@inject`. 
 [PublishedCollection<T>](../src/Oakhaven.Delivery/PublishedCollections.cs) exposes `ById(Guid)`, `BySlug(string)` and `List(offset, count)`. The first two return null for missing published rows. A historical slug resolves to the current slug. List uses a zero-based offset and positive count, ordered by name and then ID. Each result carries `Id`, `Slug`, `Version` and `Model`. The typed projection does not expose the raw field dictionary unless the binding includes it.
 
 Portside registers `PublishedCollection<Player>` as a scoped service. For multiple collections sharing a model type, inject `IPublishedCollections` and open the desired key explicitly. The model check happens even for an empty collection.
+
+## Member apps
+
+A module can own a complete member application below a reserved route. [Team Planner](../src/Oakhaven.TeamPlanner/TeamPlannerModule.cs) is the reference implementation.
+
+- **Policies.** `options.AddMemberGroupPolicy(name, groups)` binds a policy to the member scheme. Put `[Authorize(Policy = ...)]` on each page model. Add a resource requirement and handler when a group grant alone is too broad, and call `IAuthorizationService.AuthorizeAsync(User, resource, policy)` before returning data. Return 404 for another team's resource.
+- **Endpoints.** Override `IOakhavenModule.MapEndpoints` to map an API with `MapGroup(...).RequireAuthorization(policy)`. Paths containing `/api/` answer 401 or 403 rather than redirecting.
+- **Current member.** Inject `ICurrentMember`, or call `HttpContext.GetMemberAsync()`, to read the member ID, email and current groups. `HttpContext.DecideAsync(AccessRequirement)` applies a page audience.
+- **Shortcuts and tools.** `services.AddMemberApp(label, path, policy, isEnabled)` lists the app in the member hub when it is enabled and the policy passes. `services.AddAdminTool(label, path, policy)` adds a staff header link under `/admin/`. The page must enforce the same policy.
+- **Enablement.** Register a settings group with an enabled switch and return 404 from every route while it is off, after the policy runs. Keep the data.
+- **Persistence.** Resolve `ModuleDatabase` and call `Configure(options, new ModuleMigrations(assembly, "__YourHistory"))`. Ship one context subclass and migration set for each provider in `ModuleDatabase.Provider` (`Sqlite`, `SqlServer`, `Postgres`, `MySql`). Register an `IModuleSchema` so startup migrates it. Generate migrations with `dotnet ef migrations add Name --context SqliteYourDb --output-dir Migrations/Sqlite --project <module> --startup-project <module>`, then repeat for each provider.
 
 ## Razor views
 
@@ -118,7 +133,7 @@ Use [IPageAuthoring](../src/Oakhaven.Authoring/PageContracts.cs) for tree and dr
 
 [SiteSettings.Save](../src/Oakhaven.Authoring/SiteSettings.cs) writes only overrides and applies them immediately. Register a named ASP.NET Core policy for each group. See [settings](Architecture.md#extensible-site-settings) for reset, revision and callback behavior.
 
-Check `ChangeStatus` on every write. Show validation errors, reject bad inputs and reload before reconciling a conflict. A stale version must never silently overwrite another editor's work. Trusted callers must enforce authorization themselves. Keep draft readers and preview endpoints away from public consumers. The demo has no production staff login.
+Check `ChangeStatus` on every write. Show validation errors, reject bad inputs and reload before reconciling a conflict. A stale version must never silently overwrite another editor's work. Trusted callers must enforce authorization themselves. Keep draft readers and preview endpoints away from public consumers. Portside uses the `Staff` policy for drafts and preview. Use [StaffPermissions](../src/Oakhaven.AspNetCore/StaffPermissions.cs) with `RequireAuthorization` or Razor Pages conventions for additional access. `StaffPermissions.Publish` covers content, layouts and records, `StaffPermissions.Settings` gates settings alongside each group policy, and `StaffPermissions.Manage` gates the staff directory. On pages combining draft and publish actions, check `User.CanPublish()` before any publish operation and hide the corresponding controls. After authenticating staff, use `User.AccessibleTree(authoring.Tree())` to check the requested node or creation parent and `User.CanManageCollection(key)` to gate collection operations. Check both resources for previews spanning a directory and a collection. Publishing requires both resource access and the publish permission. The host calls `identity.AddScope(entry.Scope)` after validating the staff account and stamp. A principal without any scope claims receives no branches or collections. Apply an explicit policy to every new protected endpoint. Custom hosts must register their own authentication and authorization.
 
 ## Check an upgrade
 

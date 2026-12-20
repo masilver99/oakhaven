@@ -9,7 +9,7 @@
 <link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
 @if(Model.Record != null){<script src="/fields.js" defer></script>}
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Database</strong></header>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven">@if(Model.HasContent){<a href="/admin">Content</a>}<strong>Database</strong><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form></header>
 <div class="shell"><aside><div class="label">Collections</div>
 @foreach(var group in Model.Collections){
 <a class="node @(group == schema ? "selected" : "")" asp-page="/Database" asp-route-key="@group.Key">@group.Label</a>
@@ -33,7 +33,7 @@
 }
 }
 <div class="actions"><button name="operation" value="save">Save draft</button>
-<button class="primary" name="operation" value="publish">Publish record</button></div>
+@if(User.CanPublish()){<button class="primary" name="operation" value="publish">Publish record</button>}</div>
 </form>
 @if(record.Version > 0){
 @foreach(var directory in Model.Directories){
@@ -55,6 +55,6 @@
 </div>
 <h2>Published directories</h2>
 @foreach(var directory in Model.Directories){<a class="node" href="@directory.Path">@directory.Path/{slug}</a>}
-@if(!Model.Directories.Any()){<p>Publish a compatible directory page in Content to enable previews and public URLs.</p>}
+@if(!Model.Directories.Any()){<p>No published directory is available in your content scope.</p>}
 }
 </main></div></body></html>

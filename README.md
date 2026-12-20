@@ -1,6 +1,6 @@
 # Oakhaven
 
-A local ASP.NET Core 10 Razor Pages proof of concept for editing and publishing a website. Run on a personal development machine. Anyone who can reach the server has editor access. Do not expose it through a proxy or tunnel.
+A local ASP.NET Core 10 Razor Pages proof of concept for editing and publishing a website. Run on a personal development machine. The editor requires a staff account. The member hub uses a separate account. Do not expose it through a proxy or tunnel.
 
 Open [Oakhaven.slnx](Oakhaven.slnx) for the complete solution. The [architecture review](docs/Architecture.md) records the design findings, project boundaries, migration workflow and Phase 1 verification results.
 
@@ -8,7 +8,81 @@ Open [Oakhaven.slnx](Oakhaven.slnx) for the complete solution. The [architecture
 
 ## Start
 
-Install the .NET 10 SDK or a compatible later SDK with the .NET 10 ASP.NET Core runtime. First restore requires NuGet access or cached packages. On Windows double-click **Start-Oakhaven.cmd**, or run the launcher from this directory:
+Install the .NET 10 SDK or a compatible later SDK with the .NET 10 ASP.NET Core runtime. First restore requires NuGet access or cached packages.
+
+### Create local accounts
+
+Before upgrading an existing site, stop the host and back up its database and data protection keys. The account commands apply migrations to the selected database. Use the same `Oakhaven__Data`, `Oakhaven__Provider` and connection settings as the running site. With no overrides they use the repository's local SQLite site.
+
+From the repository root, replace the example email and run the first command to create the initial administrator. The second command is optional and grants access to the member hub only. Each prompts for a new password of 15–256 characters without echoing it. Choose different passwords even if you use the same email.
+
+```powershell
+dotnet run --project src/Oakhaven.Web -- --create-staff editor@example.test
+dotnet run --project src/Oakhaven.Web -- --create-member fan@example.test
+```
+
+There are no default credentials. The staff setup command works only when there are no active staff accounts. The upgrade assigns Administrator to existing staff and preserves their active or suspended status. Review those roles after upgrading.
+
+### Invite and manage staff
+
+Sign in as an administrator and open [Staff](http://127.0.0.1:5188/admin/staff) in the editor. Enter the recipient’s email, select a role and choose **Send invitation**.
+
+| Site role | Access |
+| --- | --- |
+| Editor | Create and edit drafts, including database records, and preview content |
+| Publisher | Editor access plus publishing content, layouts and records |
+| Administrator | Publisher access plus settings, staff invitations, roles and account status |
+
+For an Editor or Publisher, choose **Whole site** or **Selected branches and collections**. Choose at least one branch or collection when restricting access. The same role applies to every selection. Administrators always have whole-site access. Upgrading preserves whole-site access for existing accounts and pending invitations.
+
+- Select **Fixtures** to include the Fixtures page and all current and future descendants. This leaves Home and Players outside the editor.
+- Select the **Players** collection alone to open directly in Database and manage player records. Selecting a directory page alone grants access to the page layout and content.
+- Select both the **Players** branch and collection to preview record drafts under that directory and choose sample records in the page editor.
+
+Scope controls staff authoring. Published content stays visible to visitors, and publishing a shared item or a record can affect every page that displays it.
+
+By default, open the invitation in the configured data directory under `mail` (normally `App_Data/mail`). Staff invitations and member verification use the same SMTP configuration described below. The recipient opens the link on the machine running Oakhaven, chooses a password and signs in at `/admin/login`. The invitation fixes the email and role. It works once and expires after 24 hours. Revoke it from **Pending invitations** or send a replacement to the same address to invalidate the old link.
+
+Use **Accounts** to change a role or scope, suspend staff or restore access. Changes invalidate that account’s sessions on its next protected request and cancel its outstanding invitations. At least one active administrator must remain. The console also accepts `--suspend-staff` or `--suspend-member` with the account email. Staff and member access are independent.
+
+### Staff sign-in and recovery
+
+**MFA is required by default.** For a local test run, start the site with `./run.ps1 -OptionalStaffMfa`. All active staff, including those already enrolled, can choose **Sign in with password** or **Sign in with MFA**. Password-only sign-ins appear in audit history and expire when the host stops. Restart normally to require MFA again. For direct hosting, the equivalent setting is `Oakhaven__OptionalStaffMfa=true`. Remove that override before restarting normally. Keep this option off outside local testing.
+
+After upgrading, each staff account must enroll on its first MFA sign-in. Existing staff sessions end. Keep a backup of the database and the matching data protection keys together, outside the web root.
+
+1. Enter your staff email and password at [Staff sign in](http://127.0.0.1:5188/admin/login).
+2. Add the displayed setup key to an authenticator app as a time-based account. Enter the current six-digit code within five minutes.
+3. Store the ten backup codes privately, separately from the authenticator. They appear once. Use **Continue to Oakhaven** to finish.
+
+For later sign-ins, enter a fresh app code or one unused backup code after your password. If you lose your device, select **Use a backup code to replace my authenticator and backup codes** before submitting a backup code. Finish enrollment with the replacement device. This invalidates the old authenticator, all old backup codes and previous sessions. Losing both the authenticator and all backup codes leaves no self-service recovery path. Keep a second administrator available.
+
+Use [Forgot your staff password?](http://127.0.0.1:5188/admin/recovery) to request a single-use link valid for 30 minutes. Check the private mail pickup directory or configured mailbox. A successful reset ends existing staff sessions, cancels pending invitations issued by the account and keeps MFA enabled. Website member credentials remain separate.
+
+Administrators can open **Staff → Audit history** to review sign-ins, unsuccessful attempts, account recovery, invitations, access changes and editorial activity. Events are ordered newest first in groups of 50. History starts with the upgrade.
+
+### Register a website member
+
+Start the site, then open [Create a member account](http://127.0.0.1:5188/members/register) or follow the link from member sign-in. Enter your email. In the default local setup, open the newest text file in `App_Data/mail` under your configured data directory. Open its link on the same machine and port, choose a password, then sign in. The link is valid for one hour and can be used once. Wait one minute before requesting a replacement.
+
+Treat pickup files as private credentials. Keep the data directory outside the web root and delete test messages after use. Local pickup simulates email delivery. It does not establish ownership of a real mailbox. For optional SMTP delivery see [member verification](docs/Architecture.md#member-verification). Public enrollment only grants member access. After initial setup, staff enrollment requires an administrator invitation.
+
+### Manage members and private pages
+
+As an administrator, open **Members** in the editor header. Search for a member, tick **Coaches** (optionally with an expiry date) and save. The change applies on that member's next request. **Suspend** ends their sessions. Website members never gain CMS rights, and staff accounts never open restricted pages.
+
+To restrict a page, open it in Content and choose the **Access** tab. Pick *Signed-in members* or *Members in any of these groups*, then publish. Every descendant inherits the rule, and dynamic record pages follow their directory. New sites include **Club room** (members only) and **Club room → Coaching notes** (Coaches only) as examples. Existing sites keep their current content, so add your own rules.
+
+### Try Team Planner
+
+1. Give a verified member the **Coaches** group under **Members**.
+2. Open **Team Planner** in the editor header. Add a team, tick that coach and some published players, and save.
+3. Sign in as the member and open the [member hub](http://127.0.0.1:5188/members). Choose **Team Planner**, schedule a practice and mark players **In** or **Out**.
+4. Remove the Coaches group and reload. The planner now returns *Access denied* while the member stays signed in. Under **Settings → Team Planner**, override *Team Planner enabled* to *No*. The planner, its practice links and its API return 404 for everyone. Reset the group to bring it back with attendance intact.
+
+### Launch the site
+
+On Windows double-click **Start-Oakhaven.cmd**, or run the launcher from this directory:
 
 ```powershell
 ./run.ps1                                   # port 5188, repository App_Data
@@ -20,11 +94,11 @@ Get-Help ./run.ps1 -Full                    # all options
 
 `run.ps1` checks the SDK and port, then runs `dotnet run --project src/Oakhaven.Web`. An `Oakhaven__Port` or `Oakhaven__Data` already set in the shell is honoured when the matching parameter is omitted. Running `dotnet run --project src/Oakhaven.Web` directly works too.
 
-Open [the editor](http://127.0.0.1:5188/admin) and [the visitor site](http://127.0.0.1:5188/fixtures) in separate tabs. Stop the server with Ctrl+C. The server listens on IPv4 loopback. Set the environment variable `Oakhaven__Port` to choose another port.
+Open [the staff editor](http://127.0.0.1:5188/admin), [the member hub](http://127.0.0.1:5188/members) and [the visitor site](http://127.0.0.1:5188/fixtures) in separate tabs. Stop the server with Ctrl+C. The server listens on IPv4 loopback. Set the environment variable `Oakhaven__Port` to choose another port.
 
 SQLite data and local data protection keys live under `App_Data` outside the web root. Running from source still uses the repository's original `App_Data`. A published host defaults to `App_Data` under its content root. Set `Oakhaven__Data` to a different writable directory to start a separate site. Empty databases are seeded once.
 
-The host applies pending SQLite migrations at startup. **Before upgrading an existing site**, stop the host and back up the entire data directory. The migrations add the parent index and definition manifest, then make paths optional while preserving unique page URLs. Later migrations add settings history and collection records, revisions and routes. The optional routes migration is forward-only. Restore the backup to return to a page-only database.
+The host applies pending SQLite migrations at startup. **Before upgrading an existing site**, stop the host and back up the entire data directory. The migrations add the parent index and definition manifest, then make paths optional while preserving unique page URLs. Later migrations add settings history, collection records, revisions, routes, independent staff and member accounts, member group grants and the Team Planner tables (in their own migration history). The optional routes migration is forward-only. Restore the backup to return to a page-only database.
 
 ## Try the publishing workflow
 
@@ -75,7 +149,7 @@ For the complete four-engine check, provision disposable test servers and run `p
 
 1. Keep the Phase 1 foundation checks green. Review the [registration and compatibility rules](docs/Architecture.md#phase-1-developer-contract) before changing a definition.
 2. Pin impact reviews to dependency versions before shared deployment. Establish revisioned hierarchy before introducing moves.
-3. Require staff authentication, publishing permissions, private previews, audit and recovery before any shared deployment.
+3. Define audit retention, independent log storage and operator-assisted recovery before any shared deployment.
 
 This slice has no production login, automatic draft recovery, deletion or restore UI. It uses a single site, fixed routes after creation, a single inherited announcement, scoped layout sections and text-only body blocks. The fixture example is one page of data. The Players collection demonstrates how a directory can serve many detail pages.
 

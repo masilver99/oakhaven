@@ -63,3 +63,37 @@ header .wordmark{width:146px;height:auto}@media(max-width:520px){header .wordmar
 .setting :disabled{color:#59657b;background:#f8f9fc}
 .settings [role=status]{padding:12px;background:#edf8f4;color:#23634a;border-radius:8px}
 .settings .group{margin-top:24px}
+.staff-access form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);padding:16px 0}
+.staff-access label,.staff-access form div{flex:1 1 150px;margin:0}
+.staff-access label:first-child{flex-basis:230px}
+.settings strong,.staff-access form div{overflow-wrap:anywhere}
+.staff-access form>strong{width:100%}
+@media(max-width:930px){header{height:auto;min-height:65px;padding:10px 16px}}
+.staff-scope{flex:1 0 100%;min-width:0;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.staff-scope legend{font-weight:600}
+.staff-scope label{display:block;padding:4px 0;overflow-wrap:anywhere}
+.staff-scope input{display:inline-block;width:auto;margin:0 6px 0 0;accent-color:var(--vio)}
+.staff-scope .scope-options{max-height:260px;overflow:auto;padding:8px 0 0 22px}
+.staff-scope:has(input[value=site]:checked) .scope-options{display:none}
+.staff-scope small{color:#596479}
+.audit-entry{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.settings code{overflow-wrap:anywhere;font-size:15px}
+.access{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0 18px}
+.access dt{font-weight:600}.access dd{margin:0;overflow-wrap:anywhere}
+legend{font-weight:600;padding:0 4px}
+input[type=checkbox],input[type=radio]{display:inline-block;width:auto;margin:0;padding:0;flex:none;accent-color:var(--vio)}
+label.choice{display:flex;gap:8px;align-items:center;font-weight:400;margin:9px 0;overflow-wrap:anywhere}
+label.choice.nested{margin-left:26px}
+fieldset:has(input[value=groups]:not(:checked)) label.choice.nested{opacity:.55}
+@media(max-width:520px){.access{grid-template-columns:minmax(0,1fr);gap:2px}.access dd{margin-bottom:8px}}
+.members .search{display:flex;gap:12px;align-items:end;flex-wrap:wrap;border:0;padding:0}
+.members article.member{border-top:1px solid var(--line);padding:16px 0}
+.members article.member form{border:0;padding:8px 0}
+.members .member-head{display:flex;gap:10px;flex-wrap:wrap;align-items:center;width:100%}
+.members .grant{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:end;margin:6px 0}
+.members .grant label{flex:1 1 180px}
+.status{font-size:13px;padding:2px 8px;border-radius:99px;background:#eef1f4}
+.status.active{background:#edf8f4;color:#23634a}.status.suspended{background:#fbeaea;color:#8a2c2c}
+.pages{display:flex;gap:16px;margin-top:16px}
+.report{width:100%;border-collapse:collapse;display:block;overflow-x:auto}
+.report th,.report td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}

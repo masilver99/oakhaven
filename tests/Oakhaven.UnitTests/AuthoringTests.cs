@@ -37,6 +37,7 @@ public sealed class AuthoringTests
 
     [Theory]
     [InlineData("admin")]
+    [InlineData("members")]
     [InlineData("nested/path")]
     [InlineData("two--parts")]
     [InlineData("end\n")]

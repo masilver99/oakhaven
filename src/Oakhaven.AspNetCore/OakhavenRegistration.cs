@@ -30,6 +30,15 @@ public static class OakhavenRegistration
                 throw new InvalidOperationException($"Missing Razor partial for '{page.Key}'.");
     }
 
+    /// <summary>Maps module endpoints such as app APIs. Call after routing and authorization middleware.</summary>
+    public static Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapOakhavenModules(
+        this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes)
+    {
+        foreach (var module in routes.ServiceProvider.GetServices<IOakhavenModule>())
+            module.MapEndpoints(routes);
+        return routes;
+    }
+
     public static IServiceCollection AddOakhaven(
         this IServiceCollection services, Action<PageDefinitionsBuilder> register, params IOakhavenModule[] modules)
     {
@@ -50,6 +59,10 @@ public static class OakhavenRegistration
         services.AddScoped<ISiteSettings>(sp => sp.GetRequiredService<SiteSettings>());
         services.AddAuthorization();
         services.AddScoped<SettingsAccess>();
+        services.AddScoped<AdminTools>();
+        services.AddScoped<MemberApps>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentMember, CurrentMember>();
         services.AddScoped<IPageAuthoring, PageAuthoring>();
         services.AddScoped<IPublishedCollections, PublishedCollections>();
         services.AddScoped<IPublishedPages, PublishedPages>();

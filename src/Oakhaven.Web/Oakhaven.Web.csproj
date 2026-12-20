@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="Otp.NET" />
     <ProjectReference Include="../Oakhaven.StarterKit/Oakhaven.StarterKit.csproj" />
     <ProjectReference Include="../Oakhaven.AspNetCore/Oakhaven.AspNetCore.csproj" />
+    <ProjectReference Include="../Oakhaven.TeamPlanner/Oakhaven.TeamPlanner.csproj" />
     <ProjectReference Include="../Oakhaven.Persistence.Sqlite/Oakhaven.Persistence.Sqlite.csproj" />
     <ProjectReference Include="../Oakhaven.Persistence.MySql/Oakhaven.Persistence.MySql.csproj" />
     <ProjectReference Include="../Oakhaven.Persistence.SqlServer/Oakhaven.Persistence.SqlServer.csproj" />

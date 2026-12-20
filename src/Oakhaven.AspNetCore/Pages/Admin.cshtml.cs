@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -14,11 +15,13 @@ public sealed class AdminModel(
     private IReadOnlyList<TreeEntry>? tree;
 
     public IReadOnlyList<CollectionRecord> Samples(string key) => records.List(key, 0, 100);
-    public bool HasCollections => definitions.Collections.Count > 0;
+    public bool HasCollections => definitions.Collections.Any(c => User.CanManageCollection(c.Key));
     public string SiteName => options.Value.SiteName;
     public PageInfo Current { get; private set; } = null!;
     public Document Doc { get; private set; } = null!;
-    public IReadOnlyList<TreeEntry> Tree => tree ??= authoring.Tree();
+    private IReadOnlyList<TreeEntry>? all;
+    private IReadOnlyList<TreeEntry> All => all ??= authoring.Tree();
+    public IReadOnlyList<TreeEntry> Tree => tree ??= User.AccessibleTree(All);
     public IReadOnlyList<ContentDefinition> ContentTypes => definitions.Types;
     public IEnumerable<string> ChildTypes(PageInfo parent) =>
         definitions.Types.Where(t => (parent.Path != null || t.View == null) &&
@@ -26,7 +29,8 @@ public sealed class AdminModel(
 
     public IEnumerable<(TreeEntry Entry, int Depth)> Branches()
     {
-        var children = Tree.ToLookup(row => row.Page.ParentId);
+        var visible = Tree.Select(row => row.Page.Id).ToHashSet();
+        var children = Tree.ToLookup(row => row.Page.ParentId is int id && visible.Contains(id) ? (int?)id : null);
         IEnumerable<(TreeEntry, int)> Walk(int? parent, int depth)
         {
             foreach (var row in children[parent].OrderBy(row => row.Page.Path == null).ThenBy(row => row.Page.Path).ThenBy(row => row.Page.Id))
@@ -39,6 +43,10 @@ public sealed class AdminModel(
         return Walk(null, 0);
     }
     public IReadOnlyList<ResolvedSection> Inherited => preview.Inherited(Current.ParentId);
+    public AccessRequirement InheritedAccess => preview.InheritedAccess(Current.ParentId);
+    public IReadOnlyList<MemberGroupDefinition> Groups => definitions.MemberGroups;
+    public int Descendants => Current.Path is string path
+        ? All.Count(t => t.Page.Path?.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal) == true) : 0;
     public SectionCatalog Catalog => definitions.Layout;
     public ContentDefinition Schema => definitions.Get(Current.Type);
     public string ErrorTab { get; private set; } = "Properties";
@@ -47,9 +55,10 @@ public sealed class AdminModel(
 
     public IActionResult OnGet(int? id)
     {
+        if (id == null && Tree.Count == 0 && HasCollections) return RedirectToPage("/Database");
         id ??= Tree.FirstOrDefault(row => row.Page.Path == options.Value.InitialPath)?.Page.Id
             ?? Tree.FirstOrDefault()?.Page.Id;
-        if (id is null || authoring.GetDraft(id.Value) is not { } draft)
+        if (id is null || !Tree.Any(t => t.Page.Id == id) || authoring.GetDraft(id.Value) is not { } draft)
             return NotFound();
 
         Current = draft.Page;
@@ -60,6 +69,7 @@ public sealed class AdminModel(
 
     public IActionResult OnPostCreate(int parent, string title, string? slug, string type)
     {
+        if (!Tree.Any(t => t.Page.Id == parent)) return NotFound();
         var result = authoring.CreateDraft(parent, title, slug, type);
         return result.Status switch
         {
@@ -71,7 +81,8 @@ public sealed class AdminModel(
 
     public IActionResult OnPost(int id, int version, string operation)
     {
-        if (authoring.GetDraft(id) is not { } draft)
+        if (operation is "publish" or "layout" && !User.CanPublish()) return StatusCode(403);
+        if (!Tree.Any(t => t.Page.Id == id) || authoring.GetDraft(id) is not { } draft)
             return NotFound();
 
         Current = draft.Page;
@@ -100,15 +111,36 @@ public sealed class AdminModel(
             }
             catch (JsonException) { return BadRequest(); }
         }
+        // Only member managers may change an audience. Other staff carry the stored rule forward unchanged.
+        var access = draft.Content.Access;
+        if (form.ContainsKey("accessMode"))
+        {
+            if (Schema.View == null || !User.CanManageMembers()) return StatusCode(403);
+            var groups = form["accessGroup"].Select(g => g ?? "").Distinct(StringComparer.Ordinal).ToArray();
+            switch (Get("accessMode"))
+            {
+                case "inherit": access = null; break;
+                case "members": access = new([]); break;
+                case "groups" when groups.Length > 0 && groups.All(g => Groups.Any(d => d.Key == g)):
+                    access = new(groups.Order(StringComparer.Ordinal).ToArray()); break;
+                case "groups":
+                    Error = "Choose at least one member group, or choose another audience.";
+                    ErrorTab = "Access";
+                    Doc = draft.Content;
+                    Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+                    return Page();
+                default: return BadRequest();
+            }
+        }
         Doc = Schema.View == null
             ? new(fields, [], ItemName: Get("itemName"))
-            : new(fields, blocks, Get("bannerMode"), Get("banner"), Sections: sections);
+            : new(fields, blocks, Get("bannerMode"), Get("banner"), Sections: sections, Access: access);
         if (!Doc.HasValidStructure() || !Catalog.Accepts(Doc, Schema.View != null))
             return BadRequest();
 
         if (operation == "preview")
         {
-            bool Available(int target, string? type) => Tree.Any(t => t.Page.Id == target &&
+            bool Available(int target, string? type) => All.Any(t => t.Page.Id == target &&
                 t.Page.Published != null && (type == null ? t.Page.Path != null : t.Page.Type == type));
             if ((Field.FirstError(Schema.Fields, fields, available: Available) ??
                 Catalog.FieldError(Doc, available: Available)) is string error)
@@ -116,7 +148,7 @@ public sealed class AdminModel(
             var site = preview.Build(Current.Type, Current.ParentId, Doc) with { DirectoryPath = Current.Path };
             if (Get("sample") is { Length: > 0 } sample)
             {
-                if (Schema.Collection is not string key || !Guid.TryParse(sample, out var recordId) ||
+                if (Schema.Collection is not string key || !User.CanManageCollection(key) || !Guid.TryParse(sample, out var recordId) ||
                     records.ById(key, recordId) is not { } record) return NotFound();
                 site = site with { CurrentRecord = definitions.Collection(key).Bind(record) };
             }

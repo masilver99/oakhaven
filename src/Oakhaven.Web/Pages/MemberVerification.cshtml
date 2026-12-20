@@ -1,0 +1,29 @@
+@page "/members/verify"
+@model Oakhaven.Web.Pages.MemberVerificationModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify your email · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/">Website</a></header>
+<main class="settings">
+@if (Model.Code != null)
+{
+    <h1>Choose a password</h1>
+    <p>Use 15 to 256 characters. Completing this step verifies your email and activates your membership.</p>
+    @if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+    <form method="post" asp-page="/MemberVerification">
+        <input type="hidden" name="code" value="@Model.Code">
+        <label>New password<input type="password" name="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+        <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+        <button class="primary">Activate membership</button>
+    </form>
+}
+else
+{
+    <h1>Verification link unavailable</h1>
+    <p>This link is invalid, expired or already used. <a href="/members/register">Request a new link</a>.</p>
+}
+<p><a href="/members/login">Member sign in</a></p>
+</main></body></html>

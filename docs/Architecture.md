@@ -31,13 +31,14 @@ Open [Oakhaven.slnx](../Oakhaven.slnx). Each row lists the direct project refere
 | [Oakhaven.Persistence.Postgres](../src/Oakhaven.Persistence.Postgres) | Npgsql configuration, factory and migrations | Persistence.EntityFrameworkCore |
 | [Oakhaven.Persistence.MySql](../src/Oakhaven.Persistence.MySql) | Oracle MySQL configuration, factory and migrations | Persistence.EntityFrameworkCore |
 | [Oakhaven.StarterKit](../src/Oakhaven.StarterKit) | Optional Razor library with reusable notices, FAQs and quotations | Core |
-| [Oakhaven.Web](../src/Oakhaven.Web) | Executable host, local access restrictions, site configuration, Portside definitions, seed and public Razor partial | AspNetCore, StarterKit and the four provider projects |
+| [Oakhaven.TeamPlanner](../src/Oakhaven.TeamPlanner) | Optional member app module: its own persistence context, four provider migration sets, coach pages, API and staff tool | AspNetCore, Persistence.EntityFrameworkCore |
+| [Oakhaven.Web](../src/Oakhaven.Web) | Executable host, local access restrictions, site configuration, Portside definitions, seed and public Razor partial | AspNetCore, StarterKit, TeamPlanner and the four provider projects |
 
 **Dependency rules.** The application owns its store interfaces. Only persistence implementations use EF entities, transactions or provider exceptions. Keep authoring and delivery independent. Razor handlers use the application interfaces. The host selects implementations and can supply a different website without changing the application assemblies. [Module boundary tests](../tests/Oakhaven.IntegrationTests/ModuleBoundaryTests.cs) check compiled references. Assembly separation helps prevent accidental coupling. Authorization still belongs on every protected operation.
 
-**Composition.** [Program.cs](../src/Oakhaven.Web/Program.cs) calls `AddOakhaven(Portside.Register, new RosterModule())` and one configured provider registration. Registration builds a read-only, ordered page catalog once. Duplicate keys including case variants, invalid keys and unsupported inputs fail at registration. Startup checks stored page type keys. Application services, stores and `SiteDb` are scoped. The host supplies the initial page path and site label through `AdminOptions`. The Razor library expects the host to supply `Pages/Shared/_Website.cshtml` for a `SiteView`.
+**Composition.** [Program.cs](../src/Oakhaven.Web/Program.cs) calls `AddOakhaven(Portside.Register, new RosterModule(), new TeamPlannerModule("players"))`, one configured provider registration and `MapOakhavenModules()` before `MapRazorPages()`. Registration builds a read-only, ordered page catalog once. Duplicate keys including case variants, invalid keys and unsupported inputs fail at registration. Startup checks stored page type keys. Application services, stores and `SiteDb` are scoped. The host supplies the initial page path and site label through `AdminOptions`. The Razor library expects the host to supply `Pages/Shared/_Website.cshtml` for a `SiteView`.
 
-**Future modules.** Add website search, media, membership and apps when their first use cases have defined contracts and tests. Keep staff and member policies separate. A custom app should reference only the contracts it needs and own its business data and migrations. Introduce a worker with the first durable job and an outbox with the first publication side effect that must survive process failure. The current solution contains no placeholder services for these features.
+**Future modules.** Add website search and media when their first use cases have defined contracts and tests. Keep staff and member policies separate. A custom app should reference only the contracts it needs and own its business data and migrations. Introduce a worker with the first durable job and an outbox with the first publication side effect that must survive process failure. The current solution contains no placeholder services for these features.
 
 ## Invariants and limits
 
@@ -45,7 +46,7 @@ Open [Oakhaven.slnx](../Oakhaven.slnx). Each row lists the direct project refere
 - **Public reads.** `IPublishedPages` uses a store that joins only to the published pointer. Navigation and inherited announcements also use that store. `IPagePreview` accepts the working document supplied by the editor. Both paths use the same site template. No query parameter selects a public draft.
 - **Stable data.** The original SQLite tables, integer IDs, revision numbers, timestamps, JSON property names and seed content remain compatible. On an empty store, the host supplies ordered seed pages in one transaction. Startup leaves existing pages alone. Stable seed keys for later site migrations remain open.
 - **Routing.** Parent and path are fixed on the node. Moving a node would currently alter live structure. A nullable path and unique index support non-routable items. Introduce revisioned hierarchy and a separate route lookup before supporting moves, dynamic pages or redirects. Preserve immutable IDs when migrating.
-- **Local operation.** Keep the loopback and Host checks, antiforgery, CSP and cache controls. There is one site, no staff identity and no production audit or recovery workflow. Never expose the sample through a reverse proxy or tunnel.
+- **Local operation.** Keep the loopback and Host checks, antiforgery, CSP and cache controls. There is one site with separate staff and member directories. Production audit and recovery remain future work. Never expose the sample through a reverse proxy or tunnel.
 
 ## Phase 1 developer contract
 
@@ -115,7 +116,7 @@ The four `OptionalRoutes` migrations make `Nodes.Path` nullable and replace the 
 
 Run `dotnet run --project src/Oakhaven.Web --no-build -- --manifest` after a Debug build to emit the versioned JSON catalog without opening the store. Persisted definitions are compared at initialization. Renaming a label and adding an optional field are safe. Removing a type or field, switching its input or routing capability, or newly requiring a field stops startup. A deliberate migration must update the affected payloads and manifest together. On first adoption or a manifest change the initializer also checks stored child relationships, historical field keys and required live values. A failed check rolls back the manifest transaction. Schema migrations run first and remain applied.
 
-Request logs use structured method, endpoint, status and trace fields. The response carries `X-Request-ID`. Unexpected failures return generic problem details with the same identifier, or abort a response already in progress. The application excludes raw exceptions, query strings, form values and SQL from these events. Startup records the selected provider and stage for initialization failures. Operational logs do not replace the future staff audit trail.
+Request logs use structured method, endpoint, status and trace fields. The response carries `X-Request-ID`. Unexpected failures return generic problem details with the same identifier, or abort a response already in progress. The application excludes raw exceptions, query strings, form values and SQL from these events. Startup records the selected provider and stage for initialization failures. Staff history is recorded separately from operational logs.
 
 ## Page sections and widgets
 
@@ -170,11 +171,11 @@ cms.Settings<string>("club.footer", "Footer", "club.settings.edit",
 
 Read the effective value with `ISiteSettings.Get<string>("club.footer")` in a request scope. Defaults must be valid and can come from host configuration. Only register non-secret values suitable for an editor. The schema manifest excludes defaults and runtime callbacks. The public view chooses exactly which values to display. The admin workspace name still identifies the deployment.
 
-Each group declares an ASP.NET Core authorization policy. Register it in the host. The settings workspace filters navigation and checks both reads and writes. Missing policies deny access. Portside explicitly allows its sample policy on the local demo. Require staff identity and real policies before shared use. Trusted in-process callers of the authoring service are responsible for authorization.
+Each group declares an ASP.NET Core authorization policy. Register it in the host. The settings workspace filters navigation and checks both reads and writes. Missing policies deny access. Portside requires the Staff scheme for its sample policy. Add finer permissions before shared use. Trusted in-process callers of the authoring service are responsible for authorization.
 
 The `SiteSettings` migration adds `SettingRevisions` on all four providers. Writes apply immediately and append only the selected overrides. An explicit empty value differs from inheriting a default. The group key and revision number form the primary key. Stale saves return HTTP 409. The editor lists the latest 25 revisions. Reviewing a revision merges its overrides with today's defaults. Saving that selection or resetting the group creates a new revision. Startup validates the effective configuration and checks the manifest for incompatible field changes.
 
-Bindings and validators must be deterministic and side-effect free. The optional `changed` callback runs synchronously in the writing process after commit. A failure produces a warning and leaves the saved revision intact. Durable events, distributed notifications and staff audit history remain future work.
+Bindings and validators must be deterministic and side-effect free. The optional `changed` callback runs synchronously in the writing process after commit. A failure produces a warning and leaves the saved revision intact. Durable events and distributed notifications remain future work.
 
 ## Collections and dynamic pages
 
@@ -192,11 +193,76 @@ The directory view reads published records through `PublishedCollection<Player>.
 
 The `Collections` migrations add `CollectionRecords`, `RecordVersions` and `RecordRoutes`. Records have stable GUIDs and independent draft and published revision pointers. Publishing reserves a collection-scoped slug in the same transaction as the revision write. Historic slugs stay reserved for the same record and redirect to the current published slug. A draft rename leaves public routes untouched. Literal pages resolve first. Directory pages reserve all direct child paths. Removing a collection, rebinding a directory or changing stored field contracts requires migration.
 
-The Database workspace searches by name or URL segment and pages results in groups of 20. Collection definitions are developer-owned. Manager-defined schemas, record reference pickers, saved views, field permissions, record deletion and multilingual routing remain future work. Like the rest of the local authoring demo, Database requires staff authorization before shared deployment.
+The Database workspace searches by name or URL segment and pages results in groups of 20. Collection definitions are developer-owned. Manager-defined schemas, record reference pickers, saved views, field permissions, record deletion and multilingual routing remain future work. The Database page and its saved draft previews require the Staff policy.
 
 ## Optional starter content and widgets
 
 Reference `Oakhaven.StarterKit` from the host and import its namespace. Call any of `cms.AddSharedNotice()`, `cms.AddQuotation()` and `cms.AddFaq()`. Allow the corresponding widget keys `notice`, `quote` and `faq` on the desired sections. The notice and FAQ registrations include non-routable content types. Quotation uses local widget fields. Razor partials ship in the library. Core has no dependency on it. Existing Portside notice and quotation keys are unchanged. As with other definitions, migrate stored usages and the manifest before removing a deployed registration.
+
+## Phase 3 · Staff and member sessions
+
+Portside uses [explicit cookie schemes](../src/Oakhaven.Web/SiteAccess.cs) and separate [typed account directories](../src/Oakhaven.Core/Accounts.cs). The `AccountDirectories` migration creates `StaffAccounts` and `MemberAccounts` on each provider. Each table owns its normalized email index, IDs, ASP.NET Core Identity password hashes, active flags and session stamps. Local console provisioning is trusted and creates active accounts directly. The same email may have independent credentials in each directory.
+
+| Area | Scheme | Scope |
+| --- | --- | --- |
+| `/admin/login` | Staff | Content, Database, draft previews and staff sign-out, with additional permissions for publishing, Settings and Staff |
+| `/members/login` | Member | The private `/members` hub, member sign-out, restricted pages and mounted member apps |
+| Public pages | Anonymous, or Member for restricted pages | Published content |
+
+The host binds the built-in Razor pages to explicit policies. Settings also checks its group policy. A new module must protect its own endpoints. Each cookie is HttpOnly and expires after four hours without sliding renewal. The host checks the account ID, active flag and stamp on protected requests. Sign-out clears just the selected session. Login and logout posts use Razor antiforgery validation. Each login page has its own process-wide fixed window of 30 requests per minute. The loopback demo uses HTTP and sets Secure on HTTPS requests only.
+
+The staff cookie is scoped to `/admin`. The member cookie covers the whole site so restricted pages anywhere in the tree can read it. `/admin`, `/members` and every module mount are [reserved routes](../src/Oakhaven.Core/Membership.cs). The editor refuses new pages beneath them, and startup fails if an existing page conflicts. Member password recovery remains future work. Keep the local-only restriction in place.
+
+### Member groups and page access
+
+Code registers approved groups with `cms.MemberGroup(key, label)`. The group list is part of the definition manifest. Removing a group fails the compatibility check until stored rules and grants are migrated. The `MemberGroups` migration adds `MemberGroupGrants(MemberId, GroupKey, ExpiresAt)`. Public registration never creates a grant. Staff with the `members.manage` permission (Administrators) use **Members** at `/admin/members` to search members, grant or remove groups with optional expiry dates, suspend accounts and reactivate verified ones. The [member directory](../src/Oakhaven.Persistence.EntityFrameworkCore/MemberDirectory.cs) records each change in the staff history.
+
+On every request through the member scheme, the cookie validator checks the active flag and stamp and reloads the unexpired grants into `oakhaven.group` claims. Removing a group therefore denies the next affected request without signing the member out. Suspension rotates the stamp and ends the session. Grants for groups the site no longer registers convey nothing.
+
+Each page revision stores an optional [PageAccess](../src/Oakhaven.Core/Membership.cs) rule. Null adds no restriction. No groups means any signed-in member. Listed groups admit a member holding any of them. The effective `AccessRequirement` combines every published ancestor rule with the page's own, and all of them must pass. Record detail pages use their directory page's requirement. Delivery decides access before answering 404 or issuing a canonical slug redirect. A missing child of a restricted branch uses the deepest existing ancestor's rule, so it reveals nothing. A visitor without a member session is challenged to `/members/login` with a local return URL. A member without the group receives a 403 access-denied page. Navigation links omit destinations the visitor cannot open. That is a convenience, because the destination always enforces the rule. All responses already send `Cache-Control: no-store`.
+
+The editor's **Access** tab shows the inherited audience, the audience after publication and the number of descendants affected. Only member managers can change a rule. Other staff carry the stored rule forward unchanged, and a direct form submission returns 403. Access rules take effect when the revision is published. *Publish layout* keeps the live rule. Publishing an access change writes a `Page access published` history entry. Content-only items cannot carry rules. Website search, sitemaps and protected media do not exist yet. Apply these rules to them when they are built.
+
+### Team Planner module
+
+[TeamPlannerModule](../src/Oakhaven.TeamPlanner/TeamPlannerModule.cs) is the first mounted member app. It registers the `coaches` group, reserves `/members/planner` and adds a **Team Planner** settings group whose `enabled` switch defaults to on. It also adds a staff admin tool at `/admin/planner` and a member-hub shortcut. The module receives the configured store through [ModuleDatabase](../src/Oakhaven.Persistence.EntityFrameworkCore/ModuleDatabase.cs). It owns `PlannerDb`, with one subclass and migration set per provider and its own `__TeamPlannerMigrations` history table. `ISiteInitializer` migrates registered `IModuleSchema` instances after the CMS schema. Planner tables never appear in the Database workspace.
+
+| Route | Policy | Resource check |
+| --- | --- | --- |
+| `/members/planner` | `club.planner.coach`: Member scheme with the `coaches` group | Lists only teams the member coaches. Scheduling checks the team assignment. |
+| `/members/planner/practices/{id}` | Same | `club.planner.view-practice` admits only a coach of the practice's team. Other teams' practices return 404. Marks accept squad players on the published roster only. |
+| `/members/planner/api/practices/{id}` | Same, via a route group | Same check. Missing sessions get 401, not a redirect. |
+| `/admin/planner` | `club.planner.staff`: Staff scheme with `members.manage` | Creates teams, assigns active Coaches members and published players, and shows aggregate in and out counts only. |
+
+When the setting is off, every planner page and API returns 404 after its policy runs. The hub hides the shortcut and the data stays intact. Turning it on again restores attendance. The planner reads only the name of published roster records through `IPublishedRecords`. Coaches need no CMS account. Attendance rows record the changing member ID and time. Attendance changes are app data and never pass through page publishing.
+
+### Staff invitations and permissions
+
+The single site uses three [staff roles](../README.md#invite-and-manage-staff). The `StaffInvitations` migration preserves existing privileges by making existing staff administrators. The console can create the initial administrator only when no staff account is active. The [staff directory](../src/Oakhaven.Persistence.EntityFrameworkCore/StaffDirectory.cs) checks the acting administrator and protects the last active administrator in a serializable transaction. Role and status changes rotate the account stamp. The staff cookie validator reads the role from the current account on every protected request and derives permission claims.
+
+Only staff administrators can issue or revoke invitations. Each normalized email has one invitation row. A replacement changes its random ID. [StaffInvitations](../src/Oakhaven.Web/StaffInvitations.cs) protects the ID with a dedicated Data Protection purpose for 24 hours. The issuing administrator must still be active with the same stamp. Opening the link reads the pending invitation. The antiforgery-protected POST conditionally consumes it and creates the staff account in one transaction using the saved email and role. Staff invitation and access changes emit structured events with IDs, excluding passwords and protected links. The staff history table also records these changes.
+
+### Content branches and collections
+
+The `StaffScopes` migration adds nullable `ScopeJson` to staff accounts and invitations. Null preserves whole-site access. A restricted [StaffScope](../src/Oakhaven.Core/Staff.cs) lists branch root IDs and collection keys independently. The administrator form validates selections against the current tree and collection catalog. Acceptance copies the stored invitation scope. Changing scope rotates the session stamp even if the role stays the same.
+
+The staff cookie validator derives scope claims from the account on each protected request. [StaffPermissions](../src/Oakhaven.AspNetCore/StaffPermissions.cs) walks parent IDs from assigned roots, including non-routable content and future children. The editor filters its tree and checks the requested node or creation parent before loading or changing a draft. Database checks the collection before listing, searching, editing, previewing or publishing records. Cross-workspace previews require access to both the collection and directory branch. Published references and inherited layout remain available for rendering. These authoring rules do not define a website audience.
+
+### Staff MFA, recovery and audit
+
+The `StaffSecurity` migration adds protected factor data and an optimistic concurrency version only to staff accounts, plus the site’s `StaffHistory` table. Existing accounts begin unenrolled. [Staff login](../src/Oakhaven.Web/Pages/StaffLogin.cshtml.cs) issues a five-minute protected challenge after password verification. Only successful verification creates a staff cookie with the MFA claim. With the local testing switch `-OptionalStaffMfa`, the host also accepts password-only sign-ins. Those cookies carry a password claim and a random identifier specific to that host run. Validation still checks the account, stamp and current permissions. The default configuration rejects password-only cookies. First sign-in requires setup. Otp.NET verifies six-digit time-based codes with one adjacent 30-second step on either side. The last accepted step prevents replay. A conditional write checks the active account, session stamp and factor version before changing the protected factor state.
+
+[Staff tokens](../src/Oakhaven.Web/StaffTokens.cs) separate the login challenge, recovery link and account-bound authenticator data by Data Protection purpose. Ten random 96-bit backup codes are displayed once. Only hashes are stored inside the protected state. A backup code can authorize a new enrollment challenge. Completing replacement rotates the session stamp and replaces the entire factor state. Password resets check the active account stamp and rotate it atomically while retaining MFA. The staff login and recovery endpoints use separate process-wide request limits. Protect the keys and pickup files with host access controls.
+
+[Staff security](../src/Oakhaven.Persistence.EntityFrameworkCore/StaffSecurity.cs) writes timestamped events with an actor ID when known, action and target. The current site database defines the site boundary. The editor obtains the staff actor from validated cookie claims. Content, layout, collection and settings writes include history in the same transaction. Only staff administrators can browse `/admin/audit`. The application exposes no history editing or deletion. Database operators can change this table. Independent tamper protection, retention and operator-assisted recovery remain future work.
+
+### Member verification
+
+The `MemberVerification` migration adds a nullable request timestamp to `MemberAccounts` only. The [enrollment store](../src/Oakhaven.Persistence.EntityFrameworkCore/MemberEnrollment.cs) treats inactive rows with a timestamp as pending and those without one as suspended. Existing accounts keep their status. The initial request accepts only an email address. Duplicate, suspended and already active addresses receive the same browser response. Requests within a minute do not issue another link.
+
+[MemberVerification](../src/Oakhaven.Web/MemberVerification.cs) protects the pending ID and stamp with a member-specific ASP.NET Core Data Protection purpose and a one-hour lifetime. Reissuing a link rotates the stamp. A GET displays the password form without consuming the request. An antiforgery-protected POST validates the password, then a single conditional update installs its Identity hash, activates the member and invalidates the stamp. No staff or group grant is created. The member signs in separately. Registration and verification share a process-wide rate limit of 30 requests per minute.
+
+The local delivery adapter writes one text file per message under the data directory's `mail` folder. An operator with file access can redeem a link. Keep the folder private. To opt into SMTP, set `Oakhaven__Smtp__Host`, `Oakhaven__Smtp__From` and optionally `Oakhaven__Smtp__Port` (default 587), `Oakhaven__Smtp__Username` and `Oakhaven__Smtp__Password` through deployment configuration. The SMTP adapter requires STARTTLS. Delivery failures log the exception type and require a new request. Links always point to the configured loopback port. Even with SMTP, open them on the host machine. Replace `IAccountMail` for another delivery mechanism. Never include live verification URLs in logs or support tickets.
 
 ## Migrations and verification
 

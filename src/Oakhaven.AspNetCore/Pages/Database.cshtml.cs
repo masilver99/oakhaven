@@ -9,7 +9,7 @@ namespace Oakhaven.AspNetCore.Pages;
 public sealed class DatabaseModel(PageDefinitions definitions, IRecordStore records, RecordAuthoring author,
     IPageAuthoring content, IPublishedPages pages) : PageModel
 {
-    public IReadOnlyList<CollectionDefinition> Collections => definitions.Collections;
+    public IReadOnlyList<CollectionDefinition> Collections => definitions.Collections.Where(c => User.CanManageCollection(c.Key)).ToArray();
     public CollectionDefinition Schema { get; private set; } = null!;
     public CollectionRecord? Record { get; private set; }
     public IReadOnlyList<CollectionRecord> Rows { get; private set; } = [];
@@ -17,7 +17,8 @@ public sealed class DatabaseModel(PageDefinitions definitions, IRecordStore reco
     public int Number { get; private set; }
     public string Search { get; private set; } = "";
     private IReadOnlyList<TreeEntry>? tree;
-    private IReadOnlyList<TreeEntry> Tree => tree ??= content.Tree();
+    public bool HasContent => Tree.Count > 0;
+    private IReadOnlyList<TreeEntry> Tree => tree ??= User.AccessibleTree(content.Tree());
     public IEnumerable<object> Targets => Tree.Where(t => t.Page.Published != null)
         .Select(t => new { t.Page.Id, t.Page.Type, t.Page.Path, t.Title });
     public IEnumerable<PageInfo> Directories => Tree.Select(t => t.Page)
@@ -54,6 +55,7 @@ public sealed class DatabaseModel(PageDefinitions definitions, IRecordStore reco
 
     public IActionResult OnPost(string key, Guid id, int version, string operation)
     {
+        if (operation == "publish" && !User.CanPublish()) return StatusCode(403);
         if (!ModelState.IsValid || operation is not ("save" or "publish")) return BadRequest();
         if (Collections.FirstOrDefault(c => c.Key == key) is not { } schema) return NotFound();
         Schema = schema;

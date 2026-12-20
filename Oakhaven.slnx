@@ -23,6 +23,7 @@
     <Project Path="src/Oakhaven.AspNetCore/Oakhaven.AspNetCore.csproj" />
     <Project Path="src/Oakhaven.Persistence.EntityFrameworkCore/Oakhaven.Persistence.EntityFrameworkCore.csproj" />
     <Project Path="src/Oakhaven.Persistence.Sqlite/Oakhaven.Persistence.Sqlite.csproj" />
+    <Project Path="src/Oakhaven.TeamPlanner/Oakhaven.TeamPlanner.csproj" />
     <Project Path="src/Oakhaven.Web/Oakhaven.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">

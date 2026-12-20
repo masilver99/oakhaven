@@ -6,6 +6,7 @@ using Oakhaven.Persistence.Sqlite;
 using Oakhaven.Persistence.SqlServer;
 using Oakhaven.Persistence.Postgres;
 using Oakhaven.Persistence.MySql;
+using Oakhaven.TeamPlanner;
 using Oakhaven.Web;
 
 var check = Array.IndexOf(args, "--check-manifest");
@@ -15,7 +16,8 @@ if (check >= 0 && (args.Length != 2 || check != 0 || string.IsNullOrWhiteSpace(a
     Environment.ExitCode = 2;
     return;
 }
-var builder = WebApplication.CreateBuilder(check >= 0 ? [] : args);
+var accountCommand = args.Any(SiteAccess.IsCommand);
+var builder = WebApplication.CreateBuilder(check >= 0 || accountCommand ? [] : args);
 
 // Preserve the original repository-relative data directory when running from source.
 var root = builder.Environment.ContentRootPath;
@@ -23,10 +25,15 @@ if (File.Exists(Path.Combine(root, "Oakhaven.Web.csproj")) && File.Exists(Path.C
     root = Path.GetFullPath("../..", root);
 var data = Path.GetFullPath(builder.Configuration["Oakhaven:Data"] ?? "App_Data", root);
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(data, "keys")));
-builder.Services.AddOakhaven(Portside.Register, new RosterModule());
-// Local demo only. Replace with staff authorization before shared deployment.
-builder.Services.AddAuthorization(options => options.AddPolicy("club.settings.edit",
-    policy => policy.RequireAssertion(_ => true)));
+builder.Services.AddOakhaven(Portside.Register, new RosterModule(), new TeamPlannerModule("players"));
+builder.Services.AddSiteAccess();
+builder.Services.AddScoped<MemberVerification>();
+builder.Services.AddScoped<StaffInvitations>();
+var smtp = builder.Configuration.GetSection("Oakhaven:Smtp");
+if (string.IsNullOrWhiteSpace(smtp["Host"]))
+    builder.Services.AddSingleton<IAccountMail>(new LocalVerificationSender(Path.Combine(data, "mail")));
+else
+    builder.Services.AddSingleton<IAccountMail>(new SmtpVerificationSender(smtp));
 builder.Services.Configure<AdminOptions>(admin =>
 {
     admin.SiteName = "Portside FC";
@@ -83,6 +90,12 @@ try
     Directory.CreateDirectory(Path.Combine(data, "keys"));
     stage = "database migration and content compatibility";
     scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize(Portside.SeedPages);
+    if (accountCommand)
+    {
+        stage = "account administration";
+        Environment.ExitCode = SiteAccess.Run(scope.ServiceProvider, args);
+        return;
+    }
     app.Logger.LogInformation("Site initialized with {Provider} and {PageCount} page types", provider, catalog.Pages.Count);
 }
 catch (Exception error)
@@ -101,6 +114,7 @@ app.Use(async (ctx, next) =>
         ctx.Response.StatusCode = 403;
         return;
     }
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
     ctx.Response.Headers.CacheControl = "no-store";
     ctx.Response.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
     await next();
@@ -108,5 +122,9 @@ app.Use(async (ctx, next) =>
 app.UseMiddleware<RequestDiagnostics>();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapOakhavenModules();
 app.MapRazorPages();
 app.Run();

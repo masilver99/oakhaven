@@ -2,10 +2,11 @@ using System.Collections.Frozen;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Oakhaven.Authoring;
+using Oakhaven.Core;
 
 namespace Oakhaven.Persistence.EntityFrameworkCore;
 
-internal sealed class SettingsStore(SiteDb db) : ISettingsStore
+internal sealed class SettingsStore(SiteDb db, StaffActor actor) : ISettingsStore
 {
     private IQueryable<SettingRevision> Revisions(string key) =>
         db.Set<SettingRevision>().AsNoTracking().Where(r => r.GroupKey == key);
@@ -31,10 +32,11 @@ internal sealed class SettingsStore(SiteDb db) : ISettingsStore
             GroupKey = key, Version = checked(expected + 1), Overrides = JsonSerializer.Serialize(overrides)
         };
         db.Add(row);
+        if (actor.Id != null) db.Audit(actor.Id, "Settings changed", $"{key} v{row.Version}");
         try { db.SaveChanges(); }
         catch (DbUpdateException)
         {
-            db.Entry(row).State = EntityState.Detached;
+            db.ChangeTracker.Clear();
             if (Revisions(key).Any(r => r.Version == row.Version)) return false;
             throw;
         }

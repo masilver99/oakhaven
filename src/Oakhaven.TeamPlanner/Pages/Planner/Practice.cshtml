@@ -1,0 +1,39 @@
+@page "/members/planner/practices/{id:guid}"
+@model Oakhaven.TeamPlanner.Pages.Planner.PracticeModel
+@inject Microsoft.Extensions.Options.IOptions<AdminOptions> Site
+@{
+    var present = Model.Players.Count(p => Model.Marks.TryGetValue(p.Id, out var s) && s == Attendance.In);
+    var absent = Model.Players.Count(p => Model.Marks.TryGetValue(p.Id, out var s) && s == Attendance.Out);
+}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@Model.Team.Name practice · Team Planner</title>
+<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/_content/Oakhaven.TeamPlanner/planner.css">
+</head><body class="planner">
+<header><strong>@Site.Value.SiteName</strong><nav><a href="/members/planner">Team Planner</a><a href="/members">Member hub</a></nav></header>
+<main>
+<section class="hero"><small>@Model.Team.Name</small><h1>@Model.Practice.Focus</h1>
+<div>@Model.Practice.Date.ToString("dddd d MMMM yyyy") @Model.Practice.Time?.ToString("HH:mm")</div></section>
+<section>
+<h2>Attendance</h2>
+<p class="totals" role="status"><strong>@present in</strong> · @absent out · @(Model.Players.Count - present - absent) not marked</p>
+@if (Model.Players.Count == 0) { <p>This team has no squad players on the published roster.</p> }
+<ul class="attendance">
+@foreach (var (id, name) in Model.Players)
+{
+    var state = Model.Marks.TryGetValue(id, out var s) ? s.ToString().ToLowerInvariant() : "unmarked";
+    <li id="player-@id">
+        <span class="name">@name</span> <span class="state @state">@(state == "unmarked" ? "Not marked" : state == "in" ? "In" : "Out")</span>
+        <form method="post" asp-page-handler="Mark" aria-label="Attendance for @name">
+            <input type="hidden" name="player" value="@id">
+            <button name="state" value="in" aria-pressed="@(state == "in" ? "true" : "false")">In</button>
+            <button name="state" value="out" aria-pressed="@(state == "out" ? "true" : "false")">Out</button>
+            @if (state != "unmarked") { <button name="state" value="clear">Clear</button> }
+        </form>
+    </li>
+}
+</ul>
+@if (Model.Unavailable > 0) { <p>@Model.Unavailable squad player@(Model.Unavailable == 1 ? " is" : "s are") not on the published roster.</p> }
+</section>
+</main></body></html>

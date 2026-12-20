@@ -10,7 +10,8 @@ public sealed record ContentDefinition(string Key, string Label, IReadOnlyList<F
 }
 
 public sealed record ContentManifest(int Version, IReadOnlyList<ContentDefinition> Types, SectionCatalog? Layout = null,
-    IReadOnlyList<SettingsDefinition>? Settings = null, IReadOnlyList<CollectionDefinition>? Collections = null);
+    IReadOnlyList<SettingsDefinition>? Settings = null, IReadOnlyList<CollectionDefinition>? Collections = null,
+    IReadOnlyList<MemberGroupDefinition>? Groups = null);
 
 public sealed class PageDefinitions
 {
@@ -23,6 +24,17 @@ public sealed class PageDefinitions
     public SectionCatalog Layout { get; }
 
     public IReadOnlyList<SettingsDefinition> Settings { get; }
+
+    public IReadOnlyList<MemberGroupDefinition> MemberGroups { get; internal init; } = [];
+    public IReadOnlyList<string> ReservedRoutes { get; internal init; } = ["/admin", "/members"];
+
+    /// <summary>True when the path belongs to the host or an app mount rather than the content tree.</summary>
+    public bool IsReserved(string path) => ReservedRoutes.Any(prefix =>
+        path.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase));
+
+    public bool IsValidAccess(PageAccess? access) => access == null ||
+        access.IsValid && access.Groups.All(g => MemberGroups.Any(d => d.Key == g));
 
     internal PageDefinitions(IEnumerable<ContentDefinition> pages, SectionCatalog layout, IReadOnlyList<SettingsDefinition> settings,
         IReadOnlyList<CollectionDefinition> collections)
@@ -56,7 +68,7 @@ public sealed class PageDefinitions
     }
 
     public IReadOnlyList<ContentDefinition> Types { get; }
-    public string Manifest => JsonSerializer.Serialize(new ContentManifest(1, Types, Layout, Settings, Collections));
+    public string Manifest => JsonSerializer.Serialize(new ContentManifest(1, Types, Layout, Settings, Collections, MemberGroups));
 
     public void CheckCompatibility(string json)
     {
@@ -78,6 +90,9 @@ public sealed class PageDefinitions
             if (current == null || group.Fields.Any(f => !current.Fields.Any(c => c.AcceptsPrevious(f))))
                 throw new InvalidOperationException($"Migrate settings group '{group.Key}' before changing its contract.");
         }
+        foreach (var group in old.Groups ?? [])
+            if (!MemberGroups.Any(g => g.Key == group.Key))
+                throw new InvalidOperationException($"Migrate member group '{group.Key}' before removing it.");
         foreach (var position in old.Layout?.Positions ?? [])
             if (!Layout.Positions.Any(p => p.Key == position.Key))
                 throw new InvalidOperationException($"Migrate position '{position.Key}' before removing it.");
@@ -172,7 +187,11 @@ public sealed partial class PageDefinitionsBuilder
     public PageDefinitions Build() => !pages.Any(t => t.View != null)
         ? throw new InvalidOperationException("Register at least one page type.")
         : new(pages, new(Array.AsReadOnly(positions.ToArray()), Array.AsReadOnly(sections.ToArray()),
-            Array.AsReadOnly(widgets.ToArray())), Array.AsReadOnly(settings.ToArray()), Array.AsReadOnly(collections.ToArray()));
+            Array.AsReadOnly(widgets.ToArray())), Array.AsReadOnly(settings.ToArray()), Array.AsReadOnly(collections.ToArray()))
+        {
+            MemberGroups = Array.AsReadOnly(groups.ToArray()),
+            ReservedRoutes = Array.AsReadOnly(reserved.ToArray())
+        };
 
     private static void ValidateKey(string key)
     {

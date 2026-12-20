@@ -24,6 +24,9 @@
     Connection string for a server provider. Required unless Provider is
     Sqlite. Equivalent to $env:ConnectionStrings__Oakhaven.
 
+.PARAMETER OptionalStaffMfa
+    Allow password-only staff sign-in for this local test run.
+
 .PARAMETER OpenBrowser
     Open the admin editor in the default browser once the server listens.
 
@@ -57,6 +60,7 @@ param(
     [ValidateSet('Sqlite', 'SqlServer', 'Postgres', 'MySql')]
     [string]$Provider = 'Sqlite',
     [string]$ConnectionString,
+    [switch]$OptionalStaffMfa,
     [switch]$OpenBrowser,
     [switch]$NoBuild,
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -120,6 +124,7 @@ if (-not $isManifest) {
 }
 
 $savedEnv = @{
+    Oakhaven__OptionalStaffMfa = $env:Oakhaven__OptionalStaffMfa
     Oakhaven__Port            = $env:Oakhaven__Port
     Oakhaven__Data            = $env:Oakhaven__Data
     Oakhaven__Provider        = $env:Oakhaven__Provider
@@ -127,6 +132,7 @@ $savedEnv = @{
 }
 
 try {
+    if ($OptionalStaffMfa) { $env:Oakhaven__OptionalStaffMfa = "true" }
     $env:Oakhaven__Port = "$Port"
     $env:Oakhaven__Data = $Data
     $env:Oakhaven__Provider = $Provider

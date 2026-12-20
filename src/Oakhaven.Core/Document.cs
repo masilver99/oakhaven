@@ -9,10 +9,11 @@ public sealed record Document(
     string BannerMode = "inherit",
     string Banner = "",
     string? ItemName = null,
-    IReadOnlyList<SectionInstance>? Sections = null)
+    IReadOnlyList<SectionInstance>? Sections = null,
+    PageAccess? Access = null)
 {
     public string Value(string key) => Fields.GetValueOrDefault(key, "");
     public string Title => ItemName ?? Value("title");
     public bool HasValidStructure() =>
-        Blocks.Count <= 50 && BannerMode is "inherit" or "custom" or "hidden";
+        Blocks.Count <= 50 && BannerMode is "inherit" or "custom" or "hidden" && Access is null or { IsValid: true };
 }

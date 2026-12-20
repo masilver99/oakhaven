@@ -53,7 +53,7 @@ public sealed class ProviderTests
             cms.Widget("shared", "Shared", "Widget", [], sourceType: "notice");
             cms.Section("panel", "Panel", "Panel", ["shared"]);
             cms.Content("notice", "Notice", new Field("message", "Message", "General", Required: true));
-        });
+        }, new Oakhaven.TeamPlanner.TeamPlannerModule("players"));
         switch (provider)
         {
             case "SqlServer": builder.AddOakhavenSqlServer(connection); break;
@@ -73,6 +73,81 @@ public sealed class ProviderTests
             init.Initialize([new("/", "page", Content("Home"))]);
             Assert.Empty(db.Database.GetPendingMigrations());
             Assert.False(db.Database.HasPendingModelChanges());
+            var staff = scope.ServiceProvider.GetRequiredService<IAccountDirectory<StaffAccount>>();
+            var members = scope.ServiceProvider.GetRequiredService<IAccountDirectory<MemberAccount>>();
+            const string email = "same@example.test";
+            Assert.True(staff.Create(email, "staff-test-hash"));
+            Assert.True(members.Create(email, "member-test-hash"));
+            Assert.False(staff.Create(email.ToUpperInvariant(), "replacement"));
+            var editor = staff.Find(email)!;
+            var team = scope.ServiceProvider.GetRequiredService<IStaffDirectory>();
+            Assert.Equal(StaffRole.Administrator, team.Current(editor.Id, editor.Stamp)?.Role);
+            Assert.False(staff.Create("extra@example.test", "hash"));
+            Assert.False(staff.Suspend(email));
+            Assert.False(team.Change(editor.Id, editor.Id, StaffRole.Editor, true, null));
+            const string writer = "writer@example.test";
+            var first = team.Invite(editor.Id, writer, StaffRole.Administrator)!;
+            Assert.True(team.Revoke(editor.Id, first.Id));
+            var selected = new StaffScope([1], ["players"]);
+            Assert.Null(team.Invite(editor.Id, writer, StaffRole.Administrator, selected));
+            var invitation = team.Invite(editor.Id, writer, StaffRole.Editor, selected)!;
+            Assert.False(team.Accept(first.Id, "hash"));
+            var pendingInvite = Assert.Single(team.Invitations());
+            Assert.Equal(invitation.Id, pendingInvite.Id);
+            Assert.Equal(selected.Branches, pendingInvite.Scope!.Branches);
+            Assert.True(team.Accept(invitation.Id, "hash"));
+            Assert.False(team.Accept(invitation.Id, "replay"));
+            var invited = staff.Find(writer)!;
+            Assert.Equal(StaffRole.Editor, team.Current(invited.Id, invited.Stamp)?.Role);
+            Assert.Equal(selected.Collections, team.Current(invited.Id, invited.Stamp)!.Scope!.Collections);
+            Assert.True(team.Change(editor.Id, invited.Id, StaffRole.Editor, true, new StaffScope([], ["players"])));
+            Assert.Null(team.Current(invited.Id, invited.Stamp));
+            invited = staff.Find(writer)!;
+            Assert.Empty(team.Current(invited.Id, invited.Stamp)!.Scope!.Branches);
+            Assert.False(team.Change(invited.Id, invited.Id, StaffRole.Administrator, true, null));
+            Assert.Null(team.Invite(invited.Id, "unauthorized@example.test", StaffRole.Editor));
+            Assert.True(team.Change(editor.Id, invited.Id, StaffRole.Administrator, true, null));
+            Assert.Null(team.Current(invited.Id, invited.Stamp));
+            var stale = team.Invite(invited.Id, "other@example.test", StaffRole.Publisher)!;
+            Assert.True(team.Change(editor.Id, invited.Id, StaffRole.Publisher, true, null));
+            Assert.False(team.Accept(stale.Id, "hash"));
+            Assert.Empty(team.Invitations());
+            var security = scope.ServiceProvider.GetRequiredService<IStaffSecurity>();
+            var writerAccount = staff.Find(writer)!;
+            var writerId = writerAccount.Id.Value;
+            var stamp = security.Verify(writerId, writerAccount.Stamp, null, "protected", true, false)!.Value;
+            Assert.Null(security.Read(writerId, writerAccount.Stamp));
+            var factor = security.Read(writerId, stamp)!;
+            Assert.Equal("protected", factor.ProtectedData);
+            Assert.Equal(stamp, security.Verify(writerId, stamp, factor.Version, "updated", false, true));
+            Assert.Null(security.Verify(writerId, stamp, factor.Version, "replay", false, true));
+            Assert.True(security.ResetPassword(writerId, stamp, "new-hash"));
+            Assert.False(security.ResetPassword(writerId, stamp, "replay"));
+            Assert.Equal("updated", security.Read(writerId, staff.Find(writer)!.Stamp)!.ProtectedData);
+            var latestEvent = security.History(null).First();
+            Assert.Equal("Staff password reset", latestEvent.Action);
+            Assert.Equal("Backup code sign-in", security.History(latestEvent.Id).First().Action);
+            var member = members.Find(email)!;
+            Assert.NotEqual(editor.Id.Value, member.Id.Value);
+            Assert.True(members.IsActive(member.Id, member.Stamp));
+            Assert.False(staff.IsActive(editor.Id, member.Stamp));
+            Assert.True(members.Suspend(email));
+            Assert.False(members.IsActive(member.Id, member.Stamp));
+            Assert.True(staff.IsActive(editor.Id, editor.Stamp));
+
+            var enrollment = scope.ServiceProvider.GetRequiredService<IMemberEnrollment>();
+            Assert.Null(enrollment.Request(email)); // Suspended accounts cannot self-reactivate.
+            const string applicant = "new@example.test";
+            var pending = enrollment.Request(applicant)!.Value;
+            Assert.False(members.Find(applicant)!.Active);
+            Assert.True(enrollment.IsPending(pending));
+            Assert.Null(enrollment.Request(applicant));
+            Assert.True(enrollment.Activate(pending, "test-hash"));
+            Assert.False(enrollment.Activate(pending, "replacement"));
+            Assert.Equal("test-hash", members.Find(applicant)!.PasswordHash);
+            Assert.Null(staff.Find(applicant));
+            Assert.Null(enrollment.Request(applicant));
+
             var recordWriter = scope.ServiceProvider.GetRequiredService<RecordAuthoring>();
             var records = scope.ServiceProvider.GetRequiredService<IPublishedRecords>();
             var player = new CollectionRecord(Guid.Empty, "Maya", "maya", new Dictionary<string, string>());
@@ -165,6 +240,9 @@ public sealed class ProviderTests
             var creates = await Task.WhenAll(Create(), Create());
             Assert.Single(creates, r => r.Status == ChangeStatus.Success);
             Assert.Single(creates, r => r.Status == ChangeStatus.Invalid);
+
+            using var membership = services.CreateScope();
+            MembershipTests.Verify(membership.ServiceProvider);
         }
         finally
         {

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Oakhaven.AspNetCore/Oakhaven.AspNetCore.csproj" />
+    <ProjectReference Include="../Oakhaven.Persistence.EntityFrameworkCore/Oakhaven.Persistence.EntityFrameworkCore.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- One migration set per supported provider. The host still chooses the provider and connection. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="MySql.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

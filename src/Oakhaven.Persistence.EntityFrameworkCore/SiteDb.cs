@@ -4,6 +4,29 @@ using Oakhaven.Core;
 
 namespace Oakhaven.Persistence.EntityFrameworkCore;
 
+internal sealed class StaffEvent
+{
+    public long Id { get; set; }
+    public long Time { get; set; }
+    public Guid? Actor { get; set; }
+    public required string Action { get; set; }
+    public required string Target { get; set; }
+}
+
+internal sealed class InvitationRow
+{
+    public Guid Id { get; set; }
+    public required string Email { get; set; }
+    public string? ScopeJson { get; set; }
+    public StaffRole Role { get; set; }
+    public Guid Issuer { get; set; }
+    public Guid IssuerStamp { get; set; }
+    public long IssuedAt { get; set; }
+    public long ExpiresAt { get; set; }
+    public long? AcceptedAt { get; set; }
+    public long? RevokedAt { get; set; }
+}
+
 internal sealed class Node
 {
     public int Id { get; set; }
@@ -73,6 +96,18 @@ public sealed class SiteDb(DbContextOptions<SiteDb> options) : DbContext(options
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        var invites = model.Entity<InvitationRow>();
+        invites.ToTable("StaffInvitations");
+        model.Entity<StaffEvent>().ToTable("StaffHistory");
+        invites.HasKey(i => i.Email);
+        invites.Property(i => i.Email).HasMaxLength(254);
+        invites.HasIndex(i => i.Id).IsUnique();
+        invites.Property(i => i.Role).HasConversion<string>().HasMaxLength(32);
+
+        AccountRow<StaffAccount>.Configure(model, "StaffAccounts");
+        AccountRow<MemberAccount>.Configure(model, "MemberAccounts");
+        GroupGrantRow.Configure(model);
+
         var records = model.Entity<RecordHead>();
         records.ToTable("CollectionRecords");
         records.Property(r => r.Collection).HasMaxLength(100);

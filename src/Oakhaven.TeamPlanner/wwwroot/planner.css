@@ -1,0 +1,17 @@
+.planner main{max-width:820px;margin:0 auto;padding:0 16px 48px}
+.planner header nav{display:flex;gap:16px;flex-wrap:wrap}
+.planner [role=alert]{padding:12px;border-radius:8px;background:#fbeaea;color:#8a2c2c}
+.planner .team{border-top:1px solid #d8dde6;padding-top:12px}
+.planner .practices{padding-left:18px}
+.planner .practices li{margin:6px 0}
+.planner form.schedule{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
+.planner form.schedule label{display:flex;flex-direction:column;flex:1 1 160px;font-size:14px}
+.planner input,.planner button{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid #b8c0cc;min-height:40px}
+.planner button{background:#fff;cursor:pointer}
+.planner button[aria-pressed=true]{background:#173d6b;color:#fff;border-color:#173d6b}
+.planner .attendance{list-style:none;padding:0}
+.planner .attendance li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e7ee}
+.planner .attendance .name{flex:1 1 160px;font-weight:600;overflow-wrap:anywhere}
+.planner .attendance form{display:flex;gap:6px}
+.planner .state{font-size:13px;padding:2px 8px;border-radius:99px;background:#eef1f4}
+.planner .state.in{background:#e3f4ec;color:#1f5e44}.planner .state.out{background:#fbeaea;color:#8a2c2c}

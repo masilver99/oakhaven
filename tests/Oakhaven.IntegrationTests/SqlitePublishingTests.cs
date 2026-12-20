@@ -37,6 +37,23 @@ public sealed class SqlitePublishingTests : IDisposable
     }
 
     [Fact]
+    public void StaffUpgradePreservesExistingAdministratorAndStamp()
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SiteDb>();
+        db.GetService<IMigrator>().Migrate("MemberVerification");
+        var id = Guid.NewGuid();
+        var stamp = Guid.NewGuid();
+        db.Database.ExecuteSqlInterpolated($"""
+            INSERT INTO StaffAccounts (Id, Email, PasswordHash, Stamp, Active)
+            VALUES ({id}, 'OWNER@EXAMPLE.TEST', 'hash', {stamp}, 1)
+            """);
+        db.Database.Migrate();
+        var team = scope.ServiceProvider.GetRequiredService<IStaffDirectory>();
+        Assert.Equal(StaffRole.Administrator, team.Current(new(id), stamp)?.Role);
+    }
+
+    [Fact]
     public void UpgradeFromOriginalMigrationKeepsBothPointersAndHistoricalJson()
     {
         using (var old = services.CreateScope())

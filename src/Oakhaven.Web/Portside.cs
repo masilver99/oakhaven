@@ -82,6 +82,14 @@ internal static class Portside
             new Dictionary<string, string> { ["title"] = "Visiting supporters" },
             [new("Away section", "Enter at Gate B. Accessible seating is available at the front of the stand.")]),
             "/fixtures"),
-        new("/players", "roster", new(new Dictionary<string, string> { ["title"] = "Players" }, []), "/")
+        new("/players", "roster", new(new Dictionary<string, string> { ["title"] = "Players" }, []), "/"),
+        new("/club-room", "standard", new(
+            new Dictionary<string, string> { ["title"] = "Club room" },
+            [new("Members only", "Season notices and volunteer rotas for signed-in members.")],
+            Access: new([])), "/"),
+        new("/club-room/coaches", "standard", new(
+            new Dictionary<string, string> { ["title"] = "Coaching notes" },
+            [new("Coaches only", "Session plans shared between coaches. Open Team Planner from the member hub.")],
+            Access: new(["coaches"])), "/club-room")
     ];
 }

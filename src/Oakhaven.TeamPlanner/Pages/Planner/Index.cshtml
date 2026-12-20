@@ -1,0 +1,49 @@
+@page "/members/planner"
+@model Oakhaven.TeamPlanner.Pages.Planner.IndexModel
+@inject Microsoft.Extensions.Options.IOptions<AdminOptions> Site
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Planner · @Site.Value.SiteName</title>
+<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/_content/Oakhaven.TeamPlanner/planner.css">
+</head><body class="planner">
+<header><strong>@Site.Value.SiteName</strong><nav><a href="/members">Member hub</a><a href="/">Website</a></nav></header>
+<main>
+<section class="hero"><small>Coaches</small><h1>Team Planner</h1></section>
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+@if (Model.Teams.Count == 0)
+{
+    <section><p>You are not assigned to a team yet. Ask a club administrator to add you as a coach.</p></section>
+}
+@foreach (var (team, practices) in Model.Teams)
+{
+    <section class="team" aria-labelledby="team-@team.Id">
+        <h2 id="team-@team.Id">@team.Name</h2>
+        <p>@team.Squad.Count squad player@(team.Squad.Count == 1 ? "" : "s")</p>
+        @{ var upcoming = practices.Where(p => p.Date >= Model.Today).ToList(); }
+        @if (upcoming.Count == 0) { <p>No upcoming practices.</p> }
+        <ul class="practices">
+        @foreach (var practice in upcoming)
+        {
+            <li><a href="/members/planner/practices/@practice.Id">@practice.Date.ToString("ddd d MMM yyyy") @practice.Time?.ToString("HH:mm") · @practice.Focus</a></li>
+        }
+        </ul>
+        @if (practices.Count > upcoming.Count)
+        {
+            <details><summary>Earlier practices (@(practices.Count - upcoming.Count))</summary><ul class="practices">
+            @foreach (var practice in practices.Where(p => p.Date < Model.Today).Reverse())
+            {
+                <li><a href="/members/planner/practices/@practice.Id">@practice.Date.ToString("ddd d MMM yyyy") · @practice.Focus</a></li>
+            }
+            </ul></details>
+        }
+        <form method="post" asp-page-handler="Schedule" class="schedule">
+            <input type="hidden" name="team" value="@team.Id">
+            <label>Date<input type="date" name="date" required value="@Model.Today.ToString("yyyy-MM-dd")"></label>
+            <label>Start time<input type="time" name="time"></label>
+            <label>Focus<input name="focus" required maxlength="@PlannerStore.MaxFocus" placeholder="Passing and pressing"></label>
+            <button>Schedule practice</button>
+        </form>
+    </section>
+}
+</main></body></html>

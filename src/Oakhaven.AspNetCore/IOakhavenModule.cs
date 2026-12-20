@@ -10,4 +10,7 @@ public interface IOakhavenModule
     Version Version { get; }
     IEnumerable<Type> RequiredServices => [];
     void Register(PageDefinitionsBuilder definitions, IServiceCollection services);
+
+    /// <summary>Maps the module's own endpoints, such as an app API beneath its reserved route.</summary>
+    void MapEndpoints(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes) { }
 }

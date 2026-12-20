@@ -1,0 +1,21 @@
+@model ScopeOptions
+<fieldset class="staff-scope">
+    <legend>Access</legend>
+    <label><input type="radio" name="access" value="site" checked="@(Model.Selected == null)" required> Whole site</label>
+    <label><input type="radio" name="access" value="selected" checked="@(Model.Selected != null)"> Selected branches and collections</label>
+    <div class="scope-options">
+        <strong>Content branches</strong>
+        @foreach (var item in Model.Tree)
+        {
+            <label><input type="checkbox" name="branch" value="@item.Page.Id"
+                checked="@(Model.Selected?.Branches.Contains(item.Page.Id) == true)">
+                @item.Title <small>@(item.Page.Path ?? $"#{item.Page.Id}")</small></label>
+        }
+        <strong>Collections</strong>
+        @foreach (var group in Model.Collections)
+        {
+            <label><input type="checkbox" name="collection" value="@group.Key"
+                checked="@(Model.Selected?.Collections.Contains(group.Key) == true)"> @group.Label</label>
+        }
+    </div>
+</fieldset>

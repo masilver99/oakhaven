@@ -1,13 +1,15 @@
 """Exercise a published build in an isolated workspace. Python 3.10+, no packages."""
 from contextlib import contextmanager
-import http.cookiejar, json, os, re, socket, subprocess, tempfile, time
+import base64, hmac, secrets
+from http.cookiejar import CookieJar
+import json, os, re, socket, subprocess, tempfile, time
 from pathlib import Path
 from urllib.request import build_opener, HTTPCookieProcessor
 from urllib.parse import urlencode
 from urllib.error import HTTPError, URLError
 
 project = Path(__file__).resolve().parents[1]
-client = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+client = build_opener(HTTPCookieProcessor(CookieJar()))
 flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 def http(path, data=None, status=200):
@@ -21,7 +23,45 @@ def http(path, data=None, status=200):
     except HTTPError as exc:
         if exc.code != status:
             raise
-        return ""
+        return exc.read().decode(errors="replace")
+
+def login_token(path):
+    return re.search('name="__RequestVerificationToken"[^>]*value="([^"]+)"', http(path))[1]
+
+backups = {}
+verify_path = "/admin/login?handler=Verify"
+
+def challenge(page, code):
+    return dict(ticket=re.search('name="ticket" value="([^"]+)"', page)[1], code=code,
+                __RequestVerificationToken=re.search('name="__RequestVerificationToken"[^>]*value="([^"]+)"', page)[1])
+
+def enroll(page, address):
+    key = re.search('id="setup">([A-Z2-7]+)<', page)[1]
+    counter = (int(time.time()) // 30).to_bytes(8, "big")
+    digest = hmac.digest(base64.b32decode(key), counter, "sha1")
+    offset = digest[-1] & 15
+    code = (int.from_bytes(digest[offset:offset+4], "big") & 0x7fffffff) % 1000000
+    payload = challenge(page, f"{code:06d}")
+    http(verify_path, dict(payload, code="invalid"), 401)
+    result = http(verify_path, payload)
+    backups[address] = re.findall('<li><code>([A-F0-9]{24})</code>', result)
+    assert len(set(backups[address])) == 10
+    http(verify_path, payload, 401)
+    return http("/admin")
+
+def login(path, password, status=200, address=None):
+    address = address or email
+    page = http(path, dict(email=address, password=password, __RequestVerificationToken=login_token(path)), status)
+    if not path.startswith("/admin") or status != 200:
+        return page
+    assert "Staff sign in" in http("/admin")
+    if address not in backups:
+        return enroll(page, address)
+    return http(verify_path, challenge(page, backups[address].pop()))
+
+def account(command, password=""):
+    subprocess.run(["dotnet", "Oakhaven.Web.dll", command, email], cwd=root/"out", env=env,
+                   input=password+"\n", text=True, check=True, timeout=30, stdout=subprocess.DEVNULL)
 
 def token():
     return re.search('name="__RequestVerificationToken"[^>]*value="([^"]+)"',http("/admin"))[1]
@@ -57,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
         sock.bind(("127.0.0.1",0))
         port = str(sock.getsockname()[1])
     url = "http://127.0.0.1:"+port
-    env = dict(os.environ,Oakhaven__Provider="Sqlite",TEMP=tmp,TMP=tmp,Oakhaven__Port=port,Oakhaven__Data=str(root/"data"))
+    env = dict(os.environ,Oakhaven__OptionalStaffMfa="false",Oakhaven__Provider="Sqlite",Oakhaven__Smtp__Host="",TEMP=tmp,TMP=tmp,Oakhaven__Port=port,Oakhaven__Data=str(root/"data"))
     subprocess.run(["dotnet","publish","src/Oakhaven.Web","--artifacts-path",str(root/"build"),
                     "-o",str(root/"out"),"-p:UseAppHost=false","-p:UseSharedCompilation=false","--maxcpucount:1"],
                    cwd=project,env=env,check=True)
@@ -79,8 +119,90 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
     assert check_manifest(baseline).returncode == 2
     assert check_manifest().returncode == 2
     assert not (root/"data"/"oakhaven.db").exists()
+    email = "same@example.test"
+    staff, member = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+    account("--create-staff", staff)
+    account("--create-member", member)
+    def staff_password(password, use_mfa=False):
+        path = "/admin/login"
+        return http(path, dict(email=email, password=password, useMfa=str(use_mfa).lower(),
+                               __RequestVerificationToken=login_token(path)))
+
     try:
+        env["Oakhaven__OptionalStaffMfa"] = "true"
         with host():
+            assert "Sign in with MFA" in http("/admin/login")
+            assert "Sign in with MFA" not in http("/members/login")
+            login("/admin/login", member, 401)
+            assert "Set up your authenticator" in staff_password(staff, True)
+            assert "Database" in staff_password(staff)
+            assert "Password-only test sign-in" in http("/admin/audit")
+        del env["Oakhaven__OptionalStaffMfa"]
+        with host():
+            assert "Staff sign in" in http("/admin")
+            assert "Sign in with MFA" not in http("/admin/login")
+            assert "Set up your authenticator" in staff_password(staff)
+            signup = "/members/register"
+            new_email = "new@example.test"
+            chosen = secrets.token_urlsafe(24)
+            def request_link(address):
+                return http(signup, dict(email=address, role="Staff", active="true",
+                                         __RequestVerificationToken=login_token(signup)))
+            http(signup, dict(email=new_email), 400)
+            assert "valid email" in request_link("bad")
+            assert "Check your email" in request_link(new_email)
+            assert "Check your email" in request_link(new_email)
+            assert "Check your email" in request_link(email)
+            message, = (root/"data"/"mail").glob("*.txt")
+            link = message.read_text(encoding="utf-8").splitlines()[2]
+            assert link.startswith(url+"/members/verify?code=")
+            verify = link[len(url):]
+            code = verify.split("=",1)[1]
+            assert "link unavailable" in http("/members/verify?code=invalid")
+            assert "Choose a password" in http(verify)
+            def sign_in_new(path, status):
+                return http(path, dict(email=new_email,password=chosen,
+                                       __RequestVerificationToken=login_token(path)), status)
+            sign_in_new("/members/login",401)
+        with host():
+            payload = dict(code=code, password=chosen, confirm=chosen, role="Staff")
+            http("/members/verify", payload, 400)
+            payload.update(__RequestVerificationToken=login_token(verify))
+            assert "Passwords must match" in http("/members/verify",dict(payload,confirm="wrong"))
+            assert "Membership activated" in http("/members/verify",payload)
+            assert "link unavailable" in http("/members/verify",payload)
+            assert "link unavailable" in http(verify)
+            assert "Member hub" in sign_in_new("/members/login",200)
+            sign_in_new("/admin/login",401)
+            assert "Staff sign in" in http("/admin")
+            http("/members?handler=Logout", dict(__RequestVerificationToken=login_token("/members")))
+            assert code not in (root/"server.log").read_text(errors="replace")
+            for path in ["/admin", "/admin/2", "/admin/settings", "/admin/database", "/admin/database/players?handler=Preview"]:
+                assert "Staff sign in" in http(path)
+            assert "Member sign in" in http("/members")
+            http("/admin/login", dict(email=email, password=staff), 400)
+            login("/admin/login", member, 401)
+            login("/members/login", staff, 401)
+            assert "Member hub" in login("/members/login", member)
+            assert "Staff sign in" in http("/admin")
+            assert "Staff sign in" in http("/admin/settings")
+            assert "Staff sign in" in http("/admin/2", {"operation":"preview", "version":1})
+            assert "Staff sign in" in http("/admin/database/players", {"operation":"save"})
+            assert "Staff sign in" in http("/admin/settings/club.identity", {"operation":"reset"})
+            assert "Portside FC" in login("/admin/login?ReturnUrl=https%3A%2F%2Fexample.invalid", staff)
+            assert "Member hub" in http("/members")
+            http("/members?handler=Logout", dict(__RequestVerificationToken=login_token("/members")))
+            assert "Member sign in" in http("/members")
+            assert "Database" in http("/admin")
+            assert "Member hub" in login("/members/login", member)
+            http("/admin/logout", {}, 400)
+            http("/admin/logout", dict(__RequestVerificationToken=token()))
+            assert "Staff sign in" in http("/admin")
+            assert "Member hub" in http("/members")
+            account("--suspend-member")
+            assert "Member sign in" in http("/members")
+            login("/members/login", member, 401)
+            assert "Database" in login("/admin/login", staff)
             assert "Bay City SC" in http("/fixtures")
             assert "Portside FC" in http("/admin")
             assert ".group" in http("/admin.css")
@@ -150,7 +272,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             nav_id = nav.split("/")[-1]
             row = dict(Id="99999999-1111-4000-8000-000000000001", Values={"label":"Away fans", "destination":"page:3"})
             nav_form = {"version":1, "itemName":"Club links", "__RequestVerificationToken":token(), "operation":"publish"}
-            for destination in ["page:"+nav_id, "page:5", "javascript:alert(1)"]:
+            for destination in ["page:"+nav_id, "page:999", "javascript:alert(1)"]:
                 broken = dict(row, Values={"label":"Broken", "destination":destination})
                 assert "Row 1" in http(nav, {**nav_form, "field.links":json.dumps([broken])})
             for invalid_id in [nav_id, target.split("/")[-1]]:
@@ -241,6 +363,256 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "Harbor &lt;FC&gt;" in http("/")
             http(settings, dict(changes, version=1, operation="reset", __RequestVerificationToken=token()))
             assert "Portside FC" in http("/") and "Harbor &lt;FC&gt;" in http(settings+"?revision=1")
+            team = "/admin/staff"
+            def staff_post(handler, **fields):
+                fields.setdefault("access", "site")
+                return http(team+"?handler="+handler, dict(fields, __RequestVerificationToken=login_token(team)))
+            def account_id(page, address):
+                return re.search('aria-label="'+re.escape(address.upper())+'"[^>]*>\\s*<input type="hidden" name="id" value="([^"]+)"', page)[1]
+            owner_id = account_id(http(team), email)
+            assert "one active administrator" in staff_post("Change", id=owner_id, role="Editor", active="true")
+            invitee = "writer@example.test"
+            for invalid in [{}, {"branch":999999}, {"collection":"unknown"}]:
+                http(team+"?handler=Invite", dict(invalid, email=invitee, role="Editor", access="selected",
+                                                 __RequestVerificationToken=login_token(team)), 400)
+            page = staff_post("Invite", email=invitee, role="Editor", access="selected", branch=2)
+            assert "Pending invitations" in page
+            letter, = [p.read_text() for p in (root/"data"/"mail").glob("*.txt") if invitee in p.read_text()]
+            link = letter.splitlines()[2]
+            assert link.startswith(url+"/admin/accept?code=")
+            path = link[len(url):]
+            owner_client = client
+            client = build_opener(HTTPCookieProcessor(CookieJar()))
+            password = secrets.token_urlsafe(24)
+            assert "Invitation unavailable" in http(path+"x")
+            acceptance = dict(code=path.split("=")[1], password=password, confirm=password, role="Administrator", access="site",
+                              email=email, __RequestVerificationToken=login_token(path))
+            assert "Staff sign in" in http("/admin/accept", acceptance)
+            assert "Invitation unavailable" in http("/admin/accept", acceptance)
+            def writer_login():
+                return login("/admin/login", password, address=invitee)
+            editor = writer_login()
+            http("/admin/audit", status=403)
+            assert 'href="/admin/3"' in editor and 'href="/admin/1"' not in editor and '/admin/database' not in editor
+            assert "/fixtures/visiting" in http("/admin/3")
+            http("/admin/1", status=404)
+            http(database, status=404)
+            http(database, dict(player, __RequestVerificationToken=token()), 404)
+            http(database+"?handler=Preview&directory=4&id="+player["id"], status=404)
+            for action in ("preview","impact","save"):
+                http("/admin/1", dict(operation=action, __RequestVerificationToken=token()), 404)
+            http("/admin?handler=Create", dict(parent=1, title="Outside", slug="outside", type="standard",
+                                                __RequestVerificationToken=token()), 404)
+            assert "/fixtures/inside" in http("/admin?handler=Create", dict(parent=2, title="Inside",
+                slug="inside", type="standard", __RequestVerificationToken=token()))
+            assert 'value="publish"' not in editor and '/admin/staff' not in editor and 'value="save"' in editor
+            http(team, status=403)
+            http(team+"?handler=Change", dict(id=owner_id, role="Editor", active="true",
+                                             __RequestVerificationToken=token()), 403)
+            http(settings, status=403)
+            http(settings, dict(changes, __RequestVerificationToken=token()), 403)
+            for endpoint, action in [("/admin/2","publish"),("/admin/2","layout"),(database,"publish")]:
+                http(endpoint, dict(operation=action, __RequestVerificationToken=token()), 403)
+            writer_client, client = client, owner_client
+            writer_id = account_id(http(team), invitee)
+            staff_post("Change", id=writer_id, role="Publisher", active="true", access="selected", branch=2)
+            client = writer_client
+            assert "Staff sign in" in http("/admin")
+            assert 'value="publish"' in writer_login()
+            http(team, status=403)
+            http(settings, status=403)
+            http("/admin/1", dict(operation="publish", __RequestVerificationToken=token()), 404)
+            http(database, dict(player, operation="publish", __RequestVerificationToken=token()), 404)
+            client = owner_client
+            staff_post("Change", id=writer_id, role="Publisher", active="true", access="selected", collection="players")
+            client = writer_client
+            assert "Staff sign in" in http("/admin")
+            assert "Add record" in writer_login()
+            http("/admin/2", status=404)
+            assert "Private rename" in http(database+"?id="+player["id"])
+            http(database+"?handler=Preview&directory=4&id="+player["id"], status=404)
+            client = owner_client
+            staff_post("Change", id=writer_id, role="Publisher", active="true", access="selected", collection="players", branch=4)
+            client = writer_client
+            assert "Manage records" in writer_login()
+            assert "Private rename" in http(database+"?handler=Preview&directory=4&id="+player["id"])
+            client = owner_client
+            staff_post("Change", id=writer_id, role="Administrator", active="true")
+        with host():
+            history = http("/admin/audit")
+            assert "Settings changed" in history and "Record published" in history and "Content created" in history
+            recovery = "/admin/recovery"
+            def request_reset(address):
+                return http(recovery, dict(email=address, __RequestVerificationToken=login_token(recovery)))
+            assert request_reset("missing@example.test").count("check your email") == 1
+            assert "check your email" in request_reset(email)
+            message, = [p.read_text() for p in (root/"data"/"mail").glob("*.txt") if "/admin/recovery?" in p.read_text()]
+            reset = message.splitlines()[2][len(url):]
+            new_staff = secrets.token_urlsafe(24)
+            payload = dict(code=reset.split("=")[1], password=new_staff, confirm=new_staff,
+                           __RequestVerificationToken=login_token(reset))
+            assert "Staff sign in" in http(recovery+"?handler=Reset", payload)
+            http(recovery+"?handler=Reset", payload, 400)
+            assert "Staff sign in" in http("/admin")
+            login("/admin/login", staff, 401)
+            def prompt():
+                return http("/admin/login", dict(email=email, password=new_staff,
+                                                __RequestVerificationToken=login_token("/admin/login")))
+            used = backups[email][-1]
+            assert "Database" in login("/admin/login", new_staff)
+            audit = http("/admin/audit")
+            assert "Staff password reset" in audit and "Access changed" in audit and used not in audit
+            http("/admin/logout", dict(__RequestVerificationToken=token()))
+            page = prompt()
+            http(verify_path, challenge(page, used), 401)
+            replacement = http(verify_path, dict(challenge(page, backups[email].pop()), replace="true"))
+            assert "Database" in enroll(replacement, email)
+            http("/admin/logout", dict(__RequestVerificationToken=token()))
+        with host():
+            # Phase 3: inherited page access, member groups and the Team Planner app mount.
+            owner_client = client
+            def cli_member(address, password):
+                subprocess.run(["dotnet", "Oakhaven.Web.dll", "--create-member", address], cwd=root/"out", env=env,
+                               input=password+"\n", text=True, check=True, timeout=30, stdout=subprocess.DEVNULL)
+            coach, rival = "coach@example.test", "rival@example.test"
+            coach_pw, rival_pw = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+            cli_member(coach, coach_pw)
+            cli_member(rival, rival_pw)
+            client = build_opener(HTTPCookieProcessor(CookieJar()))
+            anonymous = client
+            assert "Club room" not in http("/")
+            with client.open(url+"/club-room/coaches", timeout=5) as resp:
+                assert "/members/login?ReturnUrl=%2Fclub-room%2Fcoaches" in resp.url
+            assert "Member sign in" in http("/club-room/missing-page")
+            assert "Member sign in" in http("/members/planner")
+            http("/members/planner/api/practices/"+"0"*8+"-0000-0000-0000-"+"0"*12, status=401)
+            http("/admin/planner", status=200)  # staff sign-in form
+            assert "Staff sign in" in http("/admin/members")
+            def member_session(address, password):
+                global client
+                client = build_opener(HTTPCookieProcessor(CookieJar()))
+                assert "Member hub" in http("/members/login", dict(email=address, password=password,
+                    __RequestVerificationToken=login_token("/members/login")))
+                return client
+            coach_client = member_session(coach, coach_pw)
+            assert "Members only" in http("/club-room") and 'href="/club-room"' in http("/")
+            assert "Access denied" in http("/club-room/coaches", status=403)
+            http("/members/planner", status=403)
+            assert "Team Planner" not in http("/members")
+            rival_client = member_session(rival, rival_pw)
+            client = owner_client
+            assert "Database" in login("/admin/login", new_staff)
+            assert "Website audience" in http("/admin/5") and 'href="/admin/members"' in http("/admin")
+            members = http("/admin/members?q=example.test")
+            def member_id(page, address):
+                return re.search('aria-label="'+re.escape(address.upper())+'"[\\s\\S]*?name="id" value="([^"]+)"', page)[1]
+            coach_id, rival_id = member_id(members, coach), member_id(members, rival)
+            def grant(identifier, *groups, expires=""):
+                fields = dict(id=identifier, __RequestVerificationToken=login_token("/admin/members"))
+                if groups: fields["group"] = groups[0]
+                if expires: fields["expires.coaches"] = expires
+                return http("/admin/members?handler=Groups", fields)
+            http("/admin/members?handler=Groups", dict(id=coach_id, group="staff", __RequestVerificationToken=login_token("/admin/members")), 400)
+            assert "future" in http("/admin/members?handler=Groups", dict(id=coach_id, group="coaches", **{"expires.coaches":"2001-01-01"},
+                __RequestVerificationToken=login_token("/admin/members")), 422)
+            assert "Groups saved" in grant(coach_id, "coaches", expires="2099-12-31")
+            assert "Groups saved" in grant(rival_id, "coaches")
+            planner = "/admin/planner"
+            def planner_post(handler, **fields):
+                return http(planner+"?handler="+handler, dict(fields, __RequestVerificationToken=login_token(planner)))
+            planner_post("Create", name="Under 12s")
+            planner_post("Create", name="Under 14s")
+            assert "already exists" in http(planner+"?handler=Create", dict(name="Under 12s", __RequestVerificationToken=login_token(planner)), 422)
+            page = http(planner)
+            def team_id(name):
+                return re.search('aria-label="'+name+'"[^>]*>[\\s\\S]*?name="team" value="([^"]+)"', page)[1]
+            u12, u14 = team_id("Under 12s"), team_id("Under 14s")
+            assert "Private rename" in page
+            planner_post("Assign", team=u12, coach=coach_id, player=player["id"])
+            planner_post("Assign", team=u14, coach=rival_id, player=player["id"])
+            http(planner+"?handler=Assign", dict(team=u12, player=str(secrets.token_hex(16)), __RequestVerificationToken=login_token(planner)), 400)
+            client = coach_client
+            assert "Coaching notes" in http("/club-room/coaches")
+            assert 'href="/members/planner"' in http("/members")
+            home = http("/members/planner")
+            assert "Under 12s" in home and "Under 14s" not in home
+            import datetime
+            soon = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+            def schedule(team, focus):
+                return http("/members/planner?handler=Schedule", dict(team=team, date=soon, time="18:30", focus=focus,
+                    __RequestVerificationToken=login_token("/members/planner")))
+            http("/members/planner?handler=Schedule", dict(team=u14, date=soon, focus="Sneaky",
+                __RequestVerificationToken=login_token("/members/planner")), 404)
+            practice = schedule(u12, "Passing drills")
+            assert "Passing drills" in practice and "Private rename" in practice
+            practice_path = re.search(r'action="(/members/planner/practices/[0-9a-f-]+)\?handler=Mark"', practice)[1]
+            practice_id = practice_path.rsplit("/", 1)[1]
+            mark = dict(player=player["id"], state="in", __RequestVerificationToken=login_token(practice_path))
+            http(practice_path+"?handler=Mark", dict(mark, state="maybe"), 400)
+            http(practice_path+"?handler=Mark", dict(mark, player=str(secrets.token_hex(16))), 400)
+            assert "1 in" in http(practice_path+"?handler=Mark", mark)
+            assert json.loads(http("/members/planner/api/practices/"+practice_id))["players"][0]["state"] == "in"
+            client = rival_client
+            rival_practice = schedule(u14, "Rival session")
+            rival_path = re.search(r'action="(/members/planner/practices/[0-9a-f-]+)\?handler=Mark"', rival_practice)[1]
+            http(practice_path, status=404)
+            http("/members/planner/api/practices/"+practice_id, status=404)
+            http(practice_path+"?handler=Mark", dict(mark, __RequestVerificationToken=login_token("/members/planner")), 404)
+            client = coach_client
+            http(rival_path, status=404)
+            client = owner_client
+            assert "Passing drills" in http(planner) and "coach@example.test" not in http(planner).lower().split("attendance report")[1]
+            grant(coach_id)
+            client = coach_client
+            http("/members/planner", status=403)
+            http("/club-room/coaches", status=403)
+            assert "Members only" in http("/club-room") and "Team Planner" not in http("/members")
+            client = owner_client
+            grant(coach_id, "coaches")
+            toggle = "/admin/settings/club.planner"
+            assert "Team Planner enabled" in http(toggle)
+            http(toggle, {"version":0, "operation":"save", "override.enabled":"on", "field.enabled":"false",
+                          "__RequestVerificationToken":token()})
+            client = coach_client
+            http("/members/planner", status=404)
+            http(practice_path, status=404)
+            http("/members/planner/api/practices/"+practice_id, status=404)
+            assert "Team Planner" not in http("/members")
+            client = owner_client
+            http(toggle, {"version":1, "operation":"reset", "__RequestVerificationToken":token()})
+            client = coach_client
+            assert "1 in" in http(practice_path)
+            client = owner_client
+            draft = {"version":1, "field.title":"Club room", "bannerMode":"inherit", "heading":"Members only",
+                     "body":"Season notices and volunteer rotas for signed-in members.", "__RequestVerificationToken":token()}
+            assert "at least one member group" in http("/admin/5", dict(draft, operation="publish", accessMode="groups"), 422)
+            http("/admin/5", dict(draft, operation="publish", accessMode="groups", accessGroup="coaches"))
+            assert "Page access published" in http("/admin/audit") and "Member groups changed" in http("/admin/audit")
+            client = rival_client
+            assert "Members only" in http("/club-room")
+            client = owner_client
+            members = http("/admin/members?q=rival")
+            assert "Member suspended" in http("/admin/members?handler=Status", dict(id=rival_id, active="false",
+                __RequestVerificationToken=login_token("/admin/members")))
+            client = rival_client
+            assert "Member sign in" in http("/members")
+            client = owner_client
+            http("/admin/5", dict(draft, version=2, operation="publish", accessMode="inherit", __RequestVerificationToken=token()))
+            client = anonymous
+            assert "Members only" in http("/club-room") and "Member sign in" in http("/club-room/coaches")
+            client = owner_client
+            http("/admin/logout", dict(__RequestVerificationToken=token()))
+        env["Oakhaven__OptionalStaffMfa"] = "true"
+        with host():
+            assert "Verify your sign-in" in staff_password(new_staff, True)
+            assert "Database" in staff_password(new_staff)
+        del env["Oakhaven__OptionalStaffMfa"]
+        with host():
+            assert "Staff sign in" in http("/admin")
+            assert "Database" in login("/admin/login", new_staff)
+            account("--suspend-staff")
+            assert "Staff sign in" in http("/admin/database")
+            assert "Staff sign in" in http("/admin/2")
         print("Oakhaven smoke checks passed")
     except Exception:
         print((root/"server.log").read_text(errors="replace")[-3500:])

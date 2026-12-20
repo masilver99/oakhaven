@@ -1,0 +1,112 @@
+using Microsoft.Extensions.DependencyInjection;
+using Oakhaven.AspNetCore;
+using Oakhaven.Authoring;
+using Oakhaven.Core;
+using Oakhaven.Delivery;
+using Oakhaven.Persistence.Sqlite;
+using Oakhaven.TeamPlanner;
+
+namespace Oakhaven.IntegrationTests;
+
+public sealed class MembershipTests
+{
+    [Fact]
+    public void SqliteMembershipAccessAndPlanner()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "oak-membership-" + Guid.NewGuid().ToString("N") + ".db");
+        try
+        {
+            var builder = new ServiceCollection().AddOakhaven(cms =>
+            {
+                cms.Page("page", "Page");
+                cms.Collection("players", "Players", [], r => r.Name);
+            }, new TeamPlannerModule("players"));
+            builder.AddOakhavenSqlite(file);
+            using var services = builder.BuildServiceProvider(validateScopes: true);
+            using (var setup = services.CreateScope())
+                setup.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize(
+                    [new("/", "page", new(new Dictionary<string, string> { ["title"] = "Home" }, []))]);
+            using var scope = services.CreateScope();
+            Verify(scope.ServiceProvider);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>Runs on every provider after the site and planner schemas have been migrated.</summary>
+    internal static void Verify(IServiceProvider sp)
+    {
+        var accounts = sp.GetRequiredService<IAccountDirectory<MemberAccount>>();
+        Assert.True(accounts.Create("coach@example.test", "member-hash"));
+        var coach = accounts.Find("coach@example.test")!;
+        var directory = sp.GetRequiredService<IMemberDirectory>();
+        var actor = new AccountId<StaffAccount>(Guid.NewGuid());
+
+        Assert.Empty(directory.ActiveGroups(coach.Id, coach.Stamp)!);
+        Assert.False(directory.SetGrants(actor, coach.Id, [new("staff", null)]));
+        Assert.False(directory.SetGrants(actor, coach.Id, [new("coaches", 1)]));
+        Assert.True(directory.SetGrants(actor, coach.Id, [new("coaches", null)]));
+        Assert.Contains("coaches", directory.ActiveGroups(coach.Id, coach.Stamp)!);
+        Assert.Null(directory.ActiveGroups(coach.Id, Guid.NewGuid()));
+        Assert.Equal("coaches", Assert.Single(directory.Search("COACH@", 0, 10)).Grants.Single().Group);
+
+        // Page audiences: every published ancestor rule applies, and a missing child reveals nothing.
+        var author = sp.GetRequiredService<IPageAuthoring>();
+        var reader = sp.GetRequiredService<IPublishedPages>();
+        Document Page(string title, PageAccess? access) =>
+            new(new Dictionary<string, string> { ["title"] = title }, [], Access: access);
+        Assert.Equal(ChangeStatus.Invalid, author.CreateDraft(1, "Clash", "members", "page").Status);
+        var room = author.CreateDraft(1, "Club room", "club-room", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.BadRequest, author.Save(room, 1, Page("Club room", new(["unknown"])), true).Status);
+        Assert.Equal(ChangeStatus.Success, author.Save(room, 1, Page("Club room", new([])), true).Status);
+        var notes = author.CreateDraft(room, "Notes", "notes", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(notes, 1, Page("Notes", new(["coaches"])), true).Status);
+        var access = reader.Get("/club-room/notes")!.Access;
+        Assert.Equal(2, access.Rules.Count);
+        Assert.False(access.Allows(null));
+        Assert.False(access.Allows(new HashSet<string>()));
+        Assert.True(access.Allows(directory.ActiveGroups(coach.Id, coach.Stamp)));
+        Assert.True(reader.AccessFor("/club-room/missing").MembersOnly);
+        Assert.True(reader.Get("/")!.Access.IsPublic);
+        Assert.True(reader.Get("/")!.Links.Single(l => l.Path == "/club-room").Access.MembersOnly);
+        Assert.Equal(ChangeStatus.Success, author.Save(room, 2, Page("Club room", null), true).Status);
+        Assert.Single(reader.Get("/club-room/notes")!.Access.Rules);
+
+        // Team Planner: assignments decide which practices a coach may see or change.
+        var planner = sp.GetRequiredService<PlannerStore>();
+        var u12 = planner.CreateTeam("Under 12s")!.Value;
+        Assert.Null(planner.CreateTeam("Under 12s"));
+        var u14 = planner.CreateTeam("Under 14s ⚽")!.Value;
+        Guid player = Guid.NewGuid(), rival = Guid.NewGuid(), member = coach.Id.Value;
+        Assert.True(planner.Assign(u12, [member], [player]));
+        Assert.True(planner.Assign(u14, [rival], [player]));
+        var day = new DateOnly(2030, 3, 1);
+        Assert.Null(planner.Schedule(member, u14, day, null, "Not my team"));
+        var practice = planner.Schedule(member, u12, day, new TimeOnly(18, 30), "Passing ⚽")!.Value;
+        var other = planner.Schedule(rival, u14, day, null, "Rival")!.Value;
+        Assert.True(planner.Mark(member, practice, player, Attendance.In));
+        Assert.False(planner.Mark(member, other, player, Attendance.In));
+        Assert.False(planner.Mark(member, practice, Guid.NewGuid(), Attendance.In));
+        Assert.Equal(Attendance.In, planner.AttendanceFor(practice)[player]);
+        Assert.True(planner.Mark(member, practice, player, Attendance.Out));
+        var row = planner.Report().Single(r => r.Practice.Id == practice);
+        Assert.Equal((0, 1, "Under 12s"), (row.In, row.Out, row.Team));
+        Assert.Equal(new TimeOnly(18, 30), planner.Find(practice)!.Time);
+        Assert.Equal("Passing ⚽", planner.Practices(u12).Single().Focus);
+        Assert.Equal([u12], planner.CoachedBy(member).Select(t => t.Id));
+        Assert.True(planner.Mark(member, practice, player, null));
+        Assert.Empty(planner.AttendanceFor(practice));
+
+        // Suspension ends sessions; reactivation restores the verified account, with its grants intact.
+        Assert.True(directory.SetActive(actor, coach.Id, false));
+        Assert.Null(directory.ActiveGroups(coach.Id, coach.Stamp));
+        Assert.False(directory.SetActive(actor, coach.Id, false));
+        Assert.True(directory.SetActive(actor, coach.Id, true));
+        var restored = accounts.Find("coach@example.test")!;
+        Assert.Contains("coaches", directory.ActiveGroups(restored.Id, restored.Stamp)!);
+        Assert.Equal(MemberStatus.Active, directory.Get(coach.Id)!.Status);
+    }
+}

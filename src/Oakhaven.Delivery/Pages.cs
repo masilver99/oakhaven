@@ -4,12 +4,17 @@ namespace Oakhaven.Delivery;
 
 public sealed record PublishedPage(string Type, int? ParentId, Document Content, int Revision = 0, string? Path = null);
 public sealed record PublishedDescendant(int Id, string Path, PublishedPage Page);
-public sealed record PageLink(string Path, string Title);
+public sealed record PageLink(string Path, string Title)
+{
+    /// <summary>Effective audience of the destination. Hiding a link is a convenience; the destination enforces it.</summary>
+    public AccessRequirement Access { get; init; } = AccessRequirement.Public;
+}
 public sealed record SiteView(string Type, Document Content, string Banner, IReadOnlyList<PageLink> Links)
 {
     public string? DirectoryPath { get; init; }
     public object? CurrentRecord { get; init; }
     public string? RedirectPath { get; init; }
+    public AccessRequirement Access { get; init; } = AccessRequirement.Public;
     public IReadOnlyList<SectionView> Sections { get; init; } = [];
     public IEnumerable<SectionView> At(string position) => Sections.Where(s => s.Position == position);
 }
@@ -37,12 +42,19 @@ public interface IPublishedPageStore
 public interface IPublishedPages
 {
     SiteView? Get(string path);
+
+    /// <summary>
+    /// The audience of the deepest published page on the path. Callers use it before answering 404, so a missing child
+    /// of a restricted branch reveals nothing to a visitor who cannot open that branch.
+    /// </summary>
+    AccessRequirement AccessFor(string path);
 }
 
 public interface IPagePreview
 {
     IReadOnlyList<string> Affected(int id, Document working, string path);
     IReadOnlyList<ResolvedSection> Inherited(int? parentId);
+    AccessRequirement InheritedAccess(int? parentId);
     SiteView Build(string type, int? parentId, Document content);
 }
 
@@ -54,7 +66,10 @@ public sealed class PublishedPages(IPublishedPageStore store, PageViewBuilder vi
         var normalized = "/" + path.Trim('/').ToLowerInvariant();
         var page = store.ByPath(normalized);
         if (page != null)
-            return views.Build(page.Type, page.ParentId, page.Content) with { DirectoryPath = normalized };
+            return views.Build(page.Type, page.ParentId, page.Content) with
+            {
+                DirectoryPath = normalized, Access = views.InheritedAccess(page.ParentId).And(page.Content.Access)
+            };
 
         var split = normalized.LastIndexOf('/');
         if (split <= 0 || store.ByPath(normalized[..split]) is not { } directory ||
@@ -64,9 +79,23 @@ public sealed class PublishedPages(IPublishedPageStore store, PageViewBuilder vi
         return views.Build(directory.Type, directory.ParentId, directory.Content) with
         {
             DirectoryPath = root,
+            Access = views.InheritedAccess(directory.ParentId).And(directory.Content.Access),
             CurrentRecord = definitions.Collection(key).Bind(record),
             RedirectPath = record.Slug == normalized[(split + 1)..] ? null : root + "/" + record.Slug
         };
+    }
+
+    public AccessRequirement AccessFor(string path)
+    {
+        var normalized = "/" + path.Trim('/').ToLowerInvariant();
+        while (true)
+        {
+            if (store.ByPath(normalized) is { } page)
+                return views.InheritedAccess(page.ParentId).And(page.Content.Access);
+            var split = normalized.LastIndexOf('/');
+            if (normalized == "/") return AccessRequirement.Public;
+            normalized = split <= 0 ? "/" : normalized[..split];
+        }
     }
 }
 
@@ -88,6 +117,9 @@ public sealed class PageViewBuilder(IPublishedPageStore store, PageDefinitions d
 
     public IReadOnlyList<ResolvedSection> Inherited(int? parentId) =>
         LayoutResolver.Resolve(Ancestors(parentId)).Sections;
+
+    public AccessRequirement InheritedAccess(int? parentId) =>
+        Ancestors(parentId).Aggregate(AccessRequirement.Public, (access, layer) => access.And(layer.Content.Access));
 
     public IReadOnlyList<string> Affected(int id, Document working, string path)
     {

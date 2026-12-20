@@ -443,7 +443,7 @@ A module may provide any combination of these. Allow a standalone app host to us
 
 Package a trusted module as a versioned .NET project or NuGet package, optionally a [Razor Class Library](https://learn.microsoft.com/en-us/aspnet/core/razor-pages/ui-class?view=aspnetcore-10.0). Register it explicitly at startup. Split interfaces into small contracts such as `ICurrentMember`, `ISiteContext`, `IPublishedPlayers`, `IMediaReader`, `IAppSettings<T>` and `IAuditWriter`. A custom app depends on the contracts it consumes. Give it its own persistence context and migrations. Published content readers must enforce site, field and visibility limits. Domain changes such as attendance are independent of page publishing.
 
-The following membership and app APIs are proposals for a later phase. For the implemented module lifecycle, see the [developer guide](Developer-Guide.md#registration-reference).
+The following was the original proposal. The implemented equivalent registers a member group, reserved route, settings group, member-scheme policies, a member-hub shortcut and an admin tool from `IOakhavenModule.Register`, and maps its API from `MapEndpoints`. See [member apps](Developer-Guide.md#member-apps) and the [Team Planner module](Architecture.md#team-planner-module).
 
 ```csharp
 var planner = cms.AddModule<TeamPlanner>("club.planner", version: "1.0.0");

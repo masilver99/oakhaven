@@ -9,12 +9,16 @@ namespace Oakhaven.Persistence.Sqlite;
 public static class SqliteRegistration
 {
     public static IServiceCollection AddOakhavenSqlite(this IServiceCollection services, string filePath) =>
-        services.AddOakhavenEntityFramework(options => Configure(options, filePath));
+        services.AddOakhavenEntityFramework("Sqlite", (options, module) => Configure(options, filePath, module));
 
-    internal static void Configure(DbContextOptionsBuilder options, string filePath)
+    internal static void Configure(DbContextOptionsBuilder options, string filePath, ModuleMigrations? module = null)
     {
         var connection = new SqliteConnectionStringBuilder { DataSource = filePath };
-        options.UseSqlite(connection.ToString(), sqlite => sqlite.MigrationsAssembly(typeof(SqliteRegistration).Assembly));
+        options.UseSqlite(connection.ToString(), sqlite =>
+        {
+            sqlite.MigrationsAssembly(module?.Assembly ?? typeof(SqliteRegistration).Assembly);
+            if (module != null) sqlite.MigrationsHistoryTable(module.HistoryTable);
+        });
     }
 }
 

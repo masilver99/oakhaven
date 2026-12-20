@@ -3,11 +3,14 @@ using Oakhaven.Core;
 
 namespace Oakhaven.Persistence.EntityFrameworkCore;
 
-internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions) : ISiteInitializer
+internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions, Oakhaven.Authoring.ISettingsStore settings,
+    IEnumerable<IModuleSchema> modules) : ISiteInitializer
 {
     public void Initialize(IReadOnlyList<SeedPage> pages)
     {
         db.Database.Migrate();
+        foreach (var module in modules)
+            module.Migrate();
         using var transaction = db.Database.BeginTransaction();
         var manifests = db.Set<DefinitionManifest>();
         var previous = manifests.SingleOrDefault();
@@ -19,6 +22,10 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions) : 
 
         foreach (var type in db.Nodes.Select(n => n.Type).Distinct())
             definitions.Get(type);
+        // Host endpoints and app mounts take precedence over the catch-all, so a page beneath them is unreachable.
+        foreach (var path in db.Nodes.Where(n => n.Path != null).Select(n => n.Path!).ToList())
+            if (definitions.IsReserved(path))
+                throw new InvalidOperationException($"Page '{path}' conflicts with a reserved route. Move it before enabling the module.");
 
         var json = definitions.Manifest;
         if (previous?.Json != json)
@@ -30,7 +37,6 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions) : 
                 previous.Json = json;
             db.SaveChanges();
         }
-        var settings = new SettingsStore(db);
         foreach (var group in definitions.Settings)
         {
             var values = settings.Read(group.Key)?.Overrides ?? group.Defaults;
@@ -57,6 +63,8 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions) : 
             var node = nodes[revision.NodeId];
             var schema = definitions.Get(node.Type);
             var document = revision.Read();
+            if (!definitions.IsValidAccess(document.Access) || schema.View == null && document.Access != null)
+                throw new InvalidOperationException($"Access rule on revision {node.Id}/{revision.Number} names an unregistered member group.");
             if (!definitions.Layout.Accepts(document, schema.View != null))
                 throw new InvalidOperationException($"Layout conflicts with revision {node.Id}/{revision.Number}. Migrate the stored sections first.");
             if (Field.FirstError(schema.Fields, document.Fields, node.Published == revision.Number) != null ||

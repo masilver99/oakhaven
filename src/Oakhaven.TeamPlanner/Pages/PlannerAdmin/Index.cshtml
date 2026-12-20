@@ -1,0 +1,57 @@
+@page "/admin/planner"
+@model Oakhaven.TeamPlanner.Pages.PlannerAdmin.IndexModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Planner · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><a href="/admin/members">Members</a></header>
+<main class="settings staff-access members">
+<h1>Team Planner</h1>
+<p>Assign coaches and squad players to teams. Coaches must hold the Coaches member group. Squads use published players only. Coaches record attendance in the member app. Staff see totals only.</p>
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+@if (Request.Query["notice"].Count > 0) { <p role="status">@Request.Query["notice"]</p> }
+<h2>Add team</h2>
+<form method="post" asp-page-handler="Create">
+    <label>Team name<input name="name" required maxlength="80"></label>
+    <button class="primary">Add team</button>
+</form>
+<h2>Teams</h2>
+@if (Model.Teams.Count == 0) { <p>No teams yet.</p> }
+@foreach (var team in Model.Teams)
+{
+    <form method="post" asp-page-handler="Assign" aria-label="@team.Name">
+        <input type="hidden" name="team" value="@team.Id">
+        <strong>@team.Name</strong>
+        <fieldset><legend>Coaches</legend>
+        @if (Model.Coaches.Count == 0) { <p>No active members hold the Coaches group. Grant it under Members.</p> }
+        @foreach (var coach in Model.Coaches)
+        {
+            <label class="choice"><input type="checkbox" name="coach" value="@coach.Id.Value" checked="@team.Coaches.Contains(coach.Id.Value)"> @coach.Email</label>
+        }
+        @{ var lapsed = team.Coaches.Count(c => !Model.Coaches.Any(m => m.Id.Value == c)); }
+        @if (lapsed > 0) { <small>@lapsed assigned coach@(lapsed == 1 ? " no longer holds" : "es no longer hold") an active Coaches grant and will be removed on save.</small> }
+        </fieldset>
+        <fieldset><legend>Squad</legend>
+        @if (Model.Players.Count == 0) { <p>No published players.</p> }
+        @foreach (var (id, name) in Model.Players)
+        {
+            <label class="choice"><input type="checkbox" name="player" value="@id" checked="@team.Squad.Contains(id)"> @name</label>
+        }
+        </fieldset>
+        <button>Save team</button>
+    </form>
+}
+<h2>Attendance report</h2>
+@if (Model.Report.Count == 0) { <p>No practices scheduled.</p> }
+else
+{
+    <table class="report"><thead><tr><th>Date</th><th>Team</th><th>Focus</th><th>In</th><th>Out</th></tr></thead><tbody>
+    @foreach (var row in Model.Report)
+    {
+        <tr><td>@row.Practice.Date.ToString("yyyy-MM-dd")</td><td>@row.Team</td><td>@row.Practice.Focus</td><td>@row.In</td><td>@row.Out</td></tr>
+    }
+    </tbody></table>
+}
+</main></body></html>

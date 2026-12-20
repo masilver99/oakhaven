@@ -26,11 +26,12 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
                 ?? throw new InvalidOperationException("Could not create content."));
         }
 
-        if (parent.Path is null || slug == "admin" ||
-            !Regex.IsMatch(slug ?? "", @"\A[a-z0-9]+(-[a-z0-9]+)*\z"))
+        if (parent.Path is null || !Regex.IsMatch(slug ?? "", @"\A[a-z0-9]+(-[a-z0-9]+)*\z"))
             return new(ChangeStatus.Invalid, Error: "Enter a title and a valid URL segment.");
 
         var path = parent.Path.TrimEnd('/') + "/" + slug;
+        if (definitions.IsReserved(path))
+            return new(ChangeStatus.Invalid, Error: "That URL is reserved by the website or an installed app.");
         if (path.Length > 255)
             return new(ChangeStatus.Invalid, Error: "The full page path must be at most 255 characters.");
         var content = new Document(new Dictionary<string, string> { ["title"] = title.Trim() }, []);
@@ -52,6 +53,7 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
 
         var schema = definitions.Get(page.Type);
         if (!content.HasValidStructure() || !definitions.Layout.Accepts(content, schema.View != null) ||
+            !definitions.IsValidAccess(content.Access) || schema.View == null && content.Access != null ||
             content.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())
             return new(ChangeStatus.BadRequest);
 

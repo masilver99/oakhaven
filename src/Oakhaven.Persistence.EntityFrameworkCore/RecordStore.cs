@@ -6,7 +6,7 @@ using Oakhaven.Delivery;
 
 namespace Oakhaven.Persistence.EntityFrameworkCore;
 
-internal sealed class RecordStore(SiteDb db) : IRecordStore, IPublishedRecords
+internal sealed class RecordStore(SiteDb db, StaffActor actor) : IRecordStore, IPublishedRecords
 {
     private sealed class Row
     {
@@ -73,6 +73,8 @@ internal sealed class RecordStore(SiteDb db) : IRecordStore, IPublishedRecords
             RecordId = id, Number = head.Draft, Name = record.Name, Slug = record.Slug,
             Payload = JsonSerializer.Serialize(record.Fields)
         });
+        if (actor.Id != null)
+            db.Audit(actor.Id, publish ? "Record published" : "Record draft saved", $"{key}/{id} v{head.Draft}");
         // One SaveChanges transaction reserves the slug and advances both revision pointers.
         try { db.SaveChanges(); }
         catch (DbUpdateException)

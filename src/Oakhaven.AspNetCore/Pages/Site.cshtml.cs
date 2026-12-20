@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Oakhaven.Delivery;
@@ -7,14 +8,28 @@ namespace Oakhaven.AspNetCore.Pages;
 public sealed class SiteModel(IPublishedPages pages) : PageModel
 {
     public SiteView Site { get; private set; } = null!;
+    public bool Denied { get; private set; }
 
-    public IActionResult OnGet(string? slug)
+    public async Task<IActionResult> OnGetAsync(string? slug)
     {
-        if (pages.Get(slug ?? "/") is not { } site)
+        var path = slug ?? "/";
+        var site = pages.Get(path);
+        // Decide access before a 404 or canonical redirect, so neither reveals what a restricted branch contains.
+        switch (await HttpContext.DecideAsync(site?.Access ?? pages.AccessFor(path)))
+        {
+            case AccessOutcome.SignIn:
+                return Challenge(MemberAccess.Scheme);
+            case AccessOutcome.Denied:
+                Denied = true;
+                Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Page();
+        }
+        if (site is null)
             return NotFound();
 
         if (site.RedirectPath is string redirect) return LocalRedirectPermanent(redirect);
-        Site = site;
+        var member = await HttpContext.GetMemberAsync();
+        Site = site with { Links = site.Links.Where(link => link.Access.Allows(member?.Groups)).ToList() };
         return Page();
     }
 }
