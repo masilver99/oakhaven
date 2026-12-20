@@ -41,6 +41,14 @@ internal sealed class Node
     public int? TrashRoot { get; set; }
 }
 
+/// <summary>An address a routed branch used to have. Lookups match the longest prefix, so descendants follow.</summary>
+internal sealed class PageRedirect
+{
+    public required string Path { get; set; }
+    public int NodeId { get; set; }
+    public long CreatedAt { get; set; }
+}
+
 internal sealed class Revision
 {
     public int NodeId { get; set; }
@@ -148,6 +156,12 @@ public sealed class SiteDb(DbContextOptions<SiteDb> options) : DbContext(options
         nodes.HasIndex(n => n.TrashRoot);
         // Every read path, public or editorial, skips Trash unless it opts out with IgnoreQueryFilters.
         nodes.HasQueryFilter(n => n.TrashedAt == null);
+
+        var redirects = model.Entity<PageRedirect>();
+        redirects.ToTable("PageRedirects");
+        redirects.HasKey(r => r.Path);
+        redirects.Property(r => r.Path).HasMaxLength(255);
+        redirects.HasIndex(r => r.NodeId);
 
         var revisions = model.Entity<Revision>();
         revisions.ToTable("Revisions");

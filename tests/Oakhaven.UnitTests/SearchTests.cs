@@ -15,6 +15,7 @@ public sealed class SearchTests
         public IReadOnlyList<PageLink> Navigation() => [];
         public IReadOnlyList<PublishedDescendant> Descendants(string path) => [];
         public IReadOnlyList<PublishedDescendant> Routed() => pages;
+        public int? Redirect(string path) => null;
     }
 
     private sealed class Records : IPublishedRecords

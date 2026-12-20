@@ -50,6 +50,16 @@
 </select></label>
 }
 @if(!routed){<label>Name<input name="itemName" required maxlength="90" value="@doc.ItemName"></label>}
+@if(n.ParentId != null && User.CanPublish()){
+<details class="group location" open="@Model.ConfirmAudience">
+<summary>Location <small>@(n.Path ?? "No public URL")</small></summary>
+<label>Parent<select name="moveParent">@foreach(var target in Model.MoveTargets()){<option value="@target.Page.Id" selected="@(target.Page.Id==n.ParentId)">@(target.Page.Path ?? target.Title)</option>}</select></label>
+@if(routed){<label>URL segment<input name="moveSegment" value="@n.Path![(n.Path!.LastIndexOf('/') + 1)..]" pattern="[a-z0-9]+(\-[a-z0-9]+)*" maxlength="120"></label>
+<p>The page and its descendants move together. Old addresses redirect permanently to the new ones. Links chosen in the editor follow the page automatically.</p>}
+@if(Model.ConfirmAudience){<label class="choice"><input type="checkbox" name="confirmAudience" value="true"> Confirm audience change</label>}
+<button formaction="/admin/@n.Id?handler=Move" formnovalidate data-confirm="Move this @(routed ? "page and its descendants" : "content")? Published addresses change immediately.">Move</button>
+</details>
+}
 @if(groups.Count>2){<input type="search" id="filter" aria-label="Find field" placeholder="Find a field across all groups">}
 @foreach(var group in groups){
 <details class="group" open="@(groups.IndexOf(group)<2 && group.Key!="SEO" || Model.Error!=null)">

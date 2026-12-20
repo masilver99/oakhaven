@@ -10,7 +10,8 @@ using Oakhaven.Delivery;
 namespace Oakhaven.AspNetCore.Pages;
 
 public sealed class AdminModel(
-    IPageAuthoring authoring, IPublishedRecords records, IPagePreview preview, PageDefinitions definitions, IOptions<AdminOptions> options) : PageModel
+    IPageAuthoring authoring, IPublishedRecords records, IPagePreview preview, PageDefinitions definitions,
+    IPublishedPageStore published, IOptions<AdminOptions> options) : PageModel
 {
     private IReadOnlyList<TreeEntry>? tree;
 
@@ -50,6 +51,18 @@ public sealed class AdminModel(
     public SectionCatalog Catalog => definitions.Layout;
     public ContentDefinition Schema => definitions.Get(Current.Type);
     public string ErrorTab { get; private set; } = "Properties";
+    /// <summary>Set when a move would change the branch's audience and needs explicit confirmation.</summary>
+    public bool ConfirmAudience { get; private set; }
+
+    /// <summary>Accessible parents that may hold the current node, excluding its own branch.</summary>
+    public IEnumerable<TreeEntry> MoveTargets()
+    {
+        var branch = new HashSet<int> { Current.Id };
+        foreach (var (row, _) in Branches())
+            if (row.Page.ParentId is int parent && branch.Contains(parent)) branch.Add(row.Page.Id);
+        return Tree.Where(t => !branch.Contains(t.Page.Id) && definitions.Get(t.Page.Type).Allows(Current.Type) &&
+            (Current.Path == null || t.Page.Path != null));
+    }
     public string? Error { get; private set; }
     public int Expected { get; private set; }
 
@@ -89,6 +102,46 @@ public sealed class AdminModel(
             default:
                 return NotFound();
         }
+    }
+
+    public IActionResult OnPostMove(int id, int version, int moveParent, string? moveSegment, bool confirmAudience)
+    {
+        // A move changes live URLs, so it needs the same right as publishing, over both locations.
+        if (!User.CanPublish()) return StatusCode(403);
+        if (!Tree.Any(t => t.Page.Id == id) || !Tree.Any(t => t.Page.Id == moveParent) ||
+            authoring.GetDraft(id) is not { } draft) return NotFound();
+        Current = draft.Page;
+        Expected = Current.Draft;
+        Doc = draft.Content;
+        IActionResult Refuse(string error)
+        {
+            Error = error;
+            Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            return Page();
+        }
+
+        if (Current.Path != null && moveParent != Current.ParentId)
+        {
+            // The live rule moves with the page; only the inherited part changes.
+            var own = published.ById(id)?.Content.Access;
+            var before = preview.InheritedAccess(Current.ParentId).And(own).Describe(Groups);
+            var after = preview.InheritedAccess(moveParent).And(own).Describe(Groups);
+            if (before != after && !confirmAudience)
+            {
+                ConfirmAudience = true;
+                return Refuse($"Moving changes who can open this branch, from “{before}” to “{after}”. " +
+                    "Tick Confirm audience change and move again.");
+            }
+        }
+        var result = authoring.Move(id, version, moveParent, string.IsNullOrWhiteSpace(moveSegment) ? null : moveSegment.Trim());
+        return result.Status switch
+        {
+            ChangeStatus.Success => RedirectToPage(new { id, notice = "Moved. The old address now redirects." }),
+            ChangeStatus.Invalid => Refuse(result.Error!),
+            ChangeStatus.Conflict => StatusCode(409, "The page changed. Reload the editor before trying again."),
+            ChangeStatus.BadRequest => BadRequest(),
+            _ => NotFound()
+        };
     }
 
     public IActionResult OnPostCreate(int parent, string title, string? slug, string type)

@@ -31,6 +31,22 @@ public sealed class AuthoringTests
     }
 
     [Fact]
+    public void MoveValidatesTheTargetBeforeRewritingPaths()
+    {
+        Assert.Equal(ChangeStatus.Invalid, authoring.Move(1, 1, 2).Status);
+        Assert.Equal(ChangeStatus.Conflict, authoring.Move(2, 7, 1).Status);
+        Assert.Contains("inside itself", authoring.Move(2, 1, 9).Error);
+        Assert.Contains("valid URL segment", authoring.Move(2, 1, 3, "Bad Segment").Error);
+        Assert.Null(store.Moved);
+        Assert.Equal(new PageChange(ChangeStatus.Success, 2), authoring.Move(2, 1, 3, "news"));
+        Assert.Equal((2, 3, "/news"), store.Moved);
+        store.Outcome = MoveOutcome.PathTaken;
+        Assert.Contains("already in use", authoring.Move(2, 1, 3, "news").Error);
+        store.Outcome = MoveOutcome.Stale;
+        Assert.Equal(ChangeStatus.Conflict, authoring.Move(2, 1, 3, "news").Status);
+    }
+
+    [Fact]
     public void RestoreRefusesPathsReservedSinceTheMove()
     {
         Assert.Equal(ChangeStatus.NotFound, authoring.Restore(5).Status);
@@ -106,5 +122,12 @@ public sealed class AuthoringTests
         public IReadOnlyList<TrashEntry> Trashed() =>
             [new(new(4, 1, "/admin-news", "article", 2, 2), "Old", DateTimeOffset.UnixEpoch, ["/admin-news", "/members/x"], 2)];
         public bool TryRestore(int id) => false;
+        public (int Id, int Parent, string? Path)? Moved { get; private set; }
+        public MoveOutcome Outcome { get; set; } = MoveOutcome.Moved;
+        public MoveOutcome TryMove(int id, int expected, int parentId, string? path)
+        {
+            Moved = (id, parentId, path);
+            return Outcome;
+        }
     }
 }

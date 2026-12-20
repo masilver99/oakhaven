@@ -43,6 +43,9 @@ internal sealed class PublishedPageStore(SiteDb db) : IPublishedPageStore, IPubl
          select new PublishedDescendant(n.Id, n.Path!,
              new PublishedPage(n.Type, n.ParentId, r.Read(), r.Number, n.Path))).ToList();
 
+    public int? Redirect(string path) =>
+        db.Set<PageRedirect>().AsNoTracking().Where(r => r.Path == path).Select(r => (int?)r.NodeId).SingleOrDefault();
+
     public IReadOnlyList<PageLink> Navigation()
     {
         var rows = (from n in db.Nodes.AsNoTracking()

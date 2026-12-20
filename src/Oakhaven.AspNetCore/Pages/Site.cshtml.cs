@@ -14,8 +14,11 @@ public sealed class SiteModel(IPublishedPages pages) : PageModel
     {
         var path = slug ?? "/";
         var site = pages.Get(path);
-        // Decide access before a 404 or canonical redirect, so neither reveals what a restricted branch contains.
-        switch (await HttpContext.DecideAsync(site?.Access ?? pages.AccessFor(path)))
+        // A moved page answers at its old address with a permanent redirect, after the same audience check.
+        var moved = site is null ? pages.Redirect(path) : null;
+        var target = moved is null ? site : pages.Get(moved);
+        // Decide access before a 404 or redirect, so neither reveals what a restricted branch contains.
+        switch (await HttpContext.DecideAsync(target?.Access ?? pages.AccessFor(path)))
         {
             case AccessOutcome.SignIn:
                 return Challenge(MemberAccess.Scheme);
@@ -24,6 +27,8 @@ public sealed class SiteModel(IPublishedPages pages) : PageModel
                 Response.StatusCode = StatusCodes.Status403Forbidden;
                 return Page();
         }
+        if (moved != null)
+            return LocalRedirectPermanent(moved + Request.QueryString);
         if (site is null)
             return NotFound();
 

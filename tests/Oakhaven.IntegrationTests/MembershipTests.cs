@@ -96,6 +96,21 @@ public sealed class MembershipTests
         Assert.Equal(ChangeStatus.Success, author.Restore(room).Status);
         Assert.Equal("/club-room/notes", Assert.Single(search.Search("NOTES", new HashSet<string> { "coaches" }).Items).Path);
 
+        // Moves rewrite the branch, leave a redirect at the old address and refuse cycles and reserved paths.
+        var noteVersion = author.GetDraft(notes)!.Page.Draft;
+        Assert.Contains("inside itself", author.Move(room, author.GetDraft(room)!.Page.Draft, notes).Error);
+        Assert.Contains("reserved", author.Move(notes, noteVersion, 1, "members").Error);
+        Assert.Contains("already in use", author.Move(notes, noteVersion, 1, "club-room").Error);
+        Assert.Equal(ChangeStatus.Success, author.Move(notes, noteVersion, 1, "team-notes").Status);
+        Assert.Null(reader.Get("/club-room/notes"));
+        Assert.Equal("/team-notes", reader.Redirect("/club-room/notes"));
+        Assert.Equal("/team-notes", Assert.Single(search.Search("notes", new HashSet<string> { "coaches" }).Items).Path);
+        Assert.Equal(ChangeStatus.Conflict, author.Move(notes, noteVersion - 1, room).Status);
+        Assert.Equal(ChangeStatus.Success, author.Move(notes, noteVersion, room, "notes").Status);
+        Assert.Null(reader.Redirect("/club-room/notes"));
+        Assert.Equal("/club-room/notes", reader.Redirect("/team-notes"));
+        Assert.Equal(room, author.GetDraft(notes)!.Page.ParentId);
+
         var records = sp.GetRequiredService<IRecordStore>();
         Assert.Equal(ChangeStatus.Success, records.Write("players", new(Guid.Empty, "Ana Brooks", "ana-brooks",
             new Dictionary<string, string>()), true).Status);

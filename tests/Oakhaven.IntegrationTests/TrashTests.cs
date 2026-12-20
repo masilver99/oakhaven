@@ -116,4 +116,20 @@ public sealed class TrashTests : IDisposable
         Assert.Equal(ChangeStatus.Success, author.Restore(child).Status);
         Assert.Equal(ChangeStatus.Invalid, author.MoveToTrash(1, 1).Status);
     }
+
+    [Fact]
+    public void TrashedDescendantsMoveWithTheirBranch()
+    {
+        using var scope = services.CreateScope();
+        var author = scope.ServiceProvider.GetRequiredService<IPageAuthoring>();
+        var parent = author.CreateDraft(1, "Parent", "parent", "page").PageId!.Value;
+        var child = author.CreateDraft(parent, "Child", "child", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.MoveToTrash(child, 1).Status);
+        Assert.Equal(ChangeStatus.Success, author.Move(parent, 1, 1, "renamed").Status);
+        Assert.Equal(["/renamed/child"], Assert.Single(author.Trash()).Paths);
+        Assert.Equal(ChangeStatus.Success, author.Restore(child).Status);
+        Assert.Equal("/renamed/child", author.GetDraft(child)!.Page.Path);
+        // The old prefix is free for new pages, and a live page there wins over the redirect.
+        Assert.Equal(ChangeStatus.Success, author.CreateDraft(1, "Parent again", "parent", "page").Status);
+    }
 }

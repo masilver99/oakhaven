@@ -8,6 +8,7 @@ public sealed record TreeEntry(PageInfo Page, string Title);
 public sealed record TrashEntry(PageInfo Page, string Title, DateTimeOffset TrashedAt, IReadOnlyList<string> Paths, int Count);
 
 public enum ChangeStatus { Success, Invalid, BadRequest, NotFound, Conflict }
+public enum MoveOutcome { Moved, Stale, PathTaken, PathReserved, PathTooLong }
 public sealed record PageChange(ChangeStatus Status, int? PageId = null, string? Error = null, bool LayoutError = false);
 
 public interface IPageAuthoring
@@ -26,6 +27,12 @@ public interface IPageAuthoring
     IReadOnlyList<TrashEntry> Trash();
     /// <summary>Returns a trashed branch to the tree with its previous drafts, publication state and access rules.</summary>
     PageChange Restore(int id);
+
+    /// <summary>
+    /// Moves a node under another parent, optionally with a new URL segment. Descendants move with it, and the old
+    /// address of a routed branch permanently redirects to the new one. Internal links use IDs and keep working.
+    /// </summary>
+    PageChange Move(int id, int expected, int parentId, string? segment = null);
 }
 
 public interface IAuthoringStore
@@ -48,4 +55,6 @@ public interface IAuthoringStore
     bool TryTrash(int id, int expected, IReadOnlyList<int> branch);
     IReadOnlyList<TrashEntry> Trashed();
     bool TryRestore(int id);
+    /// <summary>Re-parents the node and rewrites branch paths, including trashed descendants, in one transaction.</summary>
+    MoveOutcome TryMove(int id, int expected, int parentId, string? path);
 }

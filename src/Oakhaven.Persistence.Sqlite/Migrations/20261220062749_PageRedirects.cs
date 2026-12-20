@@ -1,0 +1,39 @@
+﻿using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Oakhaven.Persistence.Sqlite.Migrations
+{
+    /// <inheritdoc />
+    public partial class PageRedirects : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "PageRedirects",
+                columns: table => new
+                {
+                    Path = table.Column<string>(type: "TEXT", maxLength: 255, nullable: false),
+                    NodeId = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PageRedirects", x => x.Path);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PageRedirects_NodeId",
+                table: "PageRedirects",
+                column: "NodeId");
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(
+                name: "PageRedirects");
+        }
+    }
+}

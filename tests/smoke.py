@@ -668,8 +668,26 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             restored = http("/admin/trash?handler=Restore", dict(id=old_id, __RequestVerificationToken=token()))
             assert "Restored from Trash" in restored and "Season review" in http("/old-news")
             assert "Trash is empty" in http("/admin/trash")
+            # Moves rewrite the branch and leave a permanent redirect; audience changes need confirmation.
+            def move(node, parent, segment, status=200, **extra):
+                return http(f"/admin/{node}?handler=Move", dict(version=version_of(node), moveParent=parent,
+                            moveSegment=segment, __RequestVerificationToken=token(), **extra), status)
+            assert 'name="moveParent"' in http(f"/admin/{old_id}") and 'name="moveParent"' not in http("/admin/1")
+            assert "old address now redirects" in move(old_id, 2, "archive")
+            with client.open(url+"/old-news?ref=1", timeout=5) as resp:
+                assert resp.url == url+"/fixtures/archive?ref=1" and "Season review" in resp.read().decode()
+            sitemap = http("/sitemap.xml")
+            assert "/fixtures/archive</loc>" in sitemap and "/old-news" not in sitemap
+            assert "already in use" in move(old_id, 1, "fixtures", 422)
+            assert "inside itself" in move(2, old_id, "fixtures", 422)
+            assert "reserved" in move(old_id, 1, "search", 422)
+            review = move(old_id, 6, "archive", 422)
+            assert "Confirm audience change" in review and "Members in Coaches" in review
+            assert "old address now redirects" in move(old_id, 6, "archive", confirmAudience="true")
+            assert "Member sign in" in http("/old-news") and "Member sign in" in http("/fixtures/archive")
+            assert "/archive" not in http("/sitemap.xml")
             history = http("/admin/audit")
-            assert "Moved to Trash" in history and "Restored from Trash" in history
+            assert "Moved to Trash" in history and "Restored from Trash" in history and "Page moved" in history
             http("/admin/logout", dict(__RequestVerificationToken=token()))
             assert "Staff sign in" in http("/admin/trash?handler=Restore", dict(id=old_id))
         env["Oakhaven__OptionalStaffMfa"] = "true"

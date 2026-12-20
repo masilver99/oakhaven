@@ -94,6 +94,7 @@ Resolve these scoped services through constructor injection or Razor `@inject`. 
 | `IPublishedCollections.Open<T>(key)` | Open a collection with the exact model type declared at registration. |
 | `IPublishedRecords` | Read raw published collection rows when implementing a custom projection. |
 | `ISiteSettings.Get<T>(key)` | Read effective settings with site overrides applied. |
+| `IPageAuthoring.Move(id, version, parentId, segment)` | Move a branch. Old routed addresses redirect permanently. `IPublishedPages.Redirect(path)` resolves them. |
 | `IPageAuthoring.MoveToTrash(id, version)` / `Restore(id)` | Take a branch off the website with its history kept, or bring it back. `Trash()` lists trashed branches. |
 | `ISiteSearch.Search(query, groups)` | Search published pages and records the given member groups can open. Pass `null` for an anonymous visitor. Replace the scoped service with an indexed implementation for large sites. Override `Pages/Shared/_Search.cshtml` to style `/search`. |
 

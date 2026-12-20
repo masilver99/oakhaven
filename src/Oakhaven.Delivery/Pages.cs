@@ -40,6 +40,9 @@ public interface IPublishedPageStore
 
     /// <summary>Every page with a route and a published revision. Search and sitemaps read this.</summary>
     IReadOnlyList<PublishedDescendant> Routed();
+
+    /// <summary>The node that used to live at exactly this path, if a move left a redirect.</summary>
+    int? Redirect(string path);
 }
 
 public interface IPublishedPages
@@ -51,6 +54,12 @@ public interface IPublishedPages
     /// of a restricted branch reveals nothing to a visitor who cannot open that branch.
     /// </summary>
     AccessRequirement AccessFor(string path);
+
+    /// <summary>
+    /// The current address for a path a moved branch used to have, or null. Matches the longest redirected prefix, so
+    /// descendants and record pages follow their directory. Returns only targets that resolve to a published page.
+    /// </summary>
+    string? Redirect(string path);
 }
 
 public interface IPagePreview
@@ -86,6 +95,26 @@ public sealed class PublishedPages(IPublishedPageStore store, PageViewBuilder vi
             CurrentRecord = definitions.Collection(key).Bind(record),
             RedirectPath = record.Slug == normalized[(split + 1)..] ? null : root + "/" + record.Slug
         };
+    }
+
+    public string? Redirect(string path)
+    {
+        var current = "/" + path.Trim('/').ToLowerInvariant();
+        // Several moves can chain. A small hop limit keeps a corrupted table from looping.
+        for (var hop = 0; hop < 5; hop++)
+        {
+            string? next = null;
+            for (var prefix = current; prefix.Length > 1; prefix = prefix[..Math.Max(1, prefix.LastIndexOf('/'))])
+                if (store.Redirect(prefix) is int id && store.ById(id)?.Path is string target)
+                {
+                    next = target + current[prefix.Length..];
+                    break;
+                }
+            if (next == null || next == current) return null;
+            if (Get(next) != null) return next;
+            current = next;
+        }
+        return null;
     }
 
     public AccessRequirement AccessFor(string path)

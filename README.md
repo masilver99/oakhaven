@@ -128,6 +128,7 @@ The host applies pending SQLite migrations at startup. **Before upgrading an exi
 16. Add **Frequently asked questions** in Content. Publish some questions, then add the matching widget to a Content panel and select your FAQ. This and the quotation and shared notice examples come from the [optional starter library](src/Oakhaven.StarterKit/StarterContent.cs).
 17. Open a page you added and choose **Move to Trash**. It leaves the website, search and the sitemap at once, with its descendants. If a published page, shared links list, setting or player still links to it, the editor names them so you can remove the link first. Open **Trash** in the header and choose **Restore** to bring the branch back as it was. A page in Trash keeps its URL, so you cannot reuse that address until you restore it.
 18. Open [/sitemap.xml](http://127.0.0.1:5188/sitemap.xml). It lists published public pages and player profiles only. Members-only pages, drafts, shared content and Trash never appear. `/robots.txt` points crawlers to it.
+19. Open a page you added, expand **Location** under Properties, choose another parent or URL segment and select **Move**. Its descendants move too, and the old address redirects permanently to the new one, query string included. If the new parent changes who can open the branch, the editor shows both audiences and asks you to confirm.
 
 ## Code map
 
@@ -157,7 +158,7 @@ For the complete four-engine check, provision disposable test servers and run `p
 2. Pin impact reviews to dependency versions before shared deployment. Establish revisioned hierarchy before introducing moves.
 3. Define audit retention, independent log storage and operator-assisted recovery before any shared deployment.
 
-This slice has no production deployment, automatic draft recovery, page moves or permanent deletion. It uses a single site, fixed routes after creation, a single inherited announcement, scoped layout sections and text-only body blocks. The fixture example is one page of data. The Players collection demonstrates how a directory can serve many detail pages.
+This slice has no production deployment, automatic draft recovery, redirect management or permanent deletion. It uses a single site, fixed routes after creation, a single inherited announcement, scoped layout sections and text-only body blocks. The fixture example is one page of data. The Players collection demonstrates how a directory can serve many detail pages.
 
 
 ## Design references

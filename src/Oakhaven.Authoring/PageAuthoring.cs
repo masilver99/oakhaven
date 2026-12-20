@@ -66,6 +66,45 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
             : new(ChangeStatus.Invalid, Error: "Restore the parent page first.");
     }
 
+    public PageChange Move(int id, int expected, int parentId, string? segment = null)
+    {
+        if (store.Find(id) is not { } page) return new(ChangeStatus.NotFound);
+        if (page.ParentId is null) return new(ChangeStatus.Invalid, Error: "The home page cannot move.");
+        if (page.Draft != expected) return new(ChangeStatus.Conflict);
+        if (store.Find(parentId) is not { } parent) return new(ChangeStatus.NotFound);
+        if (store.Branch(id).Contains(parentId))
+            return new(ChangeStatus.Invalid, Error: "A page cannot move inside itself or its descendants.");
+        if (!definitions.Get(parent.Type).Allows(page.Type) || page.Path != null && parent.Path == null)
+            return new(ChangeStatus.Invalid,
+                Error: $"{definitions.Get(parent.Type).Label} cannot contain {definitions.Get(page.Type).Label}.");
+
+        string? path = null;
+        if (page.Path is null)
+        {
+            if (!string.IsNullOrEmpty(segment)) return new(ChangeStatus.BadRequest);
+            if (parentId == page.ParentId) return new(ChangeStatus.Invalid, Error: "Choose a different parent.");
+        }
+        else
+        {
+            segment = string.IsNullOrEmpty(segment) ? page.Path[(page.Path.LastIndexOf('/') + 1)..] : segment;
+            if (!Regex.IsMatch(segment, @"\A[a-z0-9]+(-[a-z0-9]+)*\z"))
+                return new(ChangeStatus.Invalid, Error: "Enter a valid URL segment.");
+            path = parent.Path!.TrimEnd('/') + "/" + segment;
+            if (path == page.Path) return new(ChangeStatus.Invalid, Error: "Choose a different parent or URL segment.");
+            // A published page under an unpublished parent would have a live URL nothing links to.
+            if (page.Published != null && parent.Published == null)
+                return new(ChangeStatus.Invalid, Error: "Publish the new parent first.");
+        }
+        return store.TryMove(id, expected, parentId, path) switch
+        {
+            MoveOutcome.Moved => new(ChangeStatus.Success, id),
+            MoveOutcome.PathTaken => new(ChangeStatus.Invalid, Error: "That URL, or one beneath it, is already in use. Pages in Trash keep their URLs."),
+            MoveOutcome.PathReserved => new(ChangeStatus.Invalid, Error: "That URL is reserved by the website or an installed app."),
+            MoveOutcome.PathTooLong => new(ChangeStatus.Invalid, Error: "A page path in this branch would exceed 255 characters."),
+            _ => new(ChangeStatus.Conflict)
+        };
+    }
+
     public PageChange Save(int id, int expected, Document content, bool publish) =>
         Write(id, expected, content, publish, layoutOnly: false);
 

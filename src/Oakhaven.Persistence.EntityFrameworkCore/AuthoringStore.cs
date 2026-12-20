@@ -240,4 +240,49 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor, PageDefinition
         transaction.Commit();
         return true;
     }
+
+    public MoveOutcome TryMove(int id, int expected, int parentId, string? path)
+    {
+        // Entities tracked by earlier calls in this scope keep stale versions, and a query would not refresh them.
+        db.ChangeTracker.Clear();
+        using var transaction = db.Database.BeginTransaction();
+        var all = db.Nodes.IgnoreQueryFilters().ToList();
+        if (all.SingleOrDefault(n => n.Id == id && n.TrashedAt == null) is not { } node || node.Draft != expected)
+            return MoveOutcome.Stale;
+        var children = all.ToLookup(n => n.ParentId);
+        var branch = new List<Node>();
+        var pending = new Stack<Node>([node]);
+        while (pending.TryPop(out var next))
+        {
+            branch.Add(next);
+            foreach (var child in children[next.Id]) pending.Push(child);
+        }
+
+        var from = node.Path;
+        if (path != null && from != null && path != from)
+        {
+            var ids = branch.Select(n => n.Id).ToHashSet();
+            var moved = branch.Where(n => n.Path != null).ToDictionary(n => n, n => path + n.Path![from.Length..]);
+            if (moved.Values.Any(p => p.Length > 255)) return MoveOutcome.PathTooLong;
+            if (moved.Values.Any(definitions.IsReserved)) return MoveOutcome.PathReserved;
+            var targets = moved.Values.ToHashSet(StringComparer.Ordinal);
+            if (all.Any(n => !ids.Contains(n.Id) && n.Path != null && targets.Contains(n.Path))) return MoveOutcome.PathTaken;
+            foreach (var (row, newPath) in moved) row.Path = newPath;
+
+            // A live page always wins over a redirect, so drop redirects the branch now occupies.
+            var redirects = db.Set<PageRedirect>();
+            redirects.RemoveRange(redirects.Where(r => targets.Contains(r.Path)));
+            var now = clock.GetUtcNow().ToUnixTimeSeconds();
+            if (redirects.Find(from) is { } existing) { existing.NodeId = id; existing.CreatedAt = now; }
+            else redirects.Add(new PageRedirect { Path = from, NodeId = id, CreatedAt = now });
+        }
+        node.ParentId = parentId;
+        if (actor.Id != null)
+            db.Audit(actor.Id, "Page moved", $"Node {id} · {from ?? "content"} → {path ?? $"parent {parentId}"}");
+        try { db.SaveChanges(); }
+        catch (DbUpdateConcurrencyException) { return MoveOutcome.Stale; }
+        catch (DbUpdateException) { return MoveOutcome.PathTaken; }
+        transaction.Commit();
+        return MoveOutcome.Moved;
+    }
 }
