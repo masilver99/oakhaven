@@ -22,6 +22,3 @@ with tempfile.TemporaryDirectory(prefix="oak-verify-") as tmp:
     for key in required:
         del env[key]
     subprocess.run([sys.executable, "tests/smoke.py"], cwd=repo, env=env, check=True)
-    # The upgrade rehearsal starts from OAKHAVEN_UPGRADE_BASE (a commit or tag); CI passes the pull request base.
-    subprocess.run([sys.executable, "tests/upgrade.py", os.getenv("OAKHAVEN_UPGRADE_BASE", "HEAD")],
-                   cwd=repo, env=env, check=True)

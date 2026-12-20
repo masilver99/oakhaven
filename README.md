@@ -12,7 +12,7 @@ Install the .NET 10 SDK or a compatible later SDK with the .NET 10 ASP.NET Core 
 
 ### Create local accounts
 
-Before upgrading an existing site, stop the host and back up its database and data protection keys. The account commands apply migrations to the selected database. Use the same `Oakhaven__Data`, `Oakhaven__Provider` and connection settings as the running site. With no overrides they use the repository's local SQLite site.
+The account commands create the schema in the selected database if it is empty. Use the same `Oakhaven__Data`, `Oakhaven__Provider` and connection settings as the running site. With no overrides they use the repository's local SQLite site.
 
 From the repository root, replace the example email and run the first command to create the initial administrator. The second command is optional and grants access to the member hub only. Each prompts for a new password of 15–256 characters without echoing it. Choose different passwords even if you use the same email.
 
@@ -21,7 +21,7 @@ dotnet run --project src/Oakhaven.Web -- --create-staff editor@example.test
 dotnet run --project src/Oakhaven.Web -- --create-member fan@example.test
 ```
 
-There are no default credentials. The staff setup command works only when there are no active staff accounts. The upgrade assigns Administrator to existing staff and preserves their active or suspended status. Review those roles after upgrading.
+There are no default credentials. The staff setup command works only when there are no active staff accounts.
 
 ### Invite and manage staff
 
@@ -33,7 +33,7 @@ Sign in as an administrator and open [Staff](http://127.0.0.1:5188/admin/staff) 
 | Publisher | Editor access plus publishing content, layouts and records |
 | Administrator | Publisher access plus settings, staff invitations, roles and account status |
 
-For an Editor or Publisher, choose **Whole site** or **Selected branches and collections**. Choose at least one branch or collection when restricting access. The same role applies to every selection. Administrators always have whole-site access. Upgrading preserves whole-site access for existing accounts and pending invitations.
+For an Editor or Publisher, choose **Whole site** or **Selected branches and collections**. Choose at least one branch or collection when restricting access. The same role applies to every selection. Administrators always have whole-site access.
 
 - Select **Fixtures** to include the Fixtures page and all current and future descendants. This leaves Home and Players outside the editor.
 - Select the **Players** collection alone to open directly in Database and manage player records. Selecting a directory page alone grants access to the page layout and content.
@@ -49,7 +49,7 @@ Use **Accounts** to change a role or scope, suspend staff or restore access. Cha
 
 **MFA is required by default.** For a local test run, start the site with `./run.ps1 -OptionalStaffMfa`. All active staff, including those already enrolled, can choose **Sign in with password** or **Sign in with MFA**. Password-only sign-ins appear in audit history and expire when the host stops. Restart normally to require MFA again. For direct hosting, the equivalent setting is `Oakhaven__OptionalStaffMfa=true`. Remove that override before restarting normally. Keep this option off outside local testing.
 
-After upgrading, each staff account must enroll on its first MFA sign-in. Existing staff sessions end. Keep a backup of the database and the matching data protection keys together, outside the web root.
+Each staff account must enroll on its first MFA sign-in. Keep a backup of the database and the matching data protection keys together, outside the web root.
 
 1. Enter your staff email and password at [Staff sign in](http://127.0.0.1:5188/admin/login).
 2. Add the displayed setup key to an authenticator app as a time-based account. Enter the current six-digit code within five minutes.
@@ -59,7 +59,7 @@ For later sign-ins, enter a fresh app code or one unused backup code after your 
 
 Use [Forgot your staff password?](http://127.0.0.1:5188/admin/recovery) to request a single-use link valid for 30 minutes. Check the private mail pickup directory or configured mailbox. A successful reset ends existing staff sessions, cancels pending invitations issued by the account and keeps MFA enabled. Website member credentials remain separate.
 
-Administrators can open **Staff → Audit history** to review sign-ins, unsuccessful attempts, account recovery, invitations, access changes and editorial activity. Events are ordered newest first in groups of 50. History starts with the upgrade.
+Administrators can open **Staff → Audit history** to review sign-ins, unsuccessful attempts, account recovery, invitations, access changes and editorial activity. Events are ordered newest first in groups of 50.
 
 ### Register a website member
 
@@ -102,7 +102,7 @@ Open [the staff editor](http://127.0.0.1:5188/admin), [the member hub](http://12
 
 SQLite data and local data protection keys live under `App_Data` outside the web root. Running from source still uses the repository's original `App_Data`. A published host defaults to `App_Data` under its content root. Set `Oakhaven__Data` to a different writable directory to start a separate site. Empty databases are seeded once.
 
-The host applies pending SQLite migrations at startup. **Before upgrading an existing site**, stop the host and back up the entire data directory. The migrations add the parent index and definition manifest, then make paths optional while preserving unique page URLs. Later migrations add settings history, collection records, revisions, routes, independent staff and member accounts, member group grants and the Team Planner tables (in their own migration history). The optional routes migration is forward-only. Restore the backup to return to a page-only database.
+The host creates the schema at startup. **Oakhaven is in alpha and does not upgrade existing databases.** Each provider has a single `Initial` migration that schema changes are folded into, so a database made by an earlier build fails at startup once the schema changes. Delete the data directory, or point `Oakhaven__Data` at a new one, and start again. The Team Planner tables keep their own migration history.
 
 ## Try the publishing workflow
 

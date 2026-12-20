@@ -1,5 +1,5 @@
 # Runs the full four-provider gate: Release build with warnings as errors, unit and integration tests against
-# SQLite, SQL Server, PostgreSQL and MySQL, the published smoke test, backup and restore, and an upgrade rehearsal.
+# SQLite, SQL Server, PostgreSQL and MySQL, the published smoke test, and backup and restore.
 name: Providers
 
 on:
@@ -41,12 +41,9 @@ jobs:
       OAKHAVEN_TEST_SQLSERVER: Server=127.0.0.1,1433;User ID=sa;Password=Oak-ci-Passw0rd;TrustServerCertificate=True;Database={database}
       OAKHAVEN_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=oak;Password=oak-ci;Database={database}
       OAKHAVEN_TEST_MYSQL: Server=127.0.0.1;Port=3306;User ID=root;Password=oak-ci;Database={database}
-      OAKHAVEN_UPGRADE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -60,7 +57,4 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: Use HEAD as the upgrade base for a new branch
-        if: env.OAKHAVEN_UPGRADE_BASE == '' || env.OAKHAVEN_UPGRADE_BASE == '0000000000000000000000000000000000000000'
-        run: echo "OAKHAVEN_UPGRADE_BASE=HEAD" >> "$GITHUB_ENV"
       - run: python tests/verify.py

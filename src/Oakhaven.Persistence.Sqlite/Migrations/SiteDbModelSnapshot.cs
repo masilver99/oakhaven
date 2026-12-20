@@ -179,6 +179,9 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Animated")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Audience")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");

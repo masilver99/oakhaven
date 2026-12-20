@@ -184,6 +184,9 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<bool>("Animated")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Audience")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");

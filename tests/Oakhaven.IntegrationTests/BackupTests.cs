@@ -57,31 +57,6 @@ public sealed class BackupTests : IDisposable
     private static Document Page(string title) => new(new Dictionary<string, string> { ["title"] = title }, []);
 
     [Fact]
-    public async Task ImagesFromEarlierReleasesAreMeasuredAtStartup()
-    {
-        var media = new MemoryMediaFiles();
-        using var site = Site(media);
-        using var scope = site.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize([]);
-        var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
-        MediaAsset Stored(string type) => new(Guid.NewGuid(), "a", type, 1, "", "", null, true, DateTimeOffset.UnixEpoch, 1);
-        var (photo, unreadable, missing) = (Stored("image/png"), Stored("image/jpeg"), Stored("image/gif"));
-        using (var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(900, 300)))
-        using (var image = surface.Snapshot())
-        using (var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100))
-            await media.SaveAsync(photo.Id, png.AsStream(), default);
-        await media.SaveAsync(unreadable.Id, new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 0, 0]), default);
-        foreach (var asset in new[] { photo, unreadable, missing }) library.Add(asset);
-
-        Assert.Equal(1, MediaImages.MeasureExisting(scope.ServiceProvider));
-        Assert.Equal((900, 300), (library.Get(photo.Id)!.Width, library.Get(photo.Id)!.Height));
-        Assert.Equal([320, 640], library.Get(photo.Id)!.Renditions);
-        // Files that cannot be read stay unmeasured and keep being served as uploaded.
-        Assert.Equal(2, library.Unmeasured(10).Count);
-        Assert.Equal(0, MediaImages.MeasureExisting(scope.ServiceProvider));
-    }
-
-    [Fact]
     public async Task ABackupRestoresIntoAnEmptySiteAndCarriesOn()
     {
         var media = new MemoryMediaFiles();

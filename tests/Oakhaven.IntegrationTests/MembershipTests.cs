@@ -122,14 +122,13 @@ public sealed class MembershipTests
             null, false, DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), 1, 1600, 900);
         media.Add(photo);
         Assert.Equal(photo, media.Get(photo.Id));
-        var older = photo with { Id = Guid.NewGuid(), FileName = "older.jpg", Width = null, Height = null };
-        var leaflet = older with { Id = Guid.NewGuid(), FileName = "leaflet.pdf", ContentType = "application/pdf" };
+        var older = photo with { Id = Guid.NewGuid(), FileName = "older.gif", ContentType = "image/gif", Animated = true };
+        var leaflet = older with { Id = Guid.NewGuid(), FileName = "leaflet.pdf", ContentType = "application/pdf",
+            Width = null, Height = null, Animated = false };
         media.Add(older);
         media.Add(leaflet);
-        Assert.Equal([older.Id], media.Unmeasured(10).Select(m => m.Id));
-        media.Measure(older.Id, 640, 480);
-        Assert.Empty(media.Unmeasured(10));
-        Assert.Equal(older with { Width = 640, Height = 480 }, media.Get(older.Id));
+        Assert.Equal(older, media.Get(older.Id));
+        Assert.Equal(leaflet, media.Get(leaflet.Id));
         Assert.Equal(MediaChange.Saved, media.Delete(older.Id, 1));
         Assert.Equal(MediaChange.Saved, media.Delete(leaflet.Id, 1));
         Assert.Equal(MediaChange.Stale, media.Update(photo.Id, 9, "x", null, true));

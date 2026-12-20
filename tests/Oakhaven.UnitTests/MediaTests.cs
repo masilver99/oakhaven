@@ -38,8 +38,6 @@ public sealed class MediaTests
         public MediaChange Update(Guid id, int expected, string alt, PageAccess? audience, bool published) => throw new NotSupportedException();
         public MediaChange Delete(Guid id, int expected) => throw new NotSupportedException();
         public IReadOnlyList<string> UsedBy(Guid id) => [];
-        public IReadOnlyList<MediaAsset> Unmeasured(int count) => [];
-        public void Measure(Guid id, int width, int height) => throw new NotSupportedException();
     }
 
     private sealed class Store : IAuthoringStore

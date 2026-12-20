@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Oakhaven.Core;
 using SkiaSharp;
@@ -11,16 +10,18 @@ public static class MediaImages
     public const long MaxPixels = 50_000_000;
 
     /// <summary>
-    /// Reads an image's displayed size from its header, after applying camera orientation. Returns null when the
-    /// bytes are not a readable image or the image is too large to process. Only the header is read.
+    /// Reads an image's displayed size, after applying camera orientation, and whether it has more than one frame.
+    /// Returns null when the bytes are not a readable image or the image is too large to process. Pixels are not
+    /// decoded, though counting a GIF's frames reads through the file.
     /// </summary>
-    public static (int Width, int Height)? Inspect(Stream content)
+    public static (int Width, int Height, bool Animated)? Inspect(Stream content)
     {
         using var codec = SKCodec.Create(new SKManagedStream(content, false));
         if (codec is null) return null;
         var (width, height) = (codec.Info.Width, codec.Info.Height);
         if (width <= 0 || height <= 0 || (long)width * height > MaxPixels) return null;
-        return Swaps(codec.EncodedOrigin) ? (height, width) : (width, height);
+        var animated = codec.FrameCount > 1;
+        return Swaps(codec.EncodedOrigin) ? (height, width, animated) : (width, height, animated);
     }
 
     /// <summary>
@@ -33,6 +34,8 @@ public static class MediaImages
             ?? throw new InvalidDataException("The image cannot be decoded.");
         var info = codec.Info;
         if ((long)info.Width * info.Height > MaxPixels) throw new InvalidDataException("The image is too large.");
+        // A copy would keep only the first frame of an animation.
+        if (codec.FrameCount > 1) throw new InvalidDataException("The image is animated.");
         var swaps = Swaps(codec.EncodedOrigin);
         var (shown, other) = swaps ? (info.Height, info.Width) : (info.Width, info.Height);
         var height = Math.Max(1, (int)Math.Round((double)other * width / shown));
@@ -80,22 +83,6 @@ public static class MediaImages
         SKEncodedOrigin.LeftBottom => new(0, 1, 0, -1, 0, w, 0, 0, 1),
         _ => SKMatrix.Identity
     };
-
-    /// <summary>Records the size of images uploaded before dimensions were stored, so they gain resized copies.</summary>
-    public static int MeasureExisting(IServiceProvider services)
-    {
-        var library = services.GetRequiredService<IMediaLibrary>();
-        var files = services.GetRequiredService<IMediaFiles>();
-        var measured = 0;
-        foreach (var asset in library.Unmeasured(10_000))
-        {
-            using var stream = files.Open(asset.Id);
-            if (stream is null || Inspect(stream) is not { } size) continue;
-            library.Measure(asset.Id, size.Width, size.Height);
-            measured++;
-        }
-        return measured;
-    }
 }
 
 /// <summary>

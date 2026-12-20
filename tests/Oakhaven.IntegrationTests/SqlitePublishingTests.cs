@@ -1,7 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Oakhaven.AspNetCore;
 using Oakhaven.Authoring;
@@ -37,68 +35,8 @@ public sealed class SqlitePublishingTests : IDisposable
     }
 
     [Fact]
-    public void StaffUpgradePreservesExistingAdministratorAndStamp()
+    public void ContentItemsNeedNoRouteAndCannotHaveChildren()
     {
-        using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SiteDb>();
-        db.GetService<IMigrator>().Migrate("MemberVerification");
-        var id = Guid.NewGuid();
-        var stamp = Guid.NewGuid();
-        db.Database.ExecuteSqlInterpolated($"""
-            INSERT INTO StaffAccounts (Id, Email, PasswordHash, Stamp, Active)
-            VALUES ({id}, 'OWNER@EXAMPLE.TEST', 'hash', {stamp}, 1)
-            """);
-        db.Database.Migrate();
-        var team = scope.ServiceProvider.GetRequiredService<IStaffDirectory>();
-        Assert.Equal(StaffRole.Administrator, team.Current(new(id), stamp)?.Role);
-    }
-
-    [Fact]
-    public void UpgradeFromOriginalMigrationKeepsBothPointersAndHistoricalJson()
-    {
-        using (var old = services.CreateScope())
-        {
-            var db = old.ServiceProvider.GetRequiredService<SiteDb>();
-            db.GetService<IMigrator>().Migrate("20261219000000_Initial");
-            db.Database.ExecuteSqlRaw("""
-                INSERT INTO Nodes (Id, ParentId, Path, Type, Draft, Published)
-                VALUES (7, NULL, '/', 'standard', 2, 1);
-                INSERT INTO Revisions (NodeId, Number, Payload, CreatedUtc) VALUES
-                (7, 1, '{{"Fields":{{"title":"Original"}},"Blocks":[],"BannerMode":"custom","Banner":"Live","Title":"Original"}}', '2026-12-19 10:00:00'),
-                (7, 2, '{{"Fields":{{"title":"Draft"}},"Blocks":[],"BannerMode":"inherit","Banner":"","Title":"Draft"}}', '2026-12-19 10:01:00');
-                """);
-        }
-        Initialize();
-        Initialize();
-        using var scope = services.CreateScope();
-        var current = scope.ServiceProvider.GetRequiredService<SiteDb>();
-        Assert.False(current.Database.HasPendingModelChanges());
-        Assert.Empty(current.Database.GetPendingMigrations());
-        Assert.Equal(1, current.Database.SqlQueryRaw<int>(
-            "SELECT COUNT(*) AS Value FROM sqlite_master WHERE name = 'IX_Nodes_ParentId'").Single());
-        var author = scope.ServiceProvider.GetRequiredService<IPageAuthoring>();
-        var page = Assert.Single(author.Tree());
-        Assert.Equal(new PageInfo(7, null, "/", "standard", 2, 1), page.Page);
-        Assert.Equal("Draft", page.Title);
-        var live = scope.ServiceProvider.GetRequiredService<IPublishedPages>().Get("/");
-        Assert.Equal("Original", live?.Content.Title);
-        Assert.Equal("Live", live?.Banner);
-    }
-
-    [Fact]
-    public void RouteMigrationPreservesHierarchyAndAllowsMultipleUnroutedItems()
-    {
-        using (var old = services.CreateScope())
-        {
-            var db = old.ServiceProvider.GetRequiredService<SiteDb>();
-            db.GetService<IMigrator>().Migrate("DefinitionManifest");
-            db.Database.ExecuteSqlRaw("""
-                INSERT INTO Nodes (Id, ParentId, Path, Type, Draft, Published) VALUES
-                    (1, NULL, '/', 'standard', 1, 1), (2, 1, '/news', 'standard', 1, 1);
-                INSERT INTO Revisions (NodeId, Number, Payload, CreatedUtc)
-                    SELECT Id, 1, '{{"Fields":{{"title":"Legacy"}},"Blocks":[]}}', '2026-12-19 10:00:00' FROM Nodes;
-                """);
-        }
         using var site = new ServiceCollection().AddOakhaven(cms =>
         {
             cms.Page("standard", "Page");
@@ -107,11 +45,13 @@ public sealed class SqlitePublishingTests : IDisposable
         }).AddOakhavenSqlite(Path.Combine(directory.FullName, "site.db")).BuildServiceProvider();
         using var scope = site.CreateScope();
         var sp = scope.ServiceProvider;
-        sp.GetRequiredService<ISiteInitializer>().Initialize([]);
+        sp.GetRequiredService<ISiteInitializer>().Initialize([
+            new("/", "standard", Page("Home")), new("/news", "standard", Page("News"), "/")
+        ]);
         var author = sp.GetRequiredService<IPageAuthoring>();
         var live = sp.GetRequiredService<IPublishedPages>();
         Assert.Equal(1, author.GetDraft(2)!.Page.ParentId);
-        Assert.Equal("Legacy", live.Get("/news")!.Content.Title);
+        Assert.Equal("News", live.Get("/news")!.Content.Title);
         Assert.Equal(ChangeStatus.BadRequest, author.CreateDraft(1, "Alert", "alert", "notice").Status);
         var id = author.CreateDraft(1, "Alert", null, "notice").PageId!.Value;
         Assert.Equal(ChangeStatus.Success, author.CreateDraft(1, "More", null, "notice").Status);

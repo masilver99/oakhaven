@@ -184,6 +184,9 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
 
+                    b.Property<bool>("Animated")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Audience")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

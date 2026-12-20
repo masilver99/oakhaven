@@ -107,9 +107,6 @@ try
     }
     stage = "database migration and content compatibility";
     scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize(Portside.SeedPages);
-    stage = "media measurement";
-    if (MediaImages.MeasureExisting(scope.ServiceProvider) is > 0 and var measured)
-        app.Logger.LogInformation("Recorded the size of {Count} existing images", measured);
     if (archive)
     {
         stage = "backup";

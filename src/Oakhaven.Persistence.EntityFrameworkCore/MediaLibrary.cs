@@ -19,6 +19,7 @@ internal sealed class MediaRow
     public int Version { get; set; }
     public int? Width { get; set; }
     public int? Height { get; set; }
+    public bool Animated { get; set; }
 
     public static void Configure(ModelBuilder model)
     {
@@ -35,7 +36,7 @@ internal sealed class MediaRow
 
     public MediaAsset Read() => new(Id, FileName, ContentType, Length, Sha256, Alt,
         Audience is null ? null : JsonSerializer.Deserialize<PageAccess>(Audience), Published,
-        DateTimeOffset.FromUnixTimeSeconds(CreatedAt), Version, Width, Height);
+        DateTimeOffset.FromUnixTimeSeconds(CreatedAt), Version, Width, Height, Animated);
 }
 
 internal sealed class MediaLibrary(SiteDb db, StaffActor actor) : IMediaLibrary
@@ -55,7 +56,7 @@ internal sealed class MediaLibrary(SiteDb db, StaffActor actor) : IMediaLibrary
             Id = asset.Id, FileName = asset.FileName, ContentType = asset.ContentType, Length = asset.Length,
             Sha256 = asset.Sha256, Alt = asset.Alt, Audience = Serialize(asset.Audience), Published = asset.Published,
             CreatedAt = asset.Created.ToUnixTimeSeconds(), Version = 1,
-            Width = asset.Width, Height = asset.Height
+            Width = asset.Width, Height = asset.Height, Animated = asset.Animated
         });
         if (actor.Id != null) db.Audit(actor.Id, "Media uploaded", $"Media {asset.Id} · {asset.FileName}");
         db.SaveChanges();
@@ -99,13 +100,6 @@ internal sealed class MediaLibrary(SiteDb db, StaffActor actor) : IMediaLibrary
         transaction.Commit();
         return MediaChange.Saved;
     }
-
-    public IReadOnlyList<MediaAsset> Unmeasured(int count) =>
-        Rows.AsNoTracking().Where(m => m.Width == null && m.ContentType.StartsWith("image/")).OrderBy(m => m.Id)
-            .Take(count).AsEnumerable().Select(m => m.Read()).ToList();
-
-    public void Measure(Guid id, int width, int height) =>
-        Rows.Where(m => m.Id == id).ExecuteUpdate(set => set.SetProperty(m => m.Width, width).SetProperty(m => m.Height, height));
 
     public IReadOnlyList<string> UsedBy(Guid id)
     {

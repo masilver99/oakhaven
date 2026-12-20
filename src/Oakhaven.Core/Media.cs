@@ -5,7 +5,8 @@ namespace Oakhaven.Core;
 /// the displayed size of an image after its camera orientation, or null for documents and unmeasured files.
 /// </summary>
 public sealed record MediaAsset(Guid Id, string FileName, string ContentType, long Length, string Sha256, string Alt,
-    PageAccess? Audience, bool Published, DateTimeOffset Created, int Version, int? Width = null, int? Height = null)
+    PageAccess? Audience, bool Published, DateTimeOffset Created, int Version, int? Width = null, int? Height = null,
+    bool Animated = false)
 {
     /// <summary>Resized copies are offered only at these widths, so requests cannot fill the cache with variants.</summary>
     public static readonly int[] RenditionWidths = [320, 640, 1280, 2048];
@@ -15,14 +16,32 @@ public sealed record MediaAsset(Guid Id, string FileName, string ContentType, lo
     public string Url => $"/media/{Id:D}/{FileName}";
 
     /// <summary>
-    /// The smaller copies a still photo or graphic can be served at. GIF and WebP files may be animated, so they are
-    /// always served as uploaded.
+    /// The smaller copies a still image can be served at. Animated GIF and WebP files are always served as uploaded,
+    /// since a copy would keep only the first frame.
     /// </summary>
-    public IReadOnlyList<int> Renditions => ContentType is "image/jpeg" or "image/png" && Width is { } width
+    public IReadOnlyList<int> Renditions =>
+        ContentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp" && !Animated && Width is { } width
         ? RenditionWidths.Where(w => w < width).ToArray()
         : [];
 
     public string RenditionUrl(int width) => $"{Url}?w={width}";
+
+    /// <summary>
+    /// The copy that best serves a requested width or height, or null when the original is the best fit. A height is
+    /// turned into a width by the image's proportions, and when both are given the wider result wins so the image
+    /// fills the box. The answer is the smallest offered width at least as large, so the browser never scales up;
+    /// beyond the largest copy the original is wider still. Snapping to a few widths keeps the cache small.
+    /// </summary>
+    public int? NearestRendition(int? width, int? height)
+    {
+        if (Renditions is not { Count: > 0 } widths || Width is not { } shown || Height is not > 0) return null;
+        // Worked in doubles, so an enormous height cannot overflow.
+        var wanted = Math.Max(width ?? 0, height is { } h ? Math.Ceiling((double)h * shown / Height.Value) : 0);
+        if (wanted <= 0) return null;
+        foreach (var w in widths)
+            if (w >= wanted) return w;
+        return null;
+    }
 }
 
 public enum MediaChange { Saved, Stale, InUse, NotFound }
@@ -38,10 +57,6 @@ public interface IMediaLibrary
     MediaChange Delete(Guid id, int expected);
     /// <summary>Readable names of published pages, content items, records and settings that reference the asset.</summary>
     IReadOnlyList<string> UsedBy(Guid id);
-    /// <summary>Images stored before dimensions were recorded.</summary>
-    IReadOnlyList<MediaAsset> Unmeasured(int count);
-    /// <summary>Records an image's size. Not an editorial change, so the version and audit trail are untouched.</summary>
-    void Measure(Guid id, int width, int height);
 }
 
 /// <summary>Binary storage, kept outside the web root. The default host uses a private folder.</summary>

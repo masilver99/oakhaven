@@ -181,6 +181,9 @@ namespace Oakhaven.Persistence.MySql.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
 
+                    b.Property<bool>("Animated")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Audience")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");

@@ -752,7 +752,14 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             status, headers, content, _ = fetch(media_path+"?w=640")
             assert status == 200 and headers["Content-Type"] == "image/webp" and content[:4] == b"RIFF"
             assert "sandbox" in headers["Content-Security-Policy"]
-            assert fetch(media_path+"?w=1280")[0] == 404 and fetch(media_path+"?w=500")[0] == 404
+            assert headers["Content-Location"] == media_path+"?w=640"
+            # Any size is answered with the nearest copy up, or the original beyond the largest copy, without a redirect.
+            status, headers, content, final = fetch(media_path+"?w=500")
+            assert status == 200 and final.endswith("?w=500") and headers["Content-Location"] == media_path+"?w=640"
+            status, headers, _, _ = fetch(media_path+"?h=100")
+            assert status == 200 and headers["Content-Location"] == media_path+"?w=320"
+            status, headers, content, _ = fetch(media_path+"?w=1280")
+            assert status == 200 and content == png and headers["Content-Location"] == media_path
             assert headers["X-Content-Type-Options"] == "nosniff" and "sandbox" in headers["Content-Security-Policy"]
             assert fetch(f"/admin/media/{asset}/file")[3].startswith(url+"/admin/login")
             client = staff_client

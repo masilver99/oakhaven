@@ -65,6 +65,64 @@ public sealed class MediaImageTests : IDisposable
         return [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. chunk, .. crc];
     }
 
+    /// <summary>
+    /// A GIF whose left half is red and right half blue, with the colours swapped on each further frame. Skia cannot
+    /// write GIF, so the file is built by hand: each pixel follows a clear code, which keeps LZW codes three bits wide.
+    /// </summary>
+    internal static byte[] Gif(int width, int height, int frames)
+    {
+        var gif = new List<byte>("GIF89a"u8.ToArray());
+        void Short(int value) { gif.Add((byte)value); gif.Add((byte)(value >> 8)); }
+        Short(width); Short(height);
+        gif.AddRange([0x81, 0, 0, 255, 0, 0, 0, 0, 255, 0, 255, 0, 255, 255, 255]);
+        if (frames > 1) gif.AddRange([0x21, 0xFF, 11, .. "NETSCAPE2.0"u8.ToArray(), 3, 1, 0, 0, 0]);
+        for (var frame = 0; frame < frames; frame++)
+        {
+            gif.AddRange([0x21, 0xF9, 4, 0, 10, 0, 0, 0, 0x2C]);
+            Short(0); Short(0); Short(width); Short(height);
+            gif.AddRange([0, 2]);
+            var data = new List<byte>();
+            var (bits, count) = (0, 0);
+            void Code(int code)
+            {
+                bits |= code << count;
+                for (count += 3; count >= 8; count -= 8, bits >>= 8) data.Add((byte)bits);
+            }
+            for (var y = 0; y < height; y++)
+                for (var x = 0; x < width; x++)
+                {
+                    Code(4);
+                    Code((x < width / 2 ? 0 : 1) ^ (frame & 1));
+                }
+            Code(5);
+            if (count > 0) data.Add((byte)bits);
+            foreach (var block in data.Chunk(255)) gif.AddRange([(byte)block.Length, .. block]);
+            gif.Add(0);
+        }
+        gif.Add(0x3B);
+        return [.. gif];
+    }
+
+    /// <summary>An animated WebP whose frames are Skia's still WebP encoding of <see cref="Picture"/>.</summary>
+    internal static byte[] AnimatedWebp(int width, int height, int frames)
+    {
+        var still = Picture(width, height, SKEncodedImageFormat.Webp);
+        // A still file is RIFF, size, WEBP, then an optional VP8X header and the image chunks that form one frame.
+        var image = still.AsSpan(12);
+        if (image[..4].SequenceEqual("VP8X"u8)) image = image[18..];
+        static byte[] Chunk(string kind, byte[] payload) =>
+            [.. System.Text.Encoding.ASCII.GetBytes(kind), .. BitConverter.GetBytes(payload.Length), .. payload,
+                .. payload.Length % 2 == 1 ? new byte[1] : []];
+        static byte[] Three(int value) => [(byte)value, (byte)(value >> 8), (byte)(value >> 16)];
+        var body = new List<byte>("WEBP"u8.ToArray());
+        body.AddRange(Chunk("VP8X", [0x02, 0, 0, 0, .. Three(width - 1), .. Three(height - 1)]));
+        body.AddRange(Chunk("ANIM", [255, 255, 255, 255, 0, 0]));
+        for (var frame = 0; frame < frames; frame++)
+            body.AddRange(Chunk("ANMF", [.. Three(0), .. Three(0), .. Three(width - 1), .. Three(height - 1),
+                .. Three(100), 0, .. image]));
+        return [.. "RIFF"u8.ToArray(), .. BitConverter.GetBytes(body.Count), .. body];
+    }
+
     private static SKColor Pixel(SKBitmap bitmap, double x, double y) =>
         bitmap.GetPixel((int)(x * (bitmap.Width - 1)), (int)(y * (bitmap.Height - 1)));
 
@@ -72,7 +130,7 @@ public sealed class MediaImageTests : IDisposable
     public void CameraOrientationIsAppliedAndMetadataDropped()
     {
         var photo = WithOrientation(Picture(400, 200, SKEncodedImageFormat.Jpeg), 6);
-        Assert.Equal((200, 400), MediaImages.Inspect(new MemoryStream(photo)));
+        Assert.Equal((200, 400, false), MediaImages.Inspect(new MemoryStream(photo)));
 
         var resized = MediaImages.Render(new MemoryStream(photo), 100);
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(resized, 0, 4));
@@ -94,11 +152,30 @@ public sealed class MediaImageTests : IDisposable
         Assert.Null(MediaImages.Inspect(new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6])));
         Assert.Null(MediaImages.Inspect(new MemoryStream(DecompressionBomb())));
         Assert.Throws<InvalidDataException>(() => MediaImages.Render(new MemoryStream(DecompressionBomb()), 320));
-        Assert.Equal((64, 32), MediaImages.Inspect(new MemoryStream(Picture(64, 32, SKEncodedImageFormat.Webp))));
+        Assert.Equal((64, 32, false), MediaImages.Inspect(new MemoryStream(Picture(64, 32, SKEncodedImageFormat.Webp))));
     }
 
-    private static MediaAsset Asset(string type, int? width) => new(Guid.NewGuid(), "a", type, 1, "", "", null, true,
-        DateTimeOffset.UnixEpoch, 1, width, width / 2);
+    [Fact]
+    public void AnimationIsDetectedAndOnlyStillFramesAreResized()
+    {
+        Assert.Equal((400, 200, false), MediaImages.Inspect(new MemoryStream(Gif(400, 200, 1))));
+        Assert.Equal((40, 20, true), MediaImages.Inspect(new MemoryStream(Gif(40, 20, 3))));
+        Assert.Equal((400, 200, true), MediaImages.Inspect(new MemoryStream(AnimatedWebp(400, 200, 2))));
+
+        using (var gif = SKBitmap.Decode(MediaImages.Render(new MemoryStream(Gif(400, 200, 1)), 320)))
+        {
+            Assert.Equal((320, 160), (gif.Width, gif.Height));
+            Assert.True(Pixel(gif, 0.1, 0.5).Red > 200 && Pixel(gif, 0.9, 0.5).Blue > 200);
+        }
+        using (var webp = SKBitmap.Decode(MediaImages.Render(new MemoryStream(Picture(400, 200, SKEncodedImageFormat.Webp)), 320)))
+            Assert.Equal((320, 160), (webp.Width, webp.Height));
+        // A copy would freeze an animation on its first frame.
+        Assert.Throws<InvalidDataException>(() => MediaImages.Render(new MemoryStream(Gif(400, 200, 2)), 320));
+        Assert.Throws<InvalidDataException>(() => MediaImages.Render(new MemoryStream(AnimatedWebp(400, 200, 2)), 320));
+    }
+
+    private static MediaAsset Asset(string type, int? width, bool animated = false) => new(Guid.NewGuid(), "a", type,
+        1, "", "", null, true, DateTimeOffset.UnixEpoch, 1, width, width / 2, animated);
 
     [Fact]
     public void OnlyStillImagesWiderThanACopyGetCopies()
@@ -106,10 +183,36 @@ public sealed class MediaImageTests : IDisposable
         Assert.Equal([320, 640, 1280], Asset("image/jpeg", 1500).Renditions);
         Assert.Equal([320, 640, 1280, 2048], Asset("image/png", 6000).Renditions);
         Assert.Empty(Asset("image/jpeg", 320).Renditions);
-        Assert.Empty(Asset("image/gif", 1500).Renditions);
-        Assert.Empty(Asset("image/webp", 1500).Renditions);
+        Assert.Equal([320, 640, 1280], Asset("image/gif", 1500).Renditions);
+        Assert.Equal([320, 640, 1280], Asset("image/webp", 1500).Renditions);
+        Assert.Empty(Asset("image/gif", 1500, animated: true).Renditions);
+        Assert.Empty(Asset("image/webp", 1500, animated: true).Renditions);
         Assert.Empty(Asset("image/jpeg", null).Renditions);
         Assert.Empty(Asset("application/pdf", null).Renditions);
+    }
+
+    [Fact]
+    public void RequestedSizesSnapToTheNextCopyUp()
+    {
+        var photo = Asset("image/jpeg", 1500); // 1500 × 750: copies at 320, 640 and 1280.
+        Assert.Equal(320, photo.NearestRendition(1, null));
+        Assert.Equal(320, photo.NearestRendition(320, null));
+        Assert.Equal(640, photo.NearestRendition(321, null));
+        Assert.Equal(1280, photo.NearestRendition(1000, null));
+        // Wider than every copy: the original is the nearest.
+        Assert.Null(photo.NearestRendition(1281, null));
+        Assert.Null(photo.NearestRendition(int.MaxValue, null));
+        // A height of 200 needs 400 pixels across at 2:1.
+        Assert.Equal(640, photo.NearestRendition(null, 200));
+        Assert.Equal(320, photo.NearestRendition(null, 160));
+        Assert.Null(photo.NearestRendition(null, int.MaxValue));
+        // Both given: the larger width wins, so the image fills the box.
+        Assert.Equal(640, photo.NearestRendition(100, 200));
+        Assert.Equal(1280, photo.NearestRendition(1000, 100));
+        Assert.Null(photo.NearestRendition(0, -5));
+        Assert.Null(photo.NearestRendition(null, null));
+        Assert.Null(Asset("image/gif", 1500, animated: true).NearestRendition(320, null));
+        Assert.Null(Asset("application/pdf", null).NearestRendition(320, null));
     }
 
     [Fact]

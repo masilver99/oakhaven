@@ -48,7 +48,7 @@ public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, 
         if (MediaTypes.Sniff(head.AsSpan(0, read)) is not { } sniffed) return Show(error: allowed);
         var (type, extension) = sniffed;
         upload.Position = 0;
-        (int Width, int Height)? size = null;
+        (int Width, int Height, bool Animated)? size = null;
         if (type.StartsWith("image/", StringComparison.Ordinal))
         {
             // The first bytes only name the format. Reading the header proves the image is readable and sized sanely.
@@ -65,7 +65,7 @@ public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, 
         {
             library.Add(new(id, MediaTypes.SafeName(file.FileName, extension), type, file.Length,
                 Convert.ToHexStringLower(hash.GetHashAndReset()), alt, null, false, clock.GetUtcNow(), 1,
-                size?.Width, size?.Height));
+                size?.Width, size?.Height, size?.Animated ?? false));
         }
         catch
         {
