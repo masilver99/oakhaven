@@ -27,6 +27,7 @@ public static class EntityFrameworkRegistration
         services.AddScoped<IPublishedRecords, RecordStore>();
         services.AddScoped<ISettingsStore, SettingsStore>();
         services.AddScoped<IAuthoringStore, AuthoringStore>();
+        services.AddScoped<IRedirectStore, RedirectStore>();
         services.AddScoped<IPublishedPageStore, PublishedPageStore>();
         services.AddScoped<IPublishedContent, PublishedPageStore>();
         services.AddScoped<ISiteInitializer, SiteInitializer>();

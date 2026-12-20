@@ -744,7 +744,31 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert media_path not in http("/gallery")
             assert "/members/login" in fetch(media_path)[3]
             client = staff_client
+            # Redirects: added by hand, checked against pages and removed; then permanent deletion from Trash.
+            assert 'href="/admin/redirects"' in http("/admin")
+            redirects = http("/admin/redirects")
+            assert "<td><code>/old-news</code>" in redirects and "<td><code>/fixtures/archive</code>" in redirects
+            def redirect_post(handler, status=200, **fields):
+                return http(f"/admin/redirects?handler={handler}", dict(fields, __RequestVerificationToken=token()), status)
+            assert "already a page" in redirect_post("Add", 422, Path="/fixtures", Target=old_id)
+            assert "reserved" in redirect_post("Add", 422, Path="/media", Target=old_id)
+            assert "Redirect added" in redirect_post("Add", Path="/2024-Season", Target=3)
+            with client.open(url+"/2024-season?ref=flyer", timeout=5) as resp:
+                assert resp.url == url+"/fixtures/visiting?ref=flyer"
+            assert "Removed /2024-season" in redirect_post("Remove", path="/2024-season")
+            http("/2024-season", status=404)
+            redirect_post("Remove", 404, path="/2024-season")
+            assert "Moved to Trash" in trash(old_id)
+            assert "Delete forever" in http("/admin/trash")
+            assert "Type the title" in http("/admin/trash?handler=Delete", dict(id=old_id, confirm="Old",
+                                                                                __RequestVerificationToken=token()), 422)
+            deleted = http("/admin/trash?handler=Delete", dict(id=old_id, confirm="Old news", __RequestVerificationToken=token()))
+            assert "forever" in deleted and "Trash is empty" in deleted
+            http("/old-news", status=404)
+            assert "<td><code>/old-news</code>" not in http("/admin/redirects")
+            http(f"/admin/{old_id}", status=404)
             history = http("/admin/audit")
+            assert "Redirect added" in history and "Redirect removed" in history and "Deleted from Trash" in history
             assert "Media uploaded" in history and "Media updated" in history
             assert "Moved to Trash" in history and "Restored from Trash" in history and "Page moved" in history
             http("/admin/logout", dict(__RequestVerificationToken=token()))
@@ -780,10 +804,13 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert (root/"restored"/"media"/asset.replace("-", "")).read_bytes() == png
             client = build_opener(HTTPCookieProcessor(CookieJar()))
             with host():
-                assert "Member sign in" in http("/old-news") and "Gallery" in http("/gallery")
+                assert "Member sign in" in http("/club-room/coaches") and "Gallery" in http("/gallery")
+                http("/old-news", status=404)
                 assert media_path not in http("/gallery")
                 # The authenticator secret is protected by the restored key ring, so MFA sign-in still works.
                 assert "Staff sign in" not in writer_login()
+                # A site-wide publisher manages redirects, but only administrators delete forever.
+                assert "Old address" in http("/admin/redirects") and "Delete forever" not in http("/admin/trash")
                 status, _, content, _ = fetch(f"/admin/media/{asset}/file")
                 assert status == 200 and content == png
         finally:

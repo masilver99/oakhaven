@@ -96,7 +96,8 @@ Resolve these scoped services through constructor injection or Razor `@inject`. 
 | `ISiteSettings.Get<T>(key)` | Read effective settings with site overrides applied. |
 | `Html.CmsImageAsync(value)` | Render a `media` field as an image when the visitor may see the asset. `IMediaLibrary.Get(id)` reads metadata; `MediaAsset.Url` is the protected address. |
 | `IPageAuthoring.Move(id, version, parentId, segment)` | Move a branch. Old routed addresses redirect permanently. `IPublishedPages.Redirect(path)` resolves them. |
-| `IPageAuthoring.MoveToTrash(id, version)` / `Restore(id)` | Take a branch off the website with its history kept, or bring it back. `Trash()` lists trashed branches. |
+| `IPageAuthoring.MoveToTrash(id, version)` / `Restore(id)` | Take a branch off the website with its history kept, or bring it back. `Trash()` lists trashed branches. `DeleteForever(id)` removes a trashed branch and prunes staff scopes. Check `content.purge` first. |
+| `RedirectAuthoring.Add(path, pageId)` / `Remove(path)` | Manage extra permanent redirects, for example when importing an old site. `List()` shows each redirect with its destination. |
 | `IModuleSchema.Data` | Return the module's `DbContext` so `--backup` and `--restore` carry its tables. Every mapped property must be a CLR property, and module tables must not reference CMS tables by foreign key. |
 | `ISiteSearch.Search(query, groups)` | Search published pages and records the given member groups can open. Pass `null` for an anonymous visitor. Replace the scoped service with an indexed implementation for large sites. Override `Pages/Shared/_Search.cshtml` to style `/search`. |
 

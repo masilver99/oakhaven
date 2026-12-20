@@ -10,7 +10,9 @@
 <main class="settings">
 <h1>Trash</h1>
 <p>Pages in Trash are off the website, out of search and the sitemap, and read-only. They keep their URLs, drafts, history and access rules. Restore returns a branch exactly as it was, so published pages go live again immediately. Collection records are never deleted with a directory page.</p>
+@if (User.CanDeleteForever()) { <p>Administrators can delete a branch forever. That removes its drafts, history and redirects and cannot be undone, except from a backup.</p> }
 @if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+@if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
 @if (Model.Entries.Count == 0) { <p role="status">Trash is empty.</p> }
 @foreach (var entry in Model.Entries)
 {
@@ -20,6 +22,12 @@
         @if (User.CanPublish())
         {
             <form method="post" asp-page-handler="Restore"><input type="hidden" name="id" value="@entry.Page.Id"><button>Restore</button></form>
+        }
+        @if (User.CanDeleteForever())
+        {
+            <form method="post" asp-page-handler="Delete" class="purge"><input type="hidden" name="id" value="@entry.Page.Id">
+                <label>Type <q>@entry.Title</q> to confirm <input name="confirm" autocomplete="off" required></label>
+                <button class="danger">Delete forever</button></form>
         }
     </article>
 }

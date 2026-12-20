@@ -64,6 +64,7 @@ public static class OakhavenRegistration
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentMember, CurrentMember>();
         services.AddScoped<IPageAuthoring, PageAuthoring>();
+        services.AddScoped<RedirectAuthoring>();
         services.AddScoped<IPublishedCollections, PublishedCollections>();
         services.AddScoped<IPublishedPages, PublishedPages>();
         services.AddScoped<ISiteSearch, SiteSearch>();

@@ -12,11 +12,13 @@ public static class StaffPermissions
     public const string Settings = "settings.manage";
     // Website member accounts, group grants and page audiences. Distinct from page-editing rights.
     public const string Members = "members.manage";
+    // Irreversible deletion from Trash.
+    public const string Purge = "content.purge";
     public const string Claim = "oakhaven.permission";
 
     public static IEnumerable<string> For(StaffRole role) => role switch
     {
-        StaffRole.Administrator => [Manage, Settings, Publish, Members],
+        StaffRole.Administrator => [Manage, Settings, Publish, Members, Purge],
         StaffRole.Publisher => [Publish],
         _ => []
     };
@@ -64,5 +66,8 @@ public static class StaffPermissions
     }
 
     public static bool CanPublish(this ClaimsPrincipal user) => user.HasClaim(Claim, Publish);
+    public static bool CanDeleteForever(this ClaimsPrincipal user) => user.HasClaim(Claim, Purge);
+    /// <summary>Redirects answer for any address, so only site-wide publishers manage them.</summary>
+    public static bool CanManageRedirects(this ClaimsPrincipal user) => user.CanPublish() && user.HasClaim(Site, "all");
     public static bool CanManageMembers(this ClaimsPrincipal user) => user.HasClaim(Claim, Members);
 }

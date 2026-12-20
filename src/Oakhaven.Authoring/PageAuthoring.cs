@@ -66,6 +66,15 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
             : new(ChangeStatus.Invalid, Error: "Restore the parent page first.");
     }
 
+    public PageChange DeleteForever(int id) => store.TryPurge(id) switch
+    {
+        null => new(ChangeStatus.NotFound),
+        { Blocking.Count: > 0 } blocked => new(ChangeStatus.Invalid,
+            Error: "Give these staff members access elsewhere first, because this branch is all they can edit: " +
+                string.Join(", ", blocked.Blocking) + "."),
+        _ => new(ChangeStatus.Success, id)
+    };
+
     public PageChange Move(int id, int expected, int parentId, string? segment = null)
     {
         if (store.Find(id) is not { } page) return new(ChangeStatus.NotFound);

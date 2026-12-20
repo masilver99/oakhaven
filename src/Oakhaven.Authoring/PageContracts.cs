@@ -7,6 +7,11 @@ public sealed record PageDraft(PageInfo Page, Document Content);
 public sealed record TreeEntry(PageInfo Page, string Title);
 public sealed record TrashEntry(PageInfo Page, string Title, DateTimeOffset TrashedAt, IReadOnlyList<string> Paths, int Count);
 
+/// <summary>An old or alternative address that permanently redirects to a live routed page.</summary>
+public sealed record RedirectEntry(string Path, int NodeId, string? Target, string Title, DateTimeOffset Created);
+
+public sealed record PurgeResult(int Deleted, IReadOnlyList<string> Blocking);
+
 public enum ChangeStatus { Success, Invalid, BadRequest, NotFound, Conflict }
 public enum MoveOutcome { Moved, Stale, PathTaken, PathReserved, PathTooLong }
 public sealed record PageChange(ChangeStatus Status, int? PageId = null, string? Error = null, bool LayoutError = false);
@@ -27,12 +32,27 @@ public interface IPageAuthoring
     IReadOnlyList<TrashEntry> Trash();
     /// <summary>Returns a trashed branch to the tree with its previous drafts, publication state and access rules.</summary>
     PageChange Restore(int id);
+    /// <summary>
+    /// Permanently deletes a trashed branch with every revision and redirect. Staff scopes forget the deleted IDs, and
+    /// IDs are never reused, so a stale link or grant cannot reach a different page later.
+    /// </summary>
+    PageChange DeleteForever(int id);
 
     /// <summary>
     /// Moves a node under another parent, optionally with a new URL segment. Descendants move with it, and the old
     /// address of a routed branch permanently redirects to the new one. Internal links use IDs and keep working.
     /// </summary>
     PageChange Move(int id, int expected, int parentId, string? segment = null);
+}
+
+public enum RedirectOutcome { Added, PathTaken, NotFound }
+
+public interface IRedirectStore
+{
+    IReadOnlyList<RedirectEntry> List();
+    /// <summary>Adds a redirect unless a page (live or trashed) or another redirect owns the path, in one transaction.</summary>
+    RedirectOutcome TryAdd(string path, int nodeId);
+    bool Remove(string path);
 }
 
 public interface IAuthoringStore
@@ -55,6 +75,11 @@ public interface IAuthoringStore
     bool TryTrash(int id, int expected, IReadOnlyList<int> branch);
     IReadOnlyList<TrashEntry> Trashed();
     bool TryRestore(int id);
+    /// <summary>
+    /// Deletes the trashed branch rooted at the node. Null when it is not a trash root. Refused, with the staff emails,
+    /// while an account's scope covers nothing but the branch.
+    /// </summary>
+    PurgeResult? TryPurge(int id);
     /// <summary>Re-parents the node and rewrites branch paths, including trashed descendants, in one transaction.</summary>
     MoveOutcome TryMove(int id, int expected, int parentId, string? path);
 }

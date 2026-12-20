@@ -250,6 +250,8 @@ public sealed class ProviderTests
 
             using (var membership = services.CreateScope())
                 MembershipTests.Verify(membership.ServiceProvider);
+            using (var purge = services.CreateScope())
+                TrashTests.PurgeAndRedirects(purge.ServiceProvider, staff.Find(email)!.Id);
 
             // Restore into a second database on the same server, with explicit identity values, then into SQLite.
             var backup = BackupTests.Take(services);

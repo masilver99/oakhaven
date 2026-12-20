@@ -132,4 +132,67 @@ public sealed class TrashTests : IDisposable
         // The old prefix is free for new pages, and a live page there wins over the redirect.
         Assert.Equal(ChangeStatus.Success, author.CreateDraft(1, "Parent again", "parent", "page").Status);
     }
+
+    [Fact]
+    public void DeletingForeverRemovesTheBranchAndItsGrants()
+    {
+        using var scope = services.CreateScope();
+        var staff = scope.ServiceProvider.GetRequiredService<IAccountDirectory<StaffAccount>>();
+        Assert.True(staff.Create("admin@example.test", "hash"));
+        PurgeAndRedirects(scope.ServiceProvider, staff.Find("admin@example.test")!.Id);
+    }
+
+    /// <summary>Runs on every provider: MySQL checks the self-referencing key row by row.</summary>
+    internal static void PurgeAndRedirects(IServiceProvider sp, AccountId<StaffAccount> admin)
+    {
+        static Document Titled(string title) => new(new Dictionary<string, string> { ["title"] = title }, []);
+        var author = sp.GetRequiredService<IPageAuthoring>();
+        var club = author.CreateDraft(1, "Club", "club", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(club, 1, Titled("Club"), true).Status);
+        var squad = author.CreateDraft(club, "Squad", "squad", "page").PageId!.Value;
+        var keeper = author.CreateDraft(squad, "Keeper", "keeper", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(squad, 1, Titled("Squad"), true).Status);
+        Assert.Equal(ChangeStatus.Success, author.Move(club, 2, 1, "club-house").Status);
+
+        var redirects = sp.GetRequiredService<RedirectAuthoring>();
+        var pages = sp.GetRequiredService<IPublishedPages>();
+        Assert.Contains("lowercase", redirects.Add("Old News!", club).Error);
+        Assert.Contains("reserved", redirects.Add("/search", club).Error);
+        Assert.Contains("published page", redirects.Add("/old-keeper", keeper).Error);
+        Assert.Contains("already", redirects.Add("/club-house", club).Error);
+        Assert.Contains("already", redirects.Add("/club", club).Error);
+        Assert.Equal(ChangeStatus.Success, redirects.Add(" /Old-Club/ ", club).Status);
+        Assert.Equal("/club-house/squad?", pages.Redirect("/old-club/squad") + "?");
+        Assert.Equal(["/club", "/old-club"], redirects.List().Where(r => r.NodeId == club).Select(r => r.Path));
+        Assert.True(redirects.Remove("/old-club"));
+        Assert.False(redirects.Remove("/old-club"));
+        Assert.Null(pages.Redirect("/old-club"));
+
+        var team = sp.GetRequiredService<IStaffDirectory>();
+        var accepted = team.Invite(admin, "scoped-purge@example.test", StaffRole.Editor, new StaffScope([squad, 1], []))!;
+        Assert.True(team.Accept(accepted.Id, "hash"));
+        var pending = team.Invite(admin, "pending-purge@example.test", StaffRole.Editor, new StaffScope([keeper, 1], []))!;
+        var lone = team.Invite(admin, "lone-purge@example.test", StaffRole.Editor, new StaffScope([keeper], []))!;
+        var blocker = team.Invite(admin, "blocker-purge@example.test", StaffRole.Editor, new StaffScope([club], []))!;
+        Assert.True(team.Accept(blocker.Id, "hash"));
+
+        Assert.Equal(ChangeStatus.Success, author.MoveToTrash(club, author.GetDraft(club)!.Page.Draft).Status);
+        Assert.Equal(ChangeStatus.NotFound, author.DeleteForever(squad).Status);
+        Assert.Contains("blocker-purge@example.test", author.DeleteForever(club).Error);
+        Assert.Single(author.Trash(), t => t.Page.Id == club);
+        var blocked = sp.GetRequiredService<IAccountDirectory<StaffAccount>>().Find("blocker-purge@example.test")!;
+        Assert.True(team.Change(admin, blocked.Id, StaffRole.Editor, true, new StaffScope([1], [])));
+        Assert.Equal(new PageChange(ChangeStatus.Success, club), author.DeleteForever(club));
+        Assert.Equal(ChangeStatus.NotFound, author.DeleteForever(club).Status);
+        Assert.DoesNotContain(author.Trash(), t => t.Page.Id == club);
+        Assert.Null(pages.Redirect("/club/squad"));
+        Assert.DoesNotContain(redirects.List(), r => r.NodeId == club);
+        var account = sp.GetRequiredService<IAccountDirectory<StaffAccount>>().Find("scoped-purge@example.test")!;
+        Assert.Equal([1], team.Current(account.Id, account.Stamp)!.Scope!.Branches);
+        Assert.Equal([1], team.Invitations().Single(i => i.Id == pending.Id).Scope!.Branches);
+        Assert.DoesNotContain(team.Invitations(), i => i.Id == lone.Id);
+        // The addresses are free again, and IDs are never reused, so a stale link cannot reach the new page.
+        var again = author.CreateDraft(1, "Club", "club", "page").PageId!.Value;
+        Assert.True(again > keeper);
+    }
 }

@@ -122,6 +122,7 @@ public sealed class AuthoringTests
         public IReadOnlyList<TrashEntry> Trashed() =>
             [new(new(4, 1, "/admin-news", "article", 2, 2), "Old", DateTimeOffset.UnixEpoch, ["/admin-news", "/members/x"], 2)];
         public bool TryRestore(int id) => false;
+        public PurgeResult? TryPurge(int id) => throw new NotSupportedException();
         public (int Id, int Parent, string? Path)? Moved { get; private set; }
         public MoveOutcome Outcome { get; set; } = MoveOutcome.Moved;
         public MoveOutcome TryMove(int id, int expected, int parentId, string? path)

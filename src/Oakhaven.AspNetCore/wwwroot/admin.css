@@ -108,3 +108,14 @@ fieldset:has(input[value=groups]:not(:checked)) label.choice.nested{opacity:.55}
 .media-item strong,.media-item small,.media-item code{display:block;overflow-wrap:anywhere}
 .media-item code{font-size:12px;margin-top:4px}
 @media(max-width:520px){.media-item{grid-template-columns:minmax(0,1fr)}}
+.trash-entry .purge{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.trash-entry .purge label{display:flex;gap:8px;align-items:center;font-weight:400;width:auto;margin:0;font-size:.9rem}
+.trash-entry .purge input{width:min(200px,45vw);margin:0}
+button.danger{color:#a62946;border-color:#e3b3bf}button.danger:hover{background:#fff0f3}
+.redirects{width:100%;border-collapse:collapse;margin:12px 0 24px}
+.redirects th,.redirects td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+.redirects td form{margin:0}
+.redirect-add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.redirect-add label{margin:0}.redirect-add input,.redirect-add select{margin-bottom:0}
+@media(max-width:640px){.redirect-add{grid-template-columns:minmax(0,1fr)}.redirects th:nth-child(3),.redirects td:nth-child(3){display:none}}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

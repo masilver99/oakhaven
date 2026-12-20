@@ -241,6 +241,55 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor, PageDefinition
         return true;
     }
 
+    public PurgeResult? TryPurge(int id)
+    {
+        db.ChangeTracker.Clear();
+        using var transaction = db.Database.BeginTransaction();
+        var branch = db.Nodes.IgnoreQueryFilters().AsNoTracking().Where(n => n.TrashRoot == id)
+            .Select(n => new { n.Id, n.ParentId }).ToList();
+        if (!branch.Any(n => n.Id == id)) return null;
+        var ids = branch.Select(n => n.Id).ToList();
+        var deleted = ids.ToHashSet();
+
+        // Staff scopes forget the deleted branches, so a grant never outlives its page. An account left with no
+        // grant blocks the deletion: an empty scope is invalid and a null one means the whole site.
+        StaffScope? Pruned(string json) => JsonSerializer.Deserialize<StaffScope>(json) is { } scope &&
+            scope.Branches.Any(deleted.Contains)
+            ? scope with { Branches = scope.Branches.Where(b => !deleted.Contains(b)).ToArray() } : null;
+        var accounts = db.Set<AccountRow<StaffAccount>>().Where(a => a.ScopeJson != null).ToList()
+            .Select(a => (Row: a, Scope: Pruned(a.ScopeJson!))).Where(a => a.Scope != null).ToList();
+        var blocking = accounts.Where(a => !a.Scope!.IsValid).Select(a => a.Row.Email.ToLowerInvariant())
+            .Order(StringComparer.Ordinal).ToList();
+        if (blocking.Count > 0) return new(0, blocking);
+        foreach (var (row, scope) in accounts)
+            row.ScopeJson = JsonSerializer.Serialize(scope);
+        var now = clock.GetUtcNow().ToUnixTimeSeconds();
+        foreach (var invitation in db.Set<InvitationRow>().Where(i => i.ScopeJson != null && i.AcceptedAt == null &&
+                     i.RevokedAt == null && i.ExpiresAt > now).ToList())
+            if (Pruned(invitation.ScopeJson!) is { } scope)
+            {
+                if (scope.IsValid) invitation.ScopeJson = JsonSerializer.Serialize(scope);
+                else invitation.RevokedAt = now; // An invitation to edit nothing.
+            }
+
+        db.Set<PageRedirect>().Where(r => ids.Contains(r.NodeId)).ExecuteDelete();
+        db.Revisions.Where(r => ids.Contains(r.NodeId)).ExecuteDelete();
+        // MySQL checks the parent key row by row, so delete leaves first rather than in one statement.
+        var remaining = branch.ToList();
+        while (remaining.Count > 0)
+        {
+            var parents = remaining.Select(n => n.ParentId).ToHashSet();
+            var leaves = remaining.Where(n => !parents.Contains(n.Id)).Select(n => n.Id).ToList();
+            db.Nodes.IgnoreQueryFilters().Where(n => leaves.Contains(n.Id)).ExecuteDelete();
+            remaining.RemoveAll(n => leaves.Contains(n.Id));
+        }
+        if (actor.Id != null)
+            db.Audit(actor.Id, "Deleted from Trash", $"Node {id} · {ids.Count} item{(ids.Count == 1 ? "" : "s")}");
+        db.SaveChanges();
+        transaction.Commit();
+        return new(ids.Count, []);
+    }
+
     public MoveOutcome TryMove(int id, int expected, int parentId, string? path)
     {
         // Entities tracked by earlier calls in this scope keep stale versions, and a query would not refresh them.

@@ -1,0 +1,41 @@
+@page "/admin/redirects"
+@model RedirectsModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redirects · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><a href="/admin/trash">Trash</a></header>
+<main class="settings">
+<h1>Redirects</h1>
+<p>Each address permanently redirects to a page, keeping the rest of the path and the query string, so <code>/old-news/2024</code> follows <code>/old-news</code>. Moving a page adds one automatically. A live page always wins over a redirect at the same address. Redirects follow their page when it moves again.</p>
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+@if (Model.Notice != null) { <p role="status">@Model.Notice</p> }
+<form method="post" asp-page-handler="Add" class="redirect-add">
+    <label>Old address <input asp-for="Path" placeholder="/old-news" maxlength="255" autocomplete="off" required></label>
+    <label>Destination <select asp-for="Target" required>
+        <option value="">Choose a published page</option>
+        @foreach (var target in Model.Targets) { <option value="@target.Page.Id">@target.Title · @target.Page.Path</option> }
+    </select></label>
+    <button>Add redirect</button>
+</form>
+@if (Model.Entries.Count == 0) { <p role="status">No redirects yet.</p> }
+else
+{
+    <table class="redirects">
+        <thead><tr><th scope="col">Address</th><th scope="col">Goes to</th><th scope="col">Added</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+        @foreach (var entry in Model.Entries)
+        {
+            <tr>
+                <td><code>@entry.Path</code></td>
+                <td>@if (entry.Target is null) { <span>@entry.Title · in Trash, answers 404</span> } else { <a href="/admin/@entry.NodeId">@entry.Title</a> <small>@entry.Target</small> }</td>
+                <td><small>@entry.Created.ToString("yyyy-MM-dd")</small></td>
+                <td><form method="post" asp-page-handler="Remove"><input type="hidden" name="path" value="@entry.Path"><button class="danger">Remove</button></form></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+</main></body></html>
