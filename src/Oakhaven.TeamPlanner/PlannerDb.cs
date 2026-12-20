@@ -143,4 +143,5 @@ internal sealed class PlannerSchema(PlannerDb db) : IModuleSchema
 {
     public string Module => TeamPlannerModule.ModuleKey;
     public void Migrate() => db.Database.Migrate();
+    public DbContext Data => db;
 }

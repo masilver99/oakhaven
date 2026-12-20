@@ -10,6 +10,7 @@ using Oakhaven.Persistence.EntityFrameworkCore;
 using Oakhaven.Persistence.MySql;
 using Oakhaven.Persistence.Postgres;
 using Oakhaven.Persistence.SqlServer;
+using Oakhaven.Persistence.Sqlite;
 
 namespace Oakhaven.IntegrationTests;
 
@@ -43,24 +44,30 @@ public sealed class ProviderTests
         Assert.Contains(placeholder, template);
         var name = "oak_test_" + Guid.NewGuid().ToString("N");
         var connection = template.Replace(placeholder, "Database=" + name);
-        var builder = new ServiceCollection().AddOakhaven(cms =>
+        static ServiceCollection Site(string provider, string connection)
         {
-            cms.Page("page", "Page");
-            cms.Collection("players", "Players", [], r => r.Name);
-            cms.Settings("identity", "Identity", "edit", [new("name", "Name", "General")],
-                new Dictionary<string, string> { ["name"] = "Default" }, v => v["name"]);
-            cms.Position("before", "Above");
-            cms.Widget("shared", "Shared", "Widget", [], sourceType: "notice");
-            cms.Section("panel", "Panel", "Panel", ["shared"]);
-            cms.Content("notice", "Notice", new Field("message", "Message", "General", Required: true));
-        }, new Oakhaven.TeamPlanner.TeamPlannerModule("players"));
-        switch (provider)
-        {
-            case "SqlServer": builder.AddOakhavenSqlServer(connection); break;
-            case "Postgres": builder.AddOakhavenPostgres(connection); break;
-            case "MySql": builder.AddOakhavenMySql(connection); break;
+            var builder = new ServiceCollection();
+            builder.AddOakhaven(cms =>
+            {
+                cms.Page("page", "Page");
+                cms.Collection("players", "Players", [], r => r.Name);
+                cms.Settings("identity", "Identity", "edit", [new("name", "Name", "General")],
+                    new Dictionary<string, string> { ["name"] = "Default" }, v => v["name"]);
+                cms.Position("before", "Above");
+                cms.Widget("shared", "Shared", "Widget", [], sourceType: "notice");
+                cms.Section("panel", "Panel", "Panel", ["shared"]);
+                cms.Content("notice", "Notice", new Field("message", "Message", "General", Required: true));
+            }, new Oakhaven.TeamPlanner.TeamPlannerModule("players"));
+            switch (provider)
+            {
+                case "SqlServer": builder.AddOakhavenSqlServer(connection); break;
+                case "Postgres": builder.AddOakhavenPostgres(connection); break;
+                case "MySql": builder.AddOakhavenMySql(connection); break;
+                case "Sqlite": builder.AddOakhavenSqlite(connection); break;
+            }
+            return builder;
         }
-
+        var builder = Site(provider, connection);
         using var services = builder.BuildServiceProvider(validateScopes: true);
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SiteDb>();
@@ -241,8 +248,39 @@ public sealed class ProviderTests
             Assert.Single(creates, r => r.Status == ChangeStatus.Success);
             Assert.Single(creates, r => r.Status == ChangeStatus.Invalid);
 
-            using var membership = services.CreateScope();
-            MembershipTests.Verify(membership.ServiceProvider);
+            using (var membership = services.CreateScope())
+                MembershipTests.Verify(membership.ServiceProvider);
+
+            // Restore into a second database on the same server, with explicit identity values, then into SQLite.
+            var backup = BackupTests.Take(services);
+            var copy = Site(provider, template.Replace(placeholder, "Database=" + name + "_copy"))
+                .BuildServiceProvider(validateScopes: true);
+            try
+            {
+                await BackupTests.Restore(copy, backup);
+                BackupTests.AssertSame(backup, BackupTests.Take(copy));
+                BackupTests.ContinuesIds(copy);
+            }
+            finally
+            {
+                using (var cleanup = copy.CreateScope())
+                    cleanup.ServiceProvider.GetRequiredService<SiteDb>().Database.EnsureDeleted();
+                await copy.DisposeAsync();
+            }
+            var file = Path.Combine(Path.GetTempPath(), name + ".db");
+            var local = Site("Sqlite", file).BuildServiceProvider(validateScopes: true);
+            try
+            {
+                await BackupTests.Restore(local, backup);
+                BackupTests.AssertSame(backup, BackupTests.Take(local));
+                BackupTests.ContinuesIds(local);
+            }
+            finally
+            {
+                await local.DisposeAsync();
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                File.Delete(file);
+            }
         }
         finally
         {

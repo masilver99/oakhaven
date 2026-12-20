@@ -30,6 +30,7 @@ public static class EntityFrameworkRegistration
         services.AddScoped<IPublishedPageStore, PublishedPageStore>();
         services.AddScoped<IPublishedContent, PublishedPageStore>();
         services.AddScoped<ISiteInitializer, SiteInitializer>();
+        services.AddScoped<SiteBackup>();
         return services;
     }
 }

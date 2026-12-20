@@ -760,6 +760,34 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             account("--suspend-staff")
             assert "Staff sign in" in http("/admin/database")
             assert "Staff sign in" in http("/admin/2")
+        # Backup and restore: one archive rebuilds the database, media and key ring in a fresh data directory.
+        archive = root/"site.zip"
+        def archive_command(*args):
+            return subprocess.run(["dotnet", "Oakhaven.Web.dll", *args], cwd=root/"out", env=env, timeout=120,
+                                  capture_output=True, text=True)
+        made = archive_command("--backup", str(archive))
+        assert made.returncode == 0 and "Backup written" in made.stdout, made.stdout + made.stderr
+        assert archive_command("--backup", str(archive)).returncode == 2
+        assert archive_command("--restore").returncode == 2
+        original_data = env["Oakhaven__Data"]
+        env["Oakhaven__Data"] = str(root/"restored")
+        try:
+            restored = archive_command("--restore", str(archive))
+            assert restored.returncode == 0 and "from a Sqlite backup" in restored.stdout, restored.stdout + restored.stderr
+            again = archive_command("--restore", str(archive))
+            assert again.returncode == 1 and "empty database" in again.stderr
+            assert sorted(p.name for p in (root/"restored"/"keys").iterdir()) == sorted(p.name for p in (root/"data"/"keys").iterdir())
+            assert (root/"restored"/"media"/asset.replace("-", "")).read_bytes() == png
+            client = build_opener(HTTPCookieProcessor(CookieJar()))
+            with host():
+                assert "Member sign in" in http("/old-news") and "Gallery" in http("/gallery")
+                assert media_path not in http("/gallery")
+                # The authenticator secret is protected by the restored key ring, so MFA sign-in still works.
+                assert "Staff sign in" not in writer_login()
+                status, _, content, _ = fetch(f"/admin/media/{asset}/file")
+                assert status == 200 and content == png
+        finally:
+            env["Oakhaven__Data"] = original_data
         print("Oakhaven smoke checks passed")
     except Exception:
         print((root/"server.log").read_text(errors="replace")[-3500:])

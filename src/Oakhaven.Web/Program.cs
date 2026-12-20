@@ -17,7 +17,14 @@ if (check >= 0 && (args.Length != 2 || check != 0 || string.IsNullOrWhiteSpace(a
     return;
 }
 var accountCommand = args.Any(SiteAccess.IsCommand);
-var builder = WebApplication.CreateBuilder(check >= 0 || accountCommand ? [] : args);
+var archive = args.Any(SiteArchive.IsCommand);
+if (archive && !SiteArchive.Valid(args))
+{
+    Console.Error.WriteLine("Usage: Oakhaven.Web --backup <new.zip> | --restore <backup.zip>");
+    Environment.ExitCode = 2;
+    return;
+}
+var builder = WebApplication.CreateBuilder(check >= 0 || accountCommand || archive ? [] : args);
 
 // Preserve the original repository-relative data directory when running from source.
 var root = builder.Environment.ContentRootPath;
@@ -89,8 +96,21 @@ try
     }
     stage = "data directory creation";
     Directory.CreateDirectory(Path.Combine(data, "keys"));
+    if (archive && args[0] == "--restore")
+    {
+        stage = "restore";
+        Environment.ExitCode = await SiteArchive.RestoreAsync(scope.ServiceProvider, Path.GetFullPath(args[1]),
+            Path.Combine(data, "keys"), Portside.SeedPages);
+        return;
+    }
     stage = "database migration and content compatibility";
     scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize(Portside.SeedPages);
+    if (archive)
+    {
+        stage = "backup";
+        Environment.ExitCode = SiteArchive.Backup(scope.ServiceProvider, Path.GetFullPath(args[1]), Path.Combine(data, "keys"));
+        return;
+    }
     if (accountCommand)
     {
         stage = "account administration";

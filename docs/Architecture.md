@@ -300,6 +300,16 @@ Uploads at `/admin/media` accept JPEG, PNG, GIF, WebP and PDF up to 10 MB. The t
 
 The `media` field input stores an asset ID. Saving a draft only checks the format. Publishing a page or content item requires each chosen asset to be published. While a published page, content item, record or current settings revision mentions an asset's ID, the library refuses to unpublish or delete it and names the users. The check is a text match on stored JSON, which is exact because IDs are random GUIDs. `Html.CmsImageAsync(value)` renders an image only when the asset is published, an image, and allowed for the visitor. An asset's audience is independent of the pages using it, so give a members-only page members-only images. Settings and Database forms show a media field as a plain ID box. Resizing, derivatives, folders and bulk upload are not built yet.
 
+### Backup, restore and upgrade
+
+`dotnet Oakhaven.Web.dll --backup site.zip` checks and migrates the site like a normal start, then writes one archive. [SiteBackup](../src/Oakhaven.Persistence.EntityFrameworkCore/SiteBackup.cs) reads every table of the CMS context and of each module that exposes `IModuleSchema.Data`, through the EF model rather than provider SQL. Each table becomes `site/{Table}.json` or `modules/{module}/{Table}.json`, ordered by key with trees written parents first. Media binaries go in `media/{id}`, and the host adds the Data Protection key ring as `keys/*.xml`. `backup.json` records the format, time, provider, row counts and applied migrations by name. The archive holds password hashes, authenticator secrets and the keys that unlock them. Store it like a secret. The command refuses to overwrite an existing file.
+
+`--restore site.zip` needs a database with no Oakhaven rows, which in practice means a new database or SQLite file. It migrates the empty schema and compares the backup's latest migration with this release's by name, since SQLite carries one extra provider-only index migration. It refuses archives from a newer or older release. To move an old backup forward, restore it with the release that made it, then start the new release. All rows load in one transaction per context with their original IDs. SQL Server uses `IDENTITY_INSERT`, and PostgreSQL moves its identity sequences past the restored rows. The stored definition manifest is checked before commit. The normal startup checks run before the media files and keys are copied. Restored keys never replace a key file that already exists. DateTime values are stored as UTC on every provider.
+
+Because rows pass through the model, a backup from one provider restores into another. The provider trials restore each server's backup into a second database on that server and into SQLite, then compare every row. Identity columns and audit history continue from the highest restored ID. Tables load whole into memory, which is fine for club-sized sites. Larger installations should use the native tools in the table below.
+
+`python tests/upgrade.py <ref>` publishes an earlier commit and creates a site and staff account with it. It then starts the working tree on the same data directory so pending migrations run against real rows. It checks that pages are unchanged, then backs up and restores the upgraded site. `verify.py` runs it from `OAKHAVEN_UPGRADE_BASE` (default `HEAD`). The December 20 rehearsal from `646139f` applied the Trash, redirect and media migrations to a Phase 3 site.
+
 ## Migrations and verification
 
 The first migration remains `20261219000000_Initial`. SQLite then adds `IX_Nodes_ParentId` and the shared `DefinitionManifests` table. The other engines each own their initial migration and manifest migration. The local host applies pending migrations on startup. Stop the host and back up the full data directory before upgrading a site you care about. For shared deployments, plan a separate reviewed migration step and rehearse restoration.
@@ -317,7 +327,7 @@ For a future schema change, run `dotnet ef migrations add DescriptiveName --proj
 
 ## Provider configuration and trials
 
-Select one store with `Oakhaven__Provider`. Use `Sqlite` for the original local file. For a server set `ConnectionStrings__Oakhaven` in deployment configuration and supply the target database name. The host applies migrations and seeds an empty store. Changing providers selects a different database. It does not transfer site data. Keep data protection keys in the configured data directory on every provider.
+Select one store with `Oakhaven__Provider`. Use `Sqlite` for the original local file. For a server set `ConnectionStrings__Oakhaven` in deployment configuration and supply the target database name. The host applies migrations and seeds an empty store. Changing providers selects a different database. Use `--backup` and `--restore` to move a site between providers. Keep data protection keys in the configured data directory on every provider.
 
 | Provider | EF adapter | Local trial | Recovery rehearsal |
 | --- | --- | --- | --- |
@@ -332,7 +342,7 @@ The current routes use lowercase ASCII segments. New paths have a 255-character 
 
 ### Repeat the verification
 
-Run `python tests/verify.py` from the repository root on a machine with the .NET SDK, Python 3.10+ and access to three disposable server instances. This runner builds Release with warnings treated as errors, requires the provider trials, and runs the published HTTP smoke test and manifest check. It is suitable for CI. No hosted CI service is configured.
+Run `python tests/verify.py` from the repository root on a machine with the .NET SDK, Python 3.10+ and access to three disposable server instances. This runner builds Release with warnings treated as errors and requires the provider trials. It runs the published HTTP smoke test with the manifest check and a backup restored into a fresh data directory, then the upgrade rehearsal. [The Providers workflow](../.github/workflows/providers.yml) runs it on GitHub Actions with SQL Server 2022, PostgreSQL 16 and MySQL 8.0 service containers. Pull requests use their base commit as the upgrade base. The repository has no remote yet, so the workflow has not run on a hosted runner.
 
 Set the following environment variables through your local secret store or CI runner. Each connection string needs exactly one literal `Database={database}` entry. Supply authentication separately through the connection settings for the test environment. Use isolated instances with permission to create and drop test databases. Each test substitutes a randomly named database and drops it on completion. Never point this runner at a production server.
 

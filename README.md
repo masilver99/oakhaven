@@ -130,6 +130,7 @@ The host applies pending SQLite migrations at startup. **Before upgrading an exi
 18. Open [/sitemap.xml](http://127.0.0.1:5188/sitemap.xml). It lists published public pages and player profiles only. Members-only pages, drafts, shared content and Trash never appear. `/robots.txt` points crawlers to it.
 19. Open a page you added, expand **Location** under Properties, choose another parent or URL segment and select **Move**. Its descendants move too, and the old address redirects permanently to the new one, query string included. If the new parent changes who can open the branch, the editor shows both audiences and asks you to confirm.
 20. Open **Media** in the editor header and upload a JPEG, PNG, GIF, WebP or PDF of up to 10 MB with alternative text. It starts as a draft that only staff can see. Publish it, then choose it under **Media → Image** on a content page and publish the page. Member managers can limit a file to signed-in members or groups. A file that published content still uses cannot be unpublished or deleted.
+21. Stop the site and run `dotnet run --project src/Oakhaven.Web -- --backup portside.zip`. The archive holds the database, media files and the keys that protect sessions and authenticator secrets, so keep it private. To restore it, point `Oakhaven__Data` (or the connection string) at an empty location and run `-- --restore portside.zip`. The backup can come from another database provider.
 
 ## Code map
 
@@ -159,7 +160,7 @@ For the complete four-engine check, provision disposable test servers and run `p
 2. Pin impact reviews to dependency versions before shared deployment. Establish revisioned hierarchy before introducing moves.
 3. Define audit retention, independent log storage and operator-assisted recovery before any shared deployment.
 
-This slice has no production deployment, automatic draft recovery, redirect management or permanent deletion. It uses a single site, fixed routes after creation, a single inherited announcement, scoped layout sections and text-only body blocks. The fixture example is one page of data. The Players collection demonstrates how a directory can serve many detail pages.
+This slice has no production deployment, automatic draft recovery, redirect management or permanent deletion. Backups are full snapshots taken from the command line. It uses a single site, fixed routes after creation, a single inherited announcement, scoped layout sections and text-only body blocks. The fixture example is one page of data. The Players collection demonstrates how a directory can serve many detail pages.
 
 
 ## Design references

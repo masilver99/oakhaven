@@ -23,4 +23,7 @@ public interface IModuleSchema
 {
     string Module { get; }
     void Migrate();
+
+    /// <summary>The module's context, so backups include its tables. Null when the module stores nothing.</summary>
+    DbContext? Data => null;
 }
