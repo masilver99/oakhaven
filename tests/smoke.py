@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 import base64, hmac, secrets
 from http.cookiejar import CookieJar
-import json, os, re, socket, subprocess, tempfile, time
+import json, os, re, socket, struct, subprocess, tempfile, time, zlib
 from pathlib import Path
 from urllib.request import build_opener, HTTPCookieProcessor, Request
 from urllib.parse import urlencode
@@ -706,16 +706,30 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
                         return resp.status, resp.headers, resp.read(), resp.url
                 except HTTPError as exc:
                     return exc.code, exc.headers, exc.read(), path
-            png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+            def chunk(kind, data):
+                return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+            def png_header(width, height):
+                return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            def make_png(width, height):
+                row = b"\x00" + bytes([200, 40, 40]) * (width // 2) + bytes([40, 40, 200]) * (width - width // 2)
+                return png_header(width, height) + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b"")
+            png = make_png(700, 350)
             status, page = upload("evil.png", b"<svg onload=alert(1)><script>alert(1)</script></svg>")
             assert status == 422 and "Upload a JPEG" in page
+            status, page = upload("broken.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 200)
+            assert status == 422 and "cannot be read" in page
+            status, page = upload("huge.png", png_header(9000, 9000) + make_png(1, 1)[33:])
+            assert status == 422 and "50 megapixels" in page
             status, page = upload("Squad Photo.PNG", png, alt="The squad")
             assert status == 200 and "Uploaded as a draft" in page and "squad-photo.png" in page
             asset = re.search(r'name="id" value="([0-9a-f-]{36})"', page)[1]
             media_path = f"/media/{asset}/squad-photo.png"
-            assert fetch(media_path)[0] == 404
+            assert fetch(media_path)[0] == 404 and fetch(media_path+"?w=320")[0] == 404
             status, headers, content, _ = fetch(f"/admin/media/{asset}/file")
             assert status == 200 and content == png and headers["X-Content-Type-Options"] == "nosniff"
+            assert "700 × 350 px" in page and f"/admin/media/{asset}/file?w=320" in page
+            status, headers, content, _ = fetch(f"/admin/media/{asset}/file?w=320")
+            assert status == 200 and headers["Content-Type"] == "image/webp" and content[:4] == b"RIFF"
             created = http("/admin?handler=Create", dict(parent=1, title="Gallery", slug="gallery", type="standard",
                                                         __RequestVerificationToken=token()))
             gallery = re.search('id="editor" action="(/admin/[0-9]+)"', created)[1]
@@ -729,9 +743,16 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "Media saved" in media_update(1, published="true", accessMode="everyone")
             assert "Page published" in http(gallery, gallery_form)
             staff_client, client = client, anonymous
-            assert f'src="{media_path}"' in http("/gallery") and 'alt="The squad"' in http("/gallery")
+            gallery_page = http("/gallery")
+            assert f'src="{media_path}?w=640"' in gallery_page and 'alt="The squad"' in gallery_page
+            assert f'srcset="{media_path}?w=320 320w, {media_path}?w=640 640w, {media_path} 700w"' in gallery_page
+            assert 'width="700"' in gallery_page and 'height="350"' in gallery_page
             status, headers, content, _ = fetch(media_path)
             assert status == 200 and content == png and headers["Content-Type"] == "image/png"
+            status, headers, content, _ = fetch(media_path+"?w=640")
+            assert status == 200 and headers["Content-Type"] == "image/webp" and content[:4] == b"RIFF"
+            assert "sandbox" in headers["Content-Security-Policy"]
+            assert fetch(media_path+"?w=1280")[0] == 404 and fetch(media_path+"?w=500")[0] == 404
             assert headers["X-Content-Type-Options"] == "nosniff" and "sandbox" in headers["Content-Security-Policy"]
             assert fetch(f"/admin/media/{asset}/file")[3].startswith(url+"/admin/login")
             client = staff_client
@@ -742,7 +763,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "Media saved" in media_update(2, published="true", accessMode="groups", accessGroup="coaches")
             client = anonymous
             assert media_path not in http("/gallery")
-            assert "/members/login" in fetch(media_path)[3]
+            assert "/members/login" in fetch(media_path)[3] and "/members/login" in fetch(media_path+"?w=640")[3]
             client = staff_client
             # Redirects: added by hand, checked against pages and removed; then permanent deletion from Trash.
             assert 'href="/admin/redirects"' in http("/admin")
@@ -802,6 +823,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert again.returncode == 1 and "empty database" in again.stderr
             assert sorted(p.name for p in (root/"restored"/"keys").iterdir()) == sorted(p.name for p in (root/"data"/"keys").iterdir())
             assert (root/"restored"/"media"/asset.replace("-", "")).read_bytes() == png
+            assert any((root/"data"/"renditions").iterdir()) and not (root/"restored"/"renditions").exists()
             client = build_opener(HTTPCookieProcessor(CookieJar()))
             with host():
                 assert "Member sign in" in http("/club-room/coaches") and "Gallery" in http("/gallery")
@@ -813,6 +835,10 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
                 assert "Old address" in http("/admin/redirects") and "Delete forever" not in http("/admin/trash")
                 status, _, content, _ = fetch(f"/admin/media/{asset}/file")
                 assert status == 200 and content == png
+                # Resized copies are a cache, so the backup leaves them out and the restored site makes them again.
+                status, headers, content, _ = fetch(f"/admin/media/{asset}/file?w=640")
+                assert status == 200 and headers["Content-Type"] == "image/webp"
+                assert "700 × 350 px" in http("/admin/media")
         finally:
             env["Oakhaven__Data"] = original_data
         print("Oakhaven smoke checks passed")

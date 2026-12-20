@@ -198,6 +198,9 @@ namespace Oakhaven.Persistence.MySql.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<int?>("Height")
+                        .HasColumnType("int");
+
                     b.Property<long>("Length")
                         .HasColumnType("bigint");
 
@@ -211,6 +214,9 @@ namespace Oakhaven.Persistence.MySql.Migrations
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Width")
                         .HasColumnType("int");
 
                     b.HasKey("Id");

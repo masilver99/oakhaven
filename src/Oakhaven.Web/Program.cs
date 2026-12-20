@@ -36,6 +36,8 @@ builder.Services.AddOakhaven(Portside.Register, new RosterModule(), new TeamPlan
 builder.Services.AddSiteAccess();
 builder.Services.AddScoped<MemberVerification>();
 builder.Services.AddSingleton<IMediaFiles>(new FolderMediaFiles(Path.Combine(data, "media")));
+builder.Services.AddSingleton(services => new MediaRenditions(services.GetRequiredService<IMediaFiles>(),
+    Path.Combine(data, "renditions"), services.GetRequiredService<ILogger<MediaRenditions>>()));
 builder.Services.AddScoped<StaffInvitations>();
 var smtp = builder.Configuration.GetSection("Oakhaven:Smtp");
 if (string.IsNullOrWhiteSpace(smtp["Host"]))
@@ -105,6 +107,9 @@ try
     }
     stage = "database migration and content compatibility";
     scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize(Portside.SeedPages);
+    stage = "media measurement";
+    if (MediaImages.MeasureExisting(scope.ServiceProvider) is > 0 and var measured)
+        app.Logger.LogInformation("Recorded the size of {Count} existing images", measured);
     if (archive)
     {
         stage = "backup";

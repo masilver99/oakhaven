@@ -7,5 +7,8 @@
     <ProjectReference Include="../Oakhaven.Authoring/Oakhaven.Authoring.csproj" />
     <ProjectReference Include="../Oakhaven.Delivery/Oakhaven.Delivery.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- MIT-licensed decoder and resizer. The Linux assets carry their own fontconfig-free native library. -->
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
   </ItemGroup>
 </Project>

@@ -8,8 +8,8 @@ namespace Oakhaven.AspNetCore.Pages;
 
 [RequestSizeLimit(MediaTypes.MaxBytes + 1024 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = MediaTypes.MaxBytes + 1024 * 1024)]
-public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, PageDefinitions definitions,
-    TimeProvider clock) : PageModel
+public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, MediaRenditions renditions,
+    PageDefinitions definitions, TimeProvider clock) : PageModel
 {
     public const int PageSize = 50;
     public IReadOnlyList<MediaAsset> Assets { get; private set; } = [];
@@ -48,6 +48,15 @@ public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, 
         if (MediaTypes.Sniff(head.AsSpan(0, read)) is not { } sniffed) return Show(error: allowed);
         var (type, extension) = sniffed;
         upload.Position = 0;
+        (int Width, int Height)? size = null;
+        if (type.StartsWith("image/", StringComparison.Ordinal))
+        {
+            // The first bytes only name the format. Reading the header proves the image is readable and sized sanely.
+            size = MediaImages.Inspect(upload);
+            if (size is null)
+                return Show(error: "This image cannot be read, or is larger than 50 megapixels. Export it again and retry.");
+            upload.Position = 0;
+        }
 
         var id = Guid.NewGuid();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -55,7 +64,8 @@ public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, 
         try
         {
             library.Add(new(id, MediaTypes.SafeName(file.FileName, extension), type, file.Length,
-                Convert.ToHexStringLower(hash.GetHashAndReset()), alt, null, false, clock.GetUtcNow(), 1));
+                Convert.ToHexStringLower(hash.GetHashAndReset()), alt, null, false, clock.GetUtcNow(), 1,
+                size?.Width, size?.Height));
         }
         catch
         {
@@ -103,6 +113,7 @@ public sealed class MediaLibraryModel(IMediaLibrary library, IMediaFiles files, 
         {
             case MediaChange.Saved:
                 files.Delete(id);
+                renditions.Forget(id);
                 return RedirectToPage(new { p, notice = "Media deleted." });
             case MediaChange.InUse:
                 return Show(p, "Still used by " + string.Join(", ", library.UsedBy(id).Take(8)) + ". Remove it there first.");

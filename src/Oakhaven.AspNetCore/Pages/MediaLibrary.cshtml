@@ -9,7 +9,7 @@
 <header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Media</strong></header>
 <main class="settings media">
 <h1>Media</h1>
-<p>Files are stored privately and served from <code>/media</code> only once published, and only to their audience. Upload JPEG, PNG, GIF, WebP or PDF files of up to 10 MB. Choose an image for a page in its <strong>Media</strong> properties.</p>
+<p>Files are stored privately and served from <code>/media</code> only once published, and only to their audience. Upload JPEG, PNG, GIF, WebP or PDF files of up to 10 MB. Pages show JPEG and PNG images at a size that suits each screen, without the photo's embedded camera details. Choose an image for a page in its <strong>Media</strong> properties.</p>
 @if (Model.Notice is { Length: > 0 }) { <p role="status">@Model.Notice</p> }
 @if (Model.Error != null) { <p role="alert">@Model.Error</p> }
 <form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="upload">
@@ -22,11 +22,11 @@
 {
     var mode = asset.Audience == null ? "everyone" : asset.Audience.Groups.Length == 0 ? "members" : "groups";
     <article class="media-item" aria-label="@asset.FileName">
-        <div class="thumb">@if (asset.IsImage){<img src="/admin/media/@asset.Id/file" alt="">}else{<span>PDF</span>}</div>
+        <div class="thumb">@if (asset.IsImage){<img src="/admin/media/@asset.Id/file@(asset.Renditions.Contains(320) ? "?w=320" : "")" alt="">}else{<span>PDF</span>}</div>
         <form method="post" asp-page-handler="Update" asp-route-p="@Model.Number">
             <input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
             <strong>@asset.FileName</strong>
-            <small>@(asset.Length / 1024 + 1) KB · @asset.ContentType · @(asset.Published ? "Published" : "Draft") · @asset.Access.Describe(Model.Groups)</small>
+            <small>@(asset.Length / 1024 + 1) KB · @asset.ContentType · @if (asset.Width is { } width){<text>@width × @asset.Height px · </text>}@(asset.Published ? "Published" : "Draft") · @asset.Access.Describe(Model.Groups)</small>
             @if (asset.Published){<code>@asset.Url</code>}
             <label>Alternative text<input name="alt" maxlength="250" value="@asset.Alt"></label>
             @if (User.CanPublish()){<label class="choice"><input type="checkbox" name="published" value="true" checked="@asset.Published"> Published</label>}

@@ -94,7 +94,7 @@ Resolve these scoped services through constructor injection or Razor `@inject`. 
 | `IPublishedCollections.Open<T>(key)` | Open a collection with the exact model type declared at registration. |
 | `IPublishedRecords` | Read raw published collection rows when implementing a custom projection. |
 | `ISiteSettings.Get<T>(key)` | Read effective settings with site overrides applied. |
-| `Html.CmsImageAsync(value)` | Render a `media` field as an image when the visitor may see the asset. `IMediaLibrary.Get(id)` reads metadata; `MediaAsset.Url` is the protected address. |
+| `Html.CmsImageAsync(value, cssClass, sizes)` | Render a `media` field as an image when the visitor may see the asset, with `width`, `height` and a `srcset` of resized copies. Pass `sizes` when the image is narrower than the window, such as `"(min-width: 900px) 33vw, 100vw"`. `IMediaLibrary.Get(id)` reads metadata; `MediaAsset.Url` is the protected address and `RenditionUrl(width)` a resized copy. |
 | `IPageAuthoring.Move(id, version, parentId, segment)` | Move a branch. Old routed addresses redirect permanently. `IPublishedPages.Redirect(path)` resolves them. |
 | `IPageAuthoring.MoveToTrash(id, version)` / `Restore(id)` | Take a branch off the website with its history kept, or bring it back. `Trash()` lists trashed branches. `DeleteForever(id)` removes a trashed branch and prunes staff scopes. Check `content.purge` first. |
 | `RedirectAuthoring.Add(path, pageId)` / `Remove(path)` | Manage extra permanent redirects, for example when importing an old site. `List()` shows each redirect with its destination. |

@@ -119,9 +119,19 @@ public sealed class MembershipTests
         // Media: drafts stay private, and published use blocks unpublishing and deletion on every provider.
         var media = sp.GetRequiredService<IMediaLibrary>();
         var photo = new MediaAsset(Guid.NewGuid(), "squad-photo.png", "image/png", 68, new string('a', 64), "Squad ⚽",
-            null, false, DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), 1);
+            null, false, DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), 1, 1600, 900);
         media.Add(photo);
         Assert.Equal(photo, media.Get(photo.Id));
+        var older = photo with { Id = Guid.NewGuid(), FileName = "older.jpg", Width = null, Height = null };
+        var leaflet = older with { Id = Guid.NewGuid(), FileName = "leaflet.pdf", ContentType = "application/pdf" };
+        media.Add(older);
+        media.Add(leaflet);
+        Assert.Equal([older.Id], media.Unmeasured(10).Select(m => m.Id));
+        media.Measure(older.Id, 640, 480);
+        Assert.Empty(media.Unmeasured(10));
+        Assert.Equal(older with { Width = 640, Height = 480 }, media.Get(older.Id));
+        Assert.Equal(MediaChange.Saved, media.Delete(older.Id, 1));
+        Assert.Equal(MediaChange.Saved, media.Delete(leaflet.Id, 1));
         Assert.Equal(MediaChange.Stale, media.Update(photo.Id, 9, "x", null, true));
         Assert.Equal(MediaChange.Saved, media.Update(photo.Id, 1, "Squad ⚽", new(["coaches"]), true));
         Assert.Equal((true, 2), (media.Get(photo.Id)!.Published, media.Get(photo.Id)!.Version));
