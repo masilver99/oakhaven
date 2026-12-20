@@ -8,7 +8,14 @@ using Oakhaven.Persistence.Postgres;
 using Oakhaven.Persistence.MySql;
 using Oakhaven.Web;
 
-var builder = WebApplication.CreateBuilder(args);
+var check = Array.IndexOf(args, "--check-manifest");
+if (check >= 0 && (args.Length != 2 || check != 0 || string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith("--")))
+{
+    Console.Error.WriteLine("Usage: Oakhaven.Web --check-manifest <previous.json>");
+    Environment.ExitCode = 2;
+    return;
+}
+var builder = WebApplication.CreateBuilder(check >= 0 ? [] : args);
 
 // Preserve the original repository-relative data directory when running from source.
 var root = builder.Environment.ContentRootPath;
@@ -16,7 +23,10 @@ if (File.Exists(Path.Combine(root, "Oakhaven.Web.csproj")) && File.Exists(Path.C
     root = Path.GetFullPath("../..", root);
 var data = Path.GetFullPath(builder.Configuration["Oakhaven:Data"] ?? "App_Data", root);
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(data, "keys")));
-builder.Services.AddOakhaven(Portside.Register);
+builder.Services.AddOakhaven(Portside.Register, new RosterModule());
+// Local demo only. Replace with staff authorization before shared deployment.
+builder.Services.AddAuthorization(options => options.AddPolicy("club.settings.edit",
+    policy => policy.RequireAssertion(_ => true)));
 builder.Services.Configure<AdminOptions>(admin =>
 {
     admin.SiteName = "Portside FC";
@@ -45,6 +55,25 @@ try
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.ValidateOakhaven();
     var catalog = scope.ServiceProvider.GetRequiredService<PageDefinitions>();
+    if (check >= 0)
+    {
+        try
+        {
+            catalog.CheckCompatibility(File.ReadAllText(args[1]));
+            Console.WriteLine("Definition manifest is compatible.");
+        }
+        catch (InvalidOperationException error)
+        {
+            Console.Error.WriteLine(error.Message);
+            Environment.ExitCode = 1;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine("Cannot read the baseline manifest. Check its path and JSON format.");
+            Environment.ExitCode = 2;
+        }
+        return;
+    }
     if (args.Contains("--manifest"))
     {
         Console.WriteLine(catalog.Manifest);

@@ -13,6 +13,7 @@ public sealed class SiteModel(IPublishedPages pages) : PageModel
         if (pages.Get(slug ?? "/") is not { } site)
             return NotFound();
 
+        if (site.RedirectPath is string redirect) return LocalRedirectPermanent(redirect);
         Site = site;
         return Page();
     }

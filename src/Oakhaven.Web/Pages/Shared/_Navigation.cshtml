@@ -1,0 +1,15 @@
+@using Oakhaven.Core
+@model IReadOnlyDictionary<string,string>
+@inject IPublishedContent ContentStore
+@{
+    var local = Model.GetValueOrDefault("links", "");
+    var shared = Field.TryId(Model.GetValueOrDefault("navigation", ""), out var id)
+        ? ContentStore.Get(id, "navigation")?.Fields.GetValueOrDefault("links") : null;
+}
+@foreach (var list in new[] { local, shared })
+{
+    if (!string.IsNullOrEmpty(list) && Field.Rows(list) is { Count: > 0 } rows)
+    {
+        <nav aria-label="Related links"><partial name="_LinkRows" model="rows" /></nav>
+    }
+}

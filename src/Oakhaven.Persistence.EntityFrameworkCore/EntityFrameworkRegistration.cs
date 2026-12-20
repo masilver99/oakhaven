@@ -12,8 +12,12 @@ public static class EntityFrameworkRegistration
         this IServiceCollection services, Action<DbContextOptionsBuilder> configure)
     {
         services.AddDbContext<SiteDb>(configure);
+        services.AddScoped<IRecordStore, RecordStore>();
+        services.AddScoped<IPublishedRecords, RecordStore>();
+        services.AddScoped<ISettingsStore, SettingsStore>();
         services.AddScoped<IAuthoringStore, AuthoringStore>();
         services.AddScoped<IPublishedPageStore, PublishedPageStore>();
+        services.AddScoped<IPublishedContent, PublishedPageStore>();
         services.AddScoped<ISiteInitializer, SiteInitializer>();
         return services;
     }

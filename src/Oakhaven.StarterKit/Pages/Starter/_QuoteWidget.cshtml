@@ -1,0 +1,5 @@
+@model Oakhaven.StarterKit.Quotation
+<blockquote class="widget">
+<p>@Model.Text</p>
+@if (!string.IsNullOrWhiteSpace(Model.Credit)){<cite>@Model.Credit</cite>}
+</blockquote>

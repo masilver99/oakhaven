@@ -1,0 +1,16 @@
+@using Oakhaven.Core
+@model IReadOnlyList<FieldRow>
+@inject IPublishedPageStore PagesStore
+<ul>
+@foreach (var row in Model)
+{
+    if (PagesStore.ResolveLink(row.Value("destination")) is not string href) continue;
+    <li>
+        <a href="@href">@row.Value("label")</a>
+        @if (Field.Rows(row.Value("children")) is { Count: > 0 } children)
+        {
+            <partial name="_LinkRows" model="children" />
+        }
+    </li>
+}
+</ul>

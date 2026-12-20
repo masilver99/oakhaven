@@ -52,7 +52,6 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Path")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<int?>("Published")
@@ -64,11 +63,83 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("Path");
-
                     b.HasIndex("ParentId");
 
+                    b.HasIndex("Path")
+                        .IsUnique()
+                        .HasFilter("[Path] IS NOT NULL");
+
                     b.ToTable("Nodes", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.RecordHead", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Collection")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Draft")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Published")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Collection");
+
+                    b.ToTable("CollectionRecords", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.RecordRoute", b =>
+                {
+                    b.Property<string>("Collection")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Slug")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Collection", "Slug");
+
+                    b.HasIndex("RecordId");
+
+                    b.ToTable("RecordRoutes", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.RecordVersion", b =>
+                {
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("RecordId", "Number");
+
+                    b.ToTable("RecordVersions", (string)null);
                 });
 
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.Revision", b =>
@@ -91,11 +162,50 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                     b.ToTable("Revisions", (string)null);
                 });
 
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.SettingRevision", b =>
+                {
+                    b.Property<string>("GroupKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Overrides")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("GroupKey", "Version");
+
+                    b.ToTable("SettingRevisions", (string)null);
+                });
+
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.Node", b =>
                 {
                     b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.Node", null)
                         .WithMany()
                         .HasForeignKey("ParentId");
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.RecordRoute", b =>
+                {
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.RecordHead", null)
+                        .WithMany()
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.RecordVersion", b =>
+                {
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.RecordHead", null)
+                        .WithMany()
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.Revision", b =>

@@ -1,0 +1,7 @@
+@model Oakhaven.Core.WidgetData
+<div class="widget">
+@if (!string.IsNullOrWhiteSpace(Model.Value("heading"))){<h2>@Model.Value("heading")</h2>}
+<p>@Model.Value("body")</p>
+<partial name="_Navigation" model="Model.Values" />
+<partial name="_RelatedLink" model="Model.Values" />
+</div>

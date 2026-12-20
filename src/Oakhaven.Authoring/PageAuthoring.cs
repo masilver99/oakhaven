@@ -8,13 +8,25 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
     public PageDraft? GetDraft(int id) => store.GetDraft(id);
     public IReadOnlyList<TreeEntry> Tree() => store.Tree();
 
-    public PageChange CreateDraft(int parentId, string title, string slug, string type)
+    public PageChange CreateDraft(int parentId, string title, string? slug, string type)
     {
         if (string.IsNullOrEmpty(type) || !definitions.Contains(type) || store.Find(parentId) is not { } parent ||
             !definitions.Get(parent.Type).Allows(type))
             return new(ChangeStatus.BadRequest);
 
-        if (string.IsNullOrWhiteSpace(title) || title.Length > 90 || slug == "admin" ||
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 90)
+            return new(ChangeStatus.Invalid, Error: "Enter a name of up to 90 characters.");
+
+        if (definitions.Get(type).View is null)
+        {
+            if (!string.IsNullOrEmpty(slug))
+                return new(ChangeStatus.BadRequest);
+            var item = new Document(new Dictionary<string, string>(), [], ItemName: title.Trim());
+            return new(ChangeStatus.Success, store.TryCreate(parentId, null, type, item)
+                ?? throw new InvalidOperationException("Could not create content."));
+        }
+
+        if (parent.Path is null || slug == "admin" ||
             !Regex.IsMatch(slug ?? "", @"\A[a-z0-9]+(-[a-z0-9]+)*\z"))
             return new(ChangeStatus.Invalid, Error: "Enter a title and a valid URL segment.");
 
@@ -27,13 +39,46 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
             : new(ChangeStatus.Invalid, Error: "That URL is already in use.");
     }
 
-    public PageChange Save(int id, int expected, Document content, bool publish)
+    public PageChange Save(int id, int expected, Document content, bool publish) =>
+        Write(id, expected, content, publish, layoutOnly: false);
+
+    public PageChange PublishLayout(int id, int expected, Document content) =>
+        Write(id, expected, content, publish: true, layoutOnly: true);
+
+    private PageChange Write(int id, int expected, Document content, bool publish, bool layoutOnly)
     {
         if (store.Find(id) is not { } page)
             return new(ChangeStatus.NotFound);
 
         var schema = definitions.Get(page.Type);
-        if (!content.HasValidStructure() || content.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())
+        if (!content.HasValidStructure() || !definitions.Layout.Accepts(content, schema.View != null) ||
+            content.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())
+            return new(ChangeStatus.BadRequest);
+
+        var targets = new Dictionary<int, PageInfo?>();
+        bool Available(int target, string? type)
+        {
+            if (!targets.TryGetValue(target, out var item))
+                targets[target] = item = store.Find(target);
+            return item?.Published != null && (type == null ? item.Path != null : item.Type == type);
+        }
+
+        if (Field.FirstError(schema.Fields, content.Fields, available: Available) is string fieldError)
+            return new(ChangeStatus.Invalid, Error: fieldError);
+        if (definitions.Layout.FieldError(content, available: Available) is string widgetError)
+            return new(ChangeStatus.Invalid, Error: widgetError, LayoutError: true);
+
+        if (layoutOnly && (schema.View is null || page.Published == null))
+            return new(ChangeStatus.BadRequest);
+
+        if (schema.View is null)
+        {
+            if (content.Blocks.Count != 0 || content.BannerMode != "inherit" || content.Banner != "")
+                return new(ChangeStatus.BadRequest);
+            if (string.IsNullOrWhiteSpace(content.ItemName) || content.ItemName.Length > 90)
+                return new(ChangeStatus.Invalid, Error: "Enter a name of up to 90 characters.");
+        }
+        else if (content.ItemName != null)
             return new(ChangeStatus.BadRequest);
 
         if (string.IsNullOrWhiteSpace(content.Title))
@@ -41,18 +86,27 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
 
         if (publish)
         {
+            if (definitions.Layout.PublishError(content, Available) is string error)
+                return new(ChangeStatus.Invalid, Error: error, LayoutError: true);
             var missing = schema.Fields
                 .Where(f => f.Required && string.IsNullOrWhiteSpace(content.Value(f.Key)))
                 .Select(f => $"{f.Group} / {f.Label}").ToList();
-            if (missing.Count > 0)
+            if (!layoutOnly && missing.Count > 0)
                 return new(ChangeStatus.Invalid, Error: "Complete these fields before publishing — " + string.Join(", ", missing));
-            if (page.ParentId is int parent && store.Find(parent)?.Published is null)
+            if (!layoutOnly && Field.FirstError(schema.Fields, content.Fields, publishing: true) is string rowError)
+                return new(ChangeStatus.Invalid, Error: rowError);
+            if (definitions.Layout.FieldError(content, publishing: true) is string layoutError)
+                return new(ChangeStatus.Invalid, Error: layoutError, LayoutError: true);
+            if (!layoutOnly && page.ParentId is int parent && store.Find(parent)?.Published is null)
                 return new(ChangeStatus.Invalid, Error: "Publish the parent first.");
             if (content.BannerMode == "custom" && string.IsNullOrWhiteSpace(content.Banner))
-                return new(ChangeStatus.Invalid, Error: "Enter the announcement or choose another layout option.");
+                return new(ChangeStatus.Invalid, Error: "Enter the announcement or choose another layout option.", LayoutError: true);
         }
 
-        return store.TryAppend(id, expected, content, publish)
+        var saved = layoutOnly
+            ? store.TryPublishLayout(id, expected, content)
+            : store.TryAppend(id, expected, content, publish);
+        return saved
             ? new(ChangeStatus.Success, id)
             : new(ChangeStatus.Conflict);
     }

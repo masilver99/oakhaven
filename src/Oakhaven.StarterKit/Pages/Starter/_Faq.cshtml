@@ -1,0 +1,7 @@
+@model Oakhaven.Core.WidgetData
+<div class="widget">
+@foreach (var row in Oakhaven.Core.Field.Rows(Model.Source!.GetValueOrDefault("questions", "")))
+{
+    <details><summary>@row.Value("question")</summary><p>@row.Value("answer")</p></details>
+}
+</div>

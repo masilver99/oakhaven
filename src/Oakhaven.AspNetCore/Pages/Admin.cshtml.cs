@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
@@ -8,16 +9,39 @@ using Oakhaven.Delivery;
 namespace Oakhaven.AspNetCore.Pages;
 
 public sealed class AdminModel(
-    IPageAuthoring authoring, IPagePreview preview, PageDefinitions definitions, IOptions<AdminOptions> options) : PageModel
+    IPageAuthoring authoring, IPublishedRecords records, IPagePreview preview, PageDefinitions definitions, IOptions<AdminOptions> options) : PageModel
 {
     private IReadOnlyList<TreeEntry>? tree;
 
+    public IReadOnlyList<CollectionRecord> Samples(string key) => records.List(key, 0, 100);
+    public bool HasCollections => definitions.Collections.Count > 0;
     public string SiteName => options.Value.SiteName;
     public PageInfo Current { get; private set; } = null!;
     public Document Doc { get; private set; } = null!;
     public IReadOnlyList<TreeEntry> Tree => tree ??= authoring.Tree();
-    public IReadOnlyList<ContentDefinition> PageTypes => definitions.Pages;
+    public IReadOnlyList<ContentDefinition> ContentTypes => definitions.Types;
+    public IEnumerable<string> ChildTypes(PageInfo parent) =>
+        definitions.Types.Where(t => (parent.Path != null || t.View == null) &&
+            definitions.Get(parent.Type).Allows(t.Key)).Select(t => t.Key);
+
+    public IEnumerable<(TreeEntry Entry, int Depth)> Branches()
+    {
+        var children = Tree.ToLookup(row => row.Page.ParentId);
+        IEnumerable<(TreeEntry, int)> Walk(int? parent, int depth)
+        {
+            foreach (var row in children[parent].OrderBy(row => row.Page.Path == null).ThenBy(row => row.Page.Path).ThenBy(row => row.Page.Id))
+            {
+                yield return (row, depth);
+                foreach (var child in Walk(row.Page.Id, depth + 1))
+                    yield return child;
+            }
+        }
+        return Walk(null, 0);
+    }
+    public IReadOnlyList<ResolvedSection> Inherited => preview.Inherited(Current.ParentId);
+    public SectionCatalog Catalog => definitions.Layout;
     public ContentDefinition Schema => definitions.Get(Current.Type);
+    public string ErrorTab { get; private set; } = "Properties";
     public string? Error { get; private set; }
     public int Expected { get; private set; }
 
@@ -34,7 +58,7 @@ public sealed class AdminModel(
         return Page();
     }
 
-    public IActionResult OnPostCreate(int parent, string title, string slug, string type)
+    public IActionResult OnPostCreate(int parent, string title, string? slug, string type)
     {
         var result = authoring.CreateDraft(parent, title, slug, type);
         return result.Status switch
@@ -62,22 +86,57 @@ public sealed class AdminModel(
 
         var blocks = Enumerable.Range(0, headings.Count)
             .Select(i => new TextBlock(headings[i] ?? "", bodies[i] ?? "")).ToList();
-        Doc = new(fields, blocks, Get("bannerMode"), Get("banner"));
-        if (!Doc.HasValidStructure())
+        if (Schema.View == null && (operation == "preview" || blocks.Count != 0 ||
+            form.ContainsKey("bannerMode") || form.ContainsKey("banner")))
+            return BadRequest();
+        var sections = draft.Content.Sections;
+        if (form.ContainsKey("sections"))
+        {
+            if (Schema.View == null) return BadRequest();
+            try
+            {
+                sections = JsonSerializer.Deserialize<SectionInstance[]>(Get("sections"));
+                if (sections == null) return BadRequest();
+            }
+            catch (JsonException) { return BadRequest(); }
+        }
+        Doc = Schema.View == null
+            ? new(fields, [], ItemName: Get("itemName"))
+            : new(fields, blocks, Get("bannerMode"), Get("banner"), Sections: sections);
+        if (!Doc.HasValidStructure() || !Catalog.Accepts(Doc, Schema.View != null))
             return BadRequest();
 
         if (operation == "preview")
-            return Partial(Schema.View!, preview.Build(Current.Type, Current.ParentId, Doc));
-        if (operation is not ("save" or "publish"))
+        {
+            bool Available(int target, string? type) => Tree.Any(t => t.Page.Id == target &&
+                t.Page.Published != null && (type == null ? t.Page.Path != null : t.Page.Type == type));
+            if ((Field.FirstError(Schema.Fields, fields, available: Available) ??
+                Catalog.FieldError(Doc, available: Available)) is string error)
+                return new JsonResult(new { error }) { StatusCode = 422 };
+            var site = preview.Build(Current.Type, Current.ParentId, Doc) with { DirectoryPath = Current.Path };
+            if (Get("sample") is { Length: > 0 } sample)
+            {
+                if (Schema.Collection is not string key || !Guid.TryParse(sample, out var recordId) ||
+                    records.ById(key, recordId) is not { } record) return NotFound();
+                site = site with { CurrentRecord = definitions.Collection(key).Bind(record) };
+            }
+            return Partial(Schema.View!, site);
+        }
+        if (operation == "impact" && Current.Path is string path)
+            return new JsonResult(preview.Affected(id, Doc, path));
+        if (operation is not ("save" or "publish" or "layout"))
             return BadRequest();
 
         var publish = operation == "publish";
-        var result = authoring.Save(id, version, Doc, publish);
+        var result = operation == "layout"
+            ? authoring.PublishLayout(id, version, Doc)
+            : authoring.Save(id, version, Doc, publish);
         switch (result.Status)
         {
             case ChangeStatus.Success:
-                return RedirectToPage(new { id, notice = publish ? "Page published." : "Draft saved." });
+                return RedirectToPage(new { id, notice = operation == "layout" ? "Layout published." : publish ? (Schema.View == null ? "Content published." : "Page published.") : "Draft saved." });
             case ChangeStatus.Invalid:
+                if (result.LayoutError) ErrorTab = "Layout";
                 Error = result.Error;
                 return Page();
             case ChangeStatus.Conflict:

@@ -58,13 +58,14 @@ public sealed class AuthoringTests
     {
         public int Writes { get; private set; }
         public PageInfo? Find(int id) => new(id, id == 1 ? null : 1, "/", "article", 1, null);
+        public bool TryPublishLayout(int id, int expected, Document working) => throw new NotSupportedException();
         public bool TryAppend(int id, int expected, Document content, bool publish)
         {
             Writes++;
             return true;
         }
 
-        public int? TryCreate(int parentId, string path, string type, Document content) => throw new NotSupportedException();
+        public int? TryCreate(int parentId, string? path, string type, Document content) => throw new NotSupportedException();
         public PageDraft? GetDraft(int id) => throw new NotSupportedException();
         public IReadOnlyList<TreeEntry> Tree() => throw new NotSupportedException();
     }

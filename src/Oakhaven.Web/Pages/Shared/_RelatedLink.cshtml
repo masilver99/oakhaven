@@ -1,0 +1,10 @@
+@model IReadOnlyDictionary<string, string>
+@{
+    var url = Model.GetValueOrDefault("linkUrl");
+    var label = Model.GetValueOrDefault("linkLabel");
+    var newTab = Model.GetValueOrDefault("newTab") == "true";
+}
+@if (Uri.TryCreate(url, UriKind.Absolute, out var link) && link.Scheme is "http" or "https")
+{
+    <p><a href="@url" target="@(newTab ? "_blank" : null)" rel="@(newTab ? "noopener" : null)">@(string.IsNullOrWhiteSpace(label) ? url : label)</a></p>
+}

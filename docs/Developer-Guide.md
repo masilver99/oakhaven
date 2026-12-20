@@ -1,0 +1,143 @@
+# Oakhaven developer guide
+
+Oakhaven's Phase 2 API runs inside an ASP.NET Core application. A host registers content definitions and trusted modules at startup. Editors work with revisions. Razor views decide which published values reach visitors. This guide uses the projects in this repository and the .NET 10 runtime. The local host gives anyone who can reach it editor access. Keep it on loopback.
+
+[First extension](#add-a-callout-to-portside) · [Registration](#registration-reference) · [Reading data](#reading-published-data) · [Rendering](#razor-views) · [Writes](#authoring-and-publication) · [Upgrades](#check-an-upgrade)
+
+## Add a callout to Portside
+
+Start at the repository root. Use a fresh data directory for experiments because the host migrates the selected database on startup. Use the default SQLite configuration in a clean PowerShell session.
+
+Create `src/Oakhaven.Web/CalloutModule.cs`. This example adds a widget with its own validation and a section that accepts two instances. It reuses Portside's panel template.
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Oakhaven.AspNetCore;
+using Oakhaven.Core;
+
+namespace Oakhaven.Web;
+
+public sealed class CalloutModule : IOakhavenModule
+{
+    public string Key => "sample.callouts";
+    public Version Version => new(1, 0);
+
+    public void Register(PageDefinitionsBuilder cms, IServiceCollection services)
+    {
+        cms.Widget<string>("sample.callout", "Callout", "/Pages/Shared/_Callout.cshtml",
+            [new("message", "Message", "Text", "textarea", Required: true)],
+            data => data.Value("message"),
+            message => message.Length > 240 ? "Use at most 240 characters." : null);
+        cms.Section("sample.alerts", "Alerts", "/Pages/Shared/_Panel.cshtml",
+            ["sample.callout"], maximum: 2);
+    }
+}
+```
+
+Create `src/Oakhaven.Web/Pages/Shared/_Callout.cshtml`. Razor encodes the message as text.
+
+```cshtml
+@model string
+<p class="widget notice">@Model</p>
+```
+
+Replace the existing `AddOakhaven` call in [Program.cs](../src/Oakhaven.Web/Program.cs) with this single registration.
+
+```csharp
+builder.Services.AddOakhaven(Portside.Register, new RosterModule(), new CalloutModule());
+```
+
+```powershell
+$demo = Join-Path ([IO.Path]::GetTempPath()) ("oak-demo-" + [guid]::NewGuid())
+./run.ps1 -Data $demo -Port 5190
+```
+
+1. Open [Fixtures in the editor](http://127.0.0.1:5190/admin/2) on the freshly seeded site. Choose **Layout → Above content → Alerts**, add the section, then add a **Callout** widget. Choose **This page only**.
+2. Save a draft with an empty message. Publication should identify the missing field. Try a 241-character message to exercise the module validator.
+3. Enter `Gates open at noon` and publish. Check [the public page](http://127.0.0.1:5190/fixtures). The section renders through the host panel, which delegates the widget markup to the new partial.
+4. Stop the host with Ctrl+C. If you remove the example, use a separate data directory next time. Its manifest now contains the sample keys.
+
+For a module already built and exercised by the solution, follow [RosterModule](../src/Oakhaven.Web/RosterModule.cs) through [the website partial](../src/Oakhaven.Web/Pages/Shared/_Website.cshtml) and [HTTP tests](../tests/smoke.py).
+
+## Registration reference
+
+The host calls `AddOakhaven` once, then selects one [database provider](Architecture.md#provider-configuration-and-trials). The host delegate runs first. Each [IOakhavenModule](../src/Oakhaven.AspNetCore/IOakhavenModule.cs) contributes definitions and services in argument order. Module keys are unique ignoring case. Module versions describe code releases. Changing a version does not migrate data.
+
+`Build()` freezes the catalog and checks references. The host calls `ValidateOakhaven()` from a service scope to resolve each module's `RequiredServices` and locate registered Razor views. Keep constructors free of database queries so validation works before initialization. The host then calls `ISiteInitializer.Initialize` to migrate and check persisted data. Seed pages populate an empty site only.
+
+| Task | Builder API | Result |
+| --- | --- | --- |
+| Register a page | `Page` or `PageWithView` | Adds title and meta description. The default partial is `/Pages/Shared/_Website.cshtml`. |
+| Register shared data | `Content` | Creates a non-routable type with a separate editor name. |
+| Limit children | `AllowChildren(parent, ...keys)` | Omitting the call leaves children unrestricted. Passing just the parent makes it a leaf. |
+| Compose layouts | `Position`, `Section`, `Widget`, `Widget<T>` | The host supplies slots. Sections allow specific widgets. Typed bindings and validators run in application code. |
+| Define records | `Collection<T>` and `DynamicPage` | The collection supplies the model. A directory reserves its child URLs for record slugs. |
+| Configure a module | `Settings<T>` | Declares defaults, a policy, binding, optional validation and a post-commit callback. |
+
+Use stable keys for stored definitions. Labels and group captions can change. A [PropertyGroup](../src/Oakhaven.Core/Fields.cs) reuses field definitions across owners. Values remain independent. See the [field reference](Architecture.md#reusable-fields-and-property-groups) for choice IDs, numeric bounds, references, links and repeated rows. Keep bindings pure and handle missing values because previews may contain incomplete drafts.
+
+The optional [StarterKit](../src/Oakhaven.StarterKit/StarterContent.cs) provides `AddSharedNotice`, `AddQuotation` and `AddFaq`. Allow the corresponding widget keys on your sections. A separate Razor class library can use the same project layout and ship its own partials.
+
+## Reading published data
+
+Resolve these scoped services through constructor injection or Razor `@inject`. Keep scoped readers out of singleton module fields.
+
+| Service | Use |
+| --- | --- |
+| `IPublishedPages.Get(path)` | Resolve a literal or dynamic page. A missing page returns null. Honor `RedirectPath` for historical slugs. |
+| `IPublishedContent.Get(id, type)` | Read published non-routable fields with a type check. |
+| `IPublishedPageStore.ResolveLink(value)` | Resolve a stored internal ID or external URL. Omit unavailable destinations. |
+| `IPublishedCollections.Open<T>(key)` | Open a collection with the exact model type declared at registration. |
+| `IPublishedRecords` | Read raw published collection rows when implementing a custom projection. |
+| `ISiteSettings.Get<T>(key)` | Read effective settings with site overrides applied. |
+
+[PublishedCollection<T>](../src/Oakhaven.Delivery/PublishedCollections.cs) exposes `ById(Guid)`, `BySlug(string)` and `List(offset, count)`. The first two return null for missing published rows. A historical slug resolves to the current slug. List uses a zero-based offset and positive count, ordered by name and then ID. Each result carries `Id`, `Slug`, `Version` and `Model`. The typed projection does not expose the raw field dictionary unless the binding includes it.
+
+Portside registers `PublishedCollection<Player>` as a scoped service. For multiple collections sharing a model type, inject `IPublishedCollections` and open the desired key explicitly. The model check happens even for an empty collection.
+
+## Razor views
+
+Import `Oakhaven.AspNetCore` and `Oakhaven.Delivery` in [the host's view imports](../src/Oakhaven.Web/Pages/_ViewImports.cshtml). A page partial takes `SiteView`. Read `Model.Content.Value("title")` for page data. On directory details, pattern-match `Model.CurrentRecord` against your registered model. Use `Model.DirectoryPath` when building links.
+
+```cshtml
+@if (Model.At("beside").Any())
+{
+    <aside>
+        @await Html.CmsLayoutPositionAsync("beside", Model)
+    </aside>
+}
+```
+
+The helper renders ordered sections from the resolved view. A section partial receives `SectionView` and calls `@await Html.CmsWidgetsAsync(Model)`. Each widget receives its typed model or `WidgetData`. A source-backed widget reads its published source through `WidgetData.Source`. Render only approved fields and keep partial paths in trusted code. Preview and delivery use these same helpers.
+
+## Authoring and publication
+
+Use [IPageAuthoring](../src/Oakhaven.Authoring/PageContracts.cs) for tree and draft operations. After `GetDraft`, pass the current draft number as the expected version to `Save` or `PublishLayout`. The latter releases layout changes while retaining working page edits. [IPagePreview](../src/Oakhaven.Delivery/Pages.cs) combines the working page with published ancestors and sources.
+
+[RecordAuthoring.Save](../src/Oakhaven.Authoring/Records.cs) takes a collection key, record and publication flag. Use `Guid.Empty` and version zero for creation. For updates load the latest draft through `IRecordStore.Draft`. A draft rename leaves the public slug in place until publication.
+
+[SiteSettings.Save](../src/Oakhaven.Authoring/SiteSettings.cs) writes only overrides and applies them immediately. Register a named ASP.NET Core policy for each group. See [settings](Architecture.md#extensible-site-settings) for reset, revision and callback behavior.
+
+Check `ChangeStatus` on every write. Show validation errors, reject bad inputs and reload before reconciling a conflict. A stale version must never silently overwrite another editor's work. Trusted callers must enforce authorization themselves. Keep draft readers and preview endpoints away from public consumers. The demo has no production staff login.
+
+## Check an upgrade
+
+Capture the baseline **from the deployed release** before changing code. Run the comparison with the candidate release. Use a path outside the source tree that survives switching releases. Both commands run view and module validation without migrating the site.
+
+```powershell
+$baseline = Join-Path ([IO.Path]::GetTempPath()) ("oak-" + [guid]::NewGuid() + ".json")
+dotnet build src/Oakhaven.Web -c Release
+dotnet run --project src/Oakhaven.Web -c Release --no-build -- --manifest |
+    Set-Content -Encoding utf8 $baseline
+
+# After switching to the candidate release
+dotnet build src/Oakhaven.Web -c Release
+dotnet run --project src/Oakhaven.Web -c Release --no-build -- --check-manifest $baseline
+if ($LASTEXITCODE -ne 0) { throw "Oakhaven compatibility check failed" }
+```
+
+Exit 0 means the schema comparison passed. Exit 1 signals incompatibility or startup failure. Exit 2 reports command usage, file access or JSON parsing errors. Use a baseline produced by `--manifest`. The output excludes .NET bindings, callbacks and settings defaults.
+
+The comparison protects persisted keys, field contracts, collection bindings, positions, section and widget versions, allowed widgets and instance limits. Removing a registered section can fail even if no editor has placed it. Back up the database and rehearse any required migration on a copy. Stored hierarchy, actual revisions, settings values and rendering still require startup and application tests. See [migration checks](Architecture.md#migrations-and-verification).
+
+Run `dotnet test Oakhaven.slnx` and `python tests/smoke.py` from the root. The [full verification runner](../tests/verify.py) also requires three disposable server databases. [Architecture](Architecture.md) covers setup, implementation limits and recovery. [CMS design](CMS-Design.md) includes future features beyond this API.

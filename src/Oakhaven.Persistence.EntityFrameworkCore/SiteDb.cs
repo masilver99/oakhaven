@@ -8,7 +8,7 @@ internal sealed class Node
 {
     public int Id { get; set; }
     public int? ParentId { get; set; }
-    public required string Path { get; set; }
+    public required string? Path { get; set; }
     public required string Type { get; set; }
     public int Draft { get; set; }
     public int? Published { get; set; }
@@ -28,10 +28,42 @@ internal sealed class Revision
         new() { NodeId = id, Number = number, Payload = JsonSerializer.Serialize(document) };
 }
 
+internal sealed class SettingRevision
+{
+    public required string GroupKey { get; set; }
+    public int Version { get; set; }
+    public required string Overrides { get; set; }
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+}
+
 internal sealed class DefinitionManifest
 {
     public int Id { get; set; }
     public required string Json { get; set; }
+}
+
+internal sealed class RecordHead
+{
+    public Guid Id { get; set; }
+    public required string Collection { get; set; }
+    public int Draft { get; set; }
+    public int? Published { get; set; }
+}
+
+internal sealed class RecordVersion
+{
+    public Guid RecordId { get; set; }
+    public int Number { get; set; }
+    public required string Name { get; set; }
+    public required string Slug { get; set; }
+    public required string Payload { get; set; }
+}
+
+internal sealed class RecordRoute
+{
+    public required string Collection { get; set; }
+    public required string Slug { get; set; }
+    public Guid RecordId { get; set; }
 }
 
 public sealed class SiteDb(DbContextOptions<SiteDb> options) : DbContext(options)
@@ -41,13 +73,36 @@ public sealed class SiteDb(DbContextOptions<SiteDb> options) : DbContext(options
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        var records = model.Entity<RecordHead>();
+        records.ToTable("CollectionRecords");
+        records.Property(r => r.Collection).HasMaxLength(100);
+        records.HasIndex(r => r.Collection);
+        records.Property(r => r.Draft).IsConcurrencyToken();
+
+        var versions = model.Entity<RecordVersion>();
+        versions.ToTable("RecordVersions");
+        versions.HasKey(r => new { r.RecordId, r.Number });
+        versions.HasOne<RecordHead>().WithMany().HasForeignKey(r => r.RecordId);
+
+        var routes = model.Entity<RecordRoute>();
+        routes.ToTable("RecordRoutes");
+        routes.HasKey(r => new { r.Collection, r.Slug });
+        routes.Property(r => r.Collection).HasMaxLength(100);
+        routes.Property(r => r.Slug).HasMaxLength(120);
+        routes.HasOne<RecordHead>().WithMany().HasForeignKey(r => r.RecordId);
+
+        var settings = model.Entity<SettingRevision>();
+        settings.ToTable("SettingRevisions");
+        settings.HasKey(x => new { x.GroupKey, x.Version });
+        settings.Property(x => x.GroupKey).HasMaxLength(128);
+
         var manifests = model.Entity<DefinitionManifest>();
         manifests.ToTable("DefinitionManifests");
         manifests.Property(x => x.Id).ValueGeneratedNever();
 
         var nodes = model.Entity<Node>();
         nodes.ToTable("Nodes");
-        nodes.HasAlternateKey(n => n.Path);
+        nodes.HasIndex(n => n.Path).IsUnique();
         nodes.Property(n => n.Draft).IsConcurrencyToken();
         nodes.HasOne<Node>().WithMany().HasForeignKey(n => n.ParentId);
         nodes.HasIndex(n => n.ParentId);

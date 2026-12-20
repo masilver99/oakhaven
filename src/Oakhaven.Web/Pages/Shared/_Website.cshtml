@@ -1,27 +1,63 @@
 @model SiteView
+@inject PublishedCollection<Oakhaven.Web.Player> Players
+@inject Oakhaven.Core.ISiteSettings Settings
 @{
+    var club = Settings.Get<Oakhaven.Web.ClubIdentity>("club.identity");
     var doc=Model.Content;
-    var title=doc.Value("searchTitle");
+    var player = Model.CurrentRecord as Oakhaven.Web.Player;
+    var title=player?.Name ?? doc.Value("searchTitle");
 }
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@(title.Length>0?title:doc.Title) · Portside FC</title>
+<title>@(title.Length>0?title:doc.Title) · @club.Name</title>
 <meta name="description" content="@doc.Value("description")">
 <link rel="stylesheet" href="/site.css">
 </head><body>
-<header><strong>◈ PORTSIDE FC</strong><nav>@foreach(var link in Model.Links){<a href="@link.Path">@link.Title</a>}</nav></header>
+<header><strong>◈ @club.Name.ToUpperInvariant()</strong><nav>@foreach(var link in Model.Links){<a href="@link.Path">@link.Title</a>}</nav></header>
 @if(Model.Banner.Length>0){<aside>@Model.Banner</aside>}
+@await Html.CmsLayoutPositionAsync("before", Model)
+<div class="page-body">
 <main>
-@if(Model.Type=="fixture"){
-<section class="hero"><small>@doc.Title · First team</small><h1>Portside FC <em>vs</em> @doc.Value("opponent")</h1>
+@if(player != null){
+<section class="hero"><small>@player.Position</small><h1>@player.Name</h1></section>
+<section><p>@player.Biography</p><a href="@Model.DirectoryPath">All players</a></section>
+}else if(Model.Type=="roster"){
+    var number = int.TryParse(Context.Request.Query["p"], out var requested) && requested is > 0 and < 100000 ? requested : 1;
+    var players = Players.List((number - 1) * 20, 21);
+    <section class="hero"><small>@club.Name</small><h1>@doc.Title</h1></section>
+    <section>
+    @if(players.Count == 0){<p>No players to display.</p>}
+    @foreach(var item in players.Take(20)){
+        <p><a href="@(Model.DirectoryPath + "/" + item.Slug)">@item.Model.Name</a> · @item.Model.Position</p>
+    }
+    @if(number > 1){<a href="?p=@(number-1)">Previous</a>}
+    @if(players.Count > 20){<a href="?p=@(number+1)">Next</a>}
+    </section>
+}else if(Model.Type=="fixture"){
+<section class="hero"><small>@doc.Title · First team</small><h1>@club.Name <em>vs</em> @doc.Value("opponent")</h1>
 <div>@doc.Value("date") &nbsp; @doc.Value("kickoff")</div></section>
 <section class="info"><h2>@doc.Value("stadium")</h2><p>@doc.Value("parking")</p>
-<strong>@doc.Value("admission")</strong><p>@doc.Value("sale")</p></section>
+<strong>@doc.Value("admission")</strong><p>@doc.Value("sale")</p>
+@if(doc.Value("ticketStatus")=="sold-out"){<p>Sold out</p>}
+else if(doc.Value("ticketStatus")=="available"){
+<p>On sale @if(doc.Value("price")!=""){<span>from $@doc.Value("price")</span>}
+@if(doc.Value("remaining")!=""){<span> · @doc.Value("remaining") remaining</span>}</p>
+}
+</section>
 }else{
-<section class="hero"><small>Portside Football Club</small><h1>@doc.Title</h1></section>
+<section class="hero"><small>@club.Name</small><h1>@doc.Title</h1></section>
 }
 @foreach(var block in doc.Blocks){<section><h2>@block.Heading</h2><p>@block.Body</p></section>}
+<partial name="_Navigation" model="doc.Fields" />
+<partial name="_RelatedLink" model="doc.Fields" />
 </main>
-<footer>Portside FC &nbsp; / &nbsp; Community football</footer>
+@if(Model.At("beside").Any()){
+<aside class="rail">
+@await Html.CmsLayoutPositionAsync("beside", Model)
+</aside>
+}
+</div>
+@await Html.CmsLayoutPositionAsync("after", Model)
+<footer>@club.Name @if(club.Tagline.Length > 0){<span> / @club.Tagline</span>}</footer>
 </body></html>

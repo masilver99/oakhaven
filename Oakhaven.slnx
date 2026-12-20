@@ -4,13 +4,16 @@
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="README.md" />
+    <File Path="run.ps1" />
     <File Path="Start-Oakhaven.cmd" />
   </Folder>
   <Folder Name="/docs/">
     <File Path="docs/Architecture.md" />
+    <File Path="docs/Developer-Guide.md" />
     <File Path="docs/CMS-Design.md" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Oakhaven.StarterKit/Oakhaven.StarterKit.csproj" />
     <Project Path="src/Oakhaven.Persistence.MySql/Oakhaven.Persistence.MySql.csproj" />
     <Project Path="src/Oakhaven.Persistence.SqlServer/Oakhaven.Persistence.SqlServer.csproj" />
     <Project Path="src/Oakhaven.Persistence.Postgres/Oakhaven.Persistence.Postgres.csproj" />

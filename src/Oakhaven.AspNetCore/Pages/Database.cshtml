@@ -1,0 +1,60 @@
+@page "/admin/database/{key?}"
+@model DatabaseModel
+@using System.Text.Json
+@{ var schema = Model.Schema; }
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@schema.Label · Oakhaven Database</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+@if(Model.Record != null){<script src="/fields.js" defer></script>}
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Database</strong></header>
+<div class="shell"><aside><div class="label">Collections</div>
+@foreach(var group in Model.Collections){
+<a class="node @(group == schema ? "selected" : "")" asp-page="/Database" asp-route-key="@group.Key">@group.Label</a>
+}
+</aside><main class="settings">
+@if(Model.Record is { } record){
+<a asp-page="/Database" asp-route-key="@schema.Key">← @schema.Label</a>
+<h1>@(record.Version == 0 ? "New record" : record.Name)</h1>
+@if(record.Version > 0){
+<p>@(record.Version == record.Published ? "Published" : "Draft") · Version @record.Version</p>
+}
+@if(Model.Error != null){<div role="alert">@Model.Error</div>}
+<form method="post" asp-page="/Database" asp-route-key="@schema.Key" id="editor" data-targets="@JsonSerializer.Serialize(Model.Targets)">
+<input type="hidden" name="id" value="@record.Id"><input type="hidden" name="version" value="@record.Version">
+<label>Name<input required name="name" maxlength="120" value="@record.Name"></label>
+<label>URL segment<input required name="slug" maxlength="120" value="@record.Slug" placeholder="maya-ortiz"></label>
+@foreach(var group in schema.Fields.GroupBy(f => f.Group)){
+<h2>@group.Key</h2>
+@foreach(var field in group){
+<div data-structured="@JsonSerializer.Serialize(field)"><input type="hidden" name="field.@field.Key" value="@record.Value(field.Key)"></div>
+}
+}
+<div class="actions"><button name="operation" value="save">Save draft</button>
+<button class="primary" name="operation" value="publish">Publish record</button></div>
+</form>
+@if(record.Version > 0){
+@foreach(var directory in Model.Directories){
+<p><a asp-page="/Database" asp-page-handler="Preview" asp-route-key="@schema.Key" asp-route-id="@record.Id" asp-route-directory="@directory.Id" target="_blank">Preview saved draft under @directory.Path</a>
+@if(record.Version == record.Published){<a href="@(directory.Path + "/" + record.Slug)" target="_blank">Open published page ↗</a>}</p>
+}
+}
+}else{
+<div class="actions"><h1>@schema.Label</h1>
+<a asp-page="/Database" asp-route-key="@schema.Key" asp-route-create="true">＋ Add record</a></div>
+<form method="get"><label>Search by name or URL segment<input name="q" type="search" value="@Model.Search"></label><button>Search</button></form>
+@if(Model.Rows.Count == 0){<p>No records found.</p>}
+@foreach(var row in Model.Rows.Take(20)){
+<a class="node" asp-page="/Database" asp-route-key="@schema.Key" asp-route-id="@row.Id"><strong>@row.Name</strong> /@row.Slug <small>@(row.Version == row.Published ? "Published" : "Draft")</small></a>
+}
+<div class="actions">
+@if(Model.Number > 1){<a asp-route-q="@Model.Search" asp-route-number="@(Model.Number-1)">Previous</a>}
+@if(Model.Rows.Count > 20){<a asp-route-q="@Model.Search" asp-route-number="@(Model.Number+1)">Next</a>}
+</div>
+<h2>Published directories</h2>
+@foreach(var directory in Model.Directories){<a class="node" href="@directory.Path">@directory.Path/{slug}</a>}
+@if(!Model.Directories.Any()){<p>Publish a compatible directory page in Content to enable previews and public URLs.</p>}
+}
+</main></div></body></html>

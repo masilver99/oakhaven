@@ -2,15 +2,36 @@ using Oakhaven.Core;
 
 namespace Oakhaven.Delivery;
 
-public sealed record PublishedPage(string Type, int? ParentId, Document Content);
+public sealed record PublishedPage(string Type, int? ParentId, Document Content, int Revision = 0, string? Path = null);
+public sealed record PublishedDescendant(int Id, string Path, PublishedPage Page);
 public sealed record PageLink(string Path, string Title);
-public sealed record SiteView(string Type, Document Content, string Banner, IReadOnlyList<PageLink> Links);
+public sealed record SiteView(string Type, Document Content, string Banner, IReadOnlyList<PageLink> Links)
+{
+    public string? DirectoryPath { get; init; }
+    public object? CurrentRecord { get; init; }
+    public string? RedirectPath { get; init; }
+    public IReadOnlyList<SectionView> Sections { get; init; } = [];
+    public IEnumerable<SectionView> At(string position) => Sections.Where(s => s.Position == position);
+}
+
+public sealed record SectionView(string Position, string View, IReadOnlyList<WidgetView> Widgets);
+public sealed record WidgetView(string View, object Model);
+
+public sealed record PublishedItem(int Id, string Type, IReadOnlyDictionary<string, string> Fields);
+
+public interface IPublishedContent
+{
+    PublishedItem? Get(int id, string type);
+}
 
 public interface IPublishedPageStore
 {
+    string? ResolveLink(string value) => Oakhaven.Core.Field.TryPage(value, out var id)
+        ? ById(id)?.Path : Oakhaven.Core.Field.IsWebAddress(value) ? value : null;
     PublishedPage? ByPath(string path);
     PublishedPage? ById(int id);
     IReadOnlyList<PageLink> Navigation();
+    IReadOnlyList<PublishedDescendant> Descendants(string path);
 }
 
 public interface IPublishedPages
@@ -20,30 +41,119 @@ public interface IPublishedPages
 
 public interface IPagePreview
 {
+    IReadOnlyList<string> Affected(int id, Document working, string path);
+    IReadOnlyList<ResolvedSection> Inherited(int? parentId);
     SiteView Build(string type, int? parentId, Document content);
 }
 
-public sealed class PublishedPages(IPublishedPageStore store, PageViewBuilder views) : IPublishedPages
+public sealed class PublishedPages(IPublishedPageStore store, PageViewBuilder views,
+    PageDefinitions? definitions = null, IPublishedRecords? records = null) : IPublishedPages
 {
     public SiteView? Get(string path)
     {
-        var page = store.ByPath("/" + path.Trim('/').ToLowerInvariant());
-        return page is null ? null : views.Build(page.Type, page.ParentId, page.Content);
+        var normalized = "/" + path.Trim('/').ToLowerInvariant();
+        var page = store.ByPath(normalized);
+        if (page != null)
+            return views.Build(page.Type, page.ParentId, page.Content) with { DirectoryPath = normalized };
+
+        var split = normalized.LastIndexOf('/');
+        if (split <= 0 || store.ByPath(normalized[..split]) is not { } directory ||
+            definitions?.Get(directory.Type).Collection is not string key ||
+            records?.BySlug(key, normalized[(split + 1)..]) is not { } record) return null;
+        var root = normalized[..split];
+        return views.Build(directory.Type, directory.ParentId, directory.Content) with
+        {
+            DirectoryPath = root,
+            CurrentRecord = definitions.Collection(key).Bind(record),
+            RedirectPath = record.Slug == normalized[(split + 1)..] ? null : root + "/" + record.Slug
+        };
     }
 }
 
 // The editor supplies the working document. All shared inputs come from published revisions.
-public sealed class PageViewBuilder(IPublishedPageStore store) : IPagePreview
+public sealed class PageViewBuilder(IPublishedPageStore store, PageDefinitions definitions, IPublishedContent shared) : IPagePreview
 {
-    public SiteView Build(string type, int? parentId, Document content)
+    private Stack<LayoutLayer> Ancestors(int? parentId)
     {
-        var banner = content;
-        while (banner.BannerMode == "inherit" && parentId is int id && store.ById(id) is { } ancestor)
+        var chain = new Stack<LayoutLayer>();
+        var seen = new HashSet<int>();
+        while (parentId is int id && store.ById(id) is { } page)
         {
-            banner = ancestor.Content;
-            parentId = ancestor.ParentId;
+            if (!seen.Add(id)) throw new InvalidOperationException("Cycle in the content tree.");
+            chain.Push(new(id, page.Revision, page.Content));
+            parentId = page.ParentId;
+        }
+        return chain;
+    }
+
+    public IReadOnlyList<ResolvedSection> Inherited(int? parentId) =>
+        LayoutResolver.Resolve(Ancestors(parentId)).Sections;
+
+    public IReadOnlyList<string> Affected(int id, Document working, string path)
+    {
+        if (store.ById(id) is not { } live) return [];
+        var affected = new List<string>();
+        var ancestors = Ancestors(live.ParentId).ToList();
+        var pages = store.Descendants(path).ToLookup(d => d.Page.ParentId);
+        var index = ancestors.Count;
+        ancestors.Add(new(id, live.Revision, live.Content));
+        Visit(id);
+        return affected;
+
+        void Visit(int parent)
+        {
+            foreach (var child in pages[parent])
+            {
+                var page = child.Page;
+                ancestors[index] = new(id, live.Revision, live.Content);
+                var before = LayoutResolver.Resolve(ancestors, page.Content);
+                ancestors[index] = new(id, live.Revision, working);
+                var after = LayoutResolver.Resolve(ancestors, page.Content);
+                if (before.Banner != after.Banner || !Signature(before).SequenceEqual(Signature(after)))
+                    affected.Add(child.Path);
+                ancestors.Add(new(child.Id, page.Revision, page.Content));
+                Visit(child.Id);
+                ancestors.RemoveAt(ancestors.Count - 1);
+            }
         }
 
-        return new(type, content, banner.BannerMode == "custom" ? banner.Banner : "", store.Navigation());
+        static IEnumerable<string> Signature(ResolvedLayout layout) =>
+            layout.Sections.Select(s => System.Text.Json.JsonSerializer.Serialize(new
+            {
+                s.Section.Id, s.Section.Position, s.Section.Type, s.Section.Widgets
+            }));
+    }
+
+    public SiteView Build(string type, int? parentId, Document content)
+    {
+        var layout = LayoutResolver.Resolve(Ancestors(parentId), content);
+
+        var sections = new List<SectionView>();
+        var sources = new Dictionary<(int, string), PublishedItem?>();
+        foreach (var resolved in layout.Sections)
+        {
+            var section = resolved.Section;
+            var widgets = new List<WidgetView>();
+            foreach (var widget in section.Widgets)
+            {
+                var definition = definitions.Layout.Widget(widget.Type);
+                PublishedItem? source = null;
+                if (definition.SourceType is string key)
+                {
+                    if (widget.SourceId is not int sourceId) continue;
+                    if (!sources.TryGetValue((sourceId, key), out source))
+                        sources[(sourceId, key)] = source = shared.Get(sourceId, key);
+                    if (source == null) continue;
+                }
+                else if (widget.Values.Values.All(string.IsNullOrWhiteSpace)) continue;
+                widgets.Add(new(definition.View, definition.Bind(new(widget.Values, source?.Fields))));
+            }
+            if (widgets.Count > 0)
+                sections.Add(new(section.Position, definitions.Layout.Section(section.Type).View, widgets));
+        }
+        return new(type, content, layout.Banner, store.Navigation())
+        {
+            Sections = sections
+        };
     }
 }

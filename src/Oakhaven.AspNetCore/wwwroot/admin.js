@@ -1,5 +1,19 @@
 const $ = s => document.querySelector(s);
 const editor = $('#editor'), frame = $('iframe');
+const parentSelect = $('.create [name=parent]'), typeSelect = $('.create [name=type]');
+function updateCreation() {
+  const allowed = parentSelect.selectedOptions[0].dataset.types.split(' ');
+  for (const option of typeSelect.options)
+    option.disabled = option.hidden = !allowed.includes(option.value);
+  if (!allowed.includes(typeSelect.value))
+    typeSelect.value = [...typeSelect.options].find(o => !o.disabled)?.value ?? '';
+  const routed = typeSelect.selectedOptions[0]?.dataset.routed === 'yes';
+  $('#segment').hidden = $('#segment input').disabled = !routed;
+  $('.create button').disabled = !typeSelect.value;
+}
+parentSelect.onchange = typeSelect.onchange = updateCreation;
+updateCreation();
+
 let timer, request;
 function selectTab(tab) {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active',b.dataset.tab===tab));
@@ -8,7 +22,22 @@ function selectTab(tab) {
   sessionStorage.setItem(location.pathname,tab);
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
-selectTab($('[role=alert]')?'Properties':sessionStorage.getItem(location.pathname)||'Properties');
+selectTab(!frame ? 'Properties' :
+  $('[role=alert]')?.dataset.panelError || sessionStorage.getItem(location.pathname) || 'Properties');
+
+// Reveal the first invalid control before the browser tries to focus it.
+editor.addEventListener('invalid', event => {
+  const control = event.target;
+  if (control !== editor.querySelector(':invalid')) return;
+  const panel = control.closest('[data-panel]');
+  if (panel) selectTab(panel.dataset.panel);
+  if ($('#filter')?.value) {
+    $('#filter').value = '';
+    $('#filter').dispatchEvent(new Event('input'));
+  }
+  for (let el = control.parentElement; el !== editor; el = el.parentElement)
+    if (el.tagName === 'DETAILS') el.open = true;
+}, true);
 
 async function preview(live=false) {
   clearTimeout(timer);
@@ -25,6 +54,12 @@ async function preview(live=false) {
   data.set('operation','preview');
   try {
     const response=await fetch(editor.action,{method:'POST',body:data,signal:request.signal});
+    if(response.status===422) {
+      const message = document.createElement('p');
+      message.textContent = (await response.json()).error;
+      frame.srcdoc = message.outerHTML;
+      return;
+    }
     if(!response.ok) throw Error();
     frame.srcdoc=await response.text();
   } catch(error) {
@@ -33,27 +68,31 @@ async function preview(live=false) {
 }
 function changed() {
   $('#state').textContent='Unsaved changes';
+  if (!frame) return;
   clearTimeout(timer);
   timer=setTimeout(()=>preview(),220);
 }
-$('#draft').onclick=()=>preview();
+if(frame) $('#draft').onclick=()=>preview();
 if($('#live')) $('#live').onclick=()=>preview(true);
-editor.oninput=e=>{if(e.target.id!=='filter')changed()};
+editor.oninput=e=>{
+  if(e.target.id==='sample') preview();
+  else if(e.target.id!=='filter') changed();
+};
 if($('#filter')) $('#filter').oninput=e=>{
   const query=e.target.value.trim().toLowerCase();
   for(const group of document.querySelectorAll('.group')){
-    const labels=[...group.querySelectorAll('label')];
+    const labels=[...group.querySelectorAll('[data-label]')];
     labels.forEach(l=>l.hidden=!l.dataset.label.toLowerCase().includes(query));
     group.hidden=labels.every(l=>l.hidden);
     if(query)group.open=true;
   }
 };
-$('#add').onclick=()=>{
+if(frame) $('#add').onclick=()=>{
   $('#blocks').append($('#new').content.cloneNode(true));
   $('#blocks').lastElementChild.querySelector('input').focus();
   changed();
 };
-$('#blocks').onclick=e=>{
+if(frame) $('#blocks').onclick=e=>{
   const action=e.target.dataset.move, block=e.target.closest('fieldset');
   if(!action)return;
   if(action==='remove')block.remove();
@@ -63,4 +102,4 @@ $('#blocks').onclick=e=>{
 };
 editor.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()};
 setTimeout(()=>$('output')?.remove(),3000);
-preview();
+if(frame) preview();

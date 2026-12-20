@@ -12,12 +12,12 @@ Jump to [inherited layouts](#inherited-page-layouts), [content items and menus](
 | Correct Nia's goal total | Database → Players → Nia Brooks | Publish player updates Nia wherever the site reads her record. |
 | Change the biography heading on every profile | Content → Players → Player profile → Blocks → Biography | Publish page updates the shared presentation. All player drafts stay private. |
 | Show only midfielders on a page | Content → Players → Blocks → Player list | Publish page updates the list query. Individual profiles remain accessible. |
-| Add a submenu link | Content → Main navigation → Club | Publish menu updates every placement of this menu. |
+| Add a submenu link | Content → Main navigation → Links | Publishing the shared content updates every placement. |
 | Add a contact line to the site footer | Content → Home → Layout → Club footer | Publish layout updates pages that inherit this section. |
 | Add a section above the biography | Developer project → Player profile definition and Razor view | Deploy the compatible definition and view. A required change needs a migration for existing pages. |
 | Collect a preferred foot | Database → Players → Manage fields | A manager adds an optional field. A publisher decides which public block, if any, displays it. |
 
-A content definition sets the rules for a type of item. A page is a content item with a website route. Menus and menu items also belong in the content tree and have no route of their own. A database record represents a thing the site knows about. A single **Player profile** node serves any number of player URLs. A record can appear in multiple places, and some records never need a URL.
+A content definition sets the rules for a type of item. A page is a content item with a website route. Shared navigation can be ordinary non-routable content. Its links are values inside one revision. A database record represents a thing the site knows about. A single **Player profile** node serves any number of player URLs. A record can appear in multiple places, and some records never need a URL.
 
 ```text
 Content                                       Database
@@ -62,44 +62,26 @@ Use a persistent top menu with **Content · Database · Media · People · Setti
 | Page | One per site and language | Page properties, blocks, layout and access |
 | Dynamic page | A route pattern such as `/players/{slug}` | Shared presentation and the selected collection |
 | App entry | A route prefix such as `/members/planner` | Module placement and access |
-| Menu | None | Name, parent and an ordered tree of menu items |
-| Menu item | None | Link label, destination, position and child items |
+| Shared navigation (optional) | None | Ordered groups of labels, links and optional child groups |
 | Folder, if a project defines one | None | Organization and allowed children |
 
-Call the workspace **Content**, the left panel **Content tree** and the creation action **Add content**. Use specific labels like **Publish page**, **Publish menu** and **Edit menu item** where the type is known. “Node” is useful in code for a position in the tree. Keep database records in their collections unless a developer explicitly defines a tree representation.
+Call the workspace **Content**, the left panel **Content tree** and the creation action **Add content**. Use specific labels like **Publish page**, **Publish content** and **Add link** where the type is known. “Node” is useful in code for a position in the tree. Keep database records in their collections unless a developer explicitly defines a tree representation.
 
-#### Menu structure and placement
+#### Navigation as composed content
 
-A developer registers Menu and Menu item like any other content types. The allowed child types on each definition control where an editor can add them. A project can allow a Menu under Home, a section page, a private area or a folder of its own design. The CMS needs no special directory or naming convention.
+A site can offer navigation through ordinary field definitions and widgets. The CMS needs no menu subsystem, special folder, separate menu item type or independent link publication workflow. A starter library could supply optional definitions and renderers. The interactive prototype illustrates one possible editor.
 
-```text
-Home                                   /
-├─ Our club                            /club
-│  └─ Footer links                     Menu
-│     ├─ About us                      → Our club
-│     └─ Directions                    → Visit us
-├─ Visit us                            /visit
-└─ Main navigation                     Menu
-   ├─ Club                             Group without a link
-   │  ├─ Our club                      → Our club
-   │  └─ Visit us                      → Visit us
-   └─ Players                          → Players
-      └─ Maya Ortiz                    → Player profile + Maya’s record
-```
+- **Local links** belong to a page or widget. Each repeatable group contains an ordered list of rows with stable IDs. Give each row a label and a link. Add a nested group for sublinks where the definition permits it. Reordering preserves identity and leaves routes unchanged.
+- **Shared links** belong to a non-routable content item. A typed content reference on a page or widget selects it by ID. A header, sidebar and footer may render the same published values differently. Section inheritance controls placement.
+- **Destinations** use stable page IDs or absolute HTTP and HTTPS addresses. Resolve page paths at delivery. A content reference selects an item of the declared type and never implies a URL. Future app and record targets need their own resolution rules.
 
-Three decisions stay independent.
+Save all rows with their owner in one revision. Reject malformed rows, duplicate sibling IDs and invalid destinations. Drafts can be incomplete. Publication requires complete rows and available published targets. Preview of a referencing page uses the published target. Publishing a source updates its consumers without publishing their drafts.
 
-1. **Where is the menu managed?** The menu's parent determines its place in the tree and inherited access. In this design a menu under Member hub is available only to eligible members, even if a public page references it. Moving it to a less restricted parent needs an access impact check.
-2. **What does the menu contain?** Each menu item links to a page, an app entry, a dynamic page plus a record, or acts as a grouping label. Store stable references. Resolve current published URLs at delivery. The menu label can differ from the page title. Reordering links leaves routes untouched. A link can have children and a separate submenu toggle.
-3. **Where does it appear?** Put a Menu block in an allowed section and select a menu by ID. The same menu can render as a header dropdown, expanded sidebar list or footer columns. A developer can add another renderer without copying menu items.
-
-**Try it.** Select **Content → Main navigation** and use the plus beside **Club** to add a child. Choose **Visit us** as the destination and call it “Stadium tours”. Compare **Draft** with **Published**, then try the Dropdown, List and Inline previews. Publish the menu. Both “Stadium tours” and the footer's “Directions” reach `/visit`. To start from scratch, use **Add content → Menu**, choose **News** as its parent and publish the menu after adding items.
-
-**Publication and access.** Save the ordered menu tree as one revision so a parent and its children go live together. List affected placements before publishing. Reject cycles and cross-menu parents. Show an editor which links are unavailable. For visitors, prune inaccessible branches, unpublished targets, disabled apps and empty groups before rendering HTML. Enforce access again on the destination. Exclude non-routable items from route generation, canonical URLs, sitemaps and standalone website search results. Keep them discoverable in staff search.
+For permission-aware delivery, check access to the source and each internal destination, omit inaccessible branches and empty groups, and enforce access again at the destination. Show affected placements before a shared release. Non-routable items remain outside public routes, sitemaps and standalone website search.
 
 ### Inherited page layouts
 
-**A header or footer is a use for a section.** Register section types once in code and make them available to every page. A developer supplies the Razor view, CSS, allowed blocks and sensible defaults. Editors choose how many instances to add, where to put them and whether to pass them down the content tree. A page can have two navigation bars or none. A Menu is still a content item. Any compatible section can display a Menu block pointing to it.
+**A header or footer is a use for a section.** Register section types once in code and make them available to every page. A developer supplies the Razor view, CSS, allowed blocks and sensible defaults. Editors choose how many instances to add, where to put them and whether to pass them down the content tree. A page can have two navigation bars or none. A navigation widget can use local links or reference shared content.
 
 **Try it.** Open **Content → Players → Layout → Add section**. Choose **Announcement**, call it “Weekend update” and keep **This page and descendants**. Move it above the club header. Open **Player profile → Layout** to see **From Players**. The announcement appears in Draft. Compare **Page only** to see the profile without the unpublished parent change. Return to Players and choose **Publish layout**. The confirmation lists Player profile. News and Visit us keep their current layouts.
 
@@ -338,122 +320,33 @@ Start as a modular monolith on **ASP.NET Core 10 LTS**, with Razor views for the
 
 ### What a developer writes
 
-This example sketches the proposed API. In this example `Player` is the read model exposed by the Players collection. A project can have both fixed, code-seeded items and editor-created instances of allowed types. Register tree types through a common content definition. The `Page` helper adds a route and view. A plain `Content` definition has no route unless the developer explicitly adds that capability.
+The [developer guide](Developer-Guide.md) describes the current Phase 2 API. The host registers its definitions, then trusted modules, before building the application.
 
 ```csharp
-var cms = builder.Services.AddOakhaven();
-
-cms.Content("club.menu", m =>
-{
-    m.Icon("menu").Editor<MenuEditor>();
-    m.AllowChild("club.menu-item");
-    m.PublishWithDescendants();
-});
-
-cms.Content("club.menu-item", i =>
-{
-    i.Icon("link").Editor<MenuItemEditor>();
-    i.RequiredText("label");
-    i.Destination("target", allowGroup: true);
-    i.AllowChild("club.menu-item");
-});
-
-// The layout template defines the positions. Every page using it can add
-// repeated instances of any registered section type to any position.
-cms.Layout("club.site", layout =>
-{
-    layout.Positions("before", "beside", "after");
-    layout.InheritFromParent();
-    layout.RegisterSection("club.nav", s => s.View("NavigationBar")
-        .Allow<SiteIdentity, MenuBlock, SearchBox, TextCallout, PlannerShortcut>().Max(5));
-    layout.RegisterSection("club.notice", s => s.View("Announcement")
-        .Allow<TextCallout, MenuBlock, QuickLinks, PlannerShortcut>().Max(5));
-    layout.RegisterSection("club.panel", s => s.View("Panel")
-        .Allow<SearchBox, MenuBlock, QuickLinks, RelatedPlayers, FeaturedPlayer>()
-        .Allow<TextCallout, PlannerShortcut>().Max(5));
-    layout.RegisterSection("club.grid", s => s.View("CardGrid")
-        .Allow<SearchBox, MenuBlock, QuickLinks, RelatedPlayers, FeaturedPlayer>()
-        .Allow<TextCallout, PlannerShortcut>().Max(5));
-    layout.RegisterSection("club.strip", s => s.View("LinkStrip")
-        .Allow<SiteIdentity, MenuBlock, QuickLinks, TextCallout, SearchBox>()
-        .Allow<PlannerShortcut, CopyrightLine>().Max(5));
-});
-
-cms.Collection<Player>("club.players", c =>
-{
-    c.DisplayName(x => x.Name);
-    c.UniqueSlug("slug", x => x.Slug);
-    c.Required("name", x => x.Name);
-    c.Required("position", x => x.Position);
-    c.AllowOptionalFields();
-});
-
-cms.Page("club.roster", p =>
-{
-    p.Icon("people").View("Roster").Layout("club.site");
-    p.AllowChild("club.menu");
-    p.AllowChild("club.player-profile");
-    p.Section("main", s => s.Allow<RichText, PlayerList>().Max(6));
-});
-
-cms.Page("club.player-profile", p =>
-{
-    p.Icon("profile").View("PlayerProfile").Layout("club.site");
-    p.Detail<Player>("club.players", "{slug}");
-    p.Section("profile-banner", s => s.RequireOne<PlayerBanner>());
-    p.Section("main", s => s
-        .Allow<SeasonStats, PlayerBio, RichText, PlayerField>()
-        .AtMostOne<SeasonStats>().AtMostOne<PlayerBio>().Max(6));
-});
-
-cms.SeedPage("roster", type: "club.roster", parent: "home", segment: "players");
-cms.SeedPage("profile", type: "club.player-profile", parent: "roster");
-cms.Settings<ClubIdentity>("club.identity", permission: "club.settings.edit");
+builder.Services.AddOakhaven(Portside.Register, new RosterModule());
 ```
 
-The example permits menus under the roster. Other definitions can opt in with the same child rule. The layout resolves the ordered instances for each position. The page definition keeps its own required banner and primary blocks. A `MenuBlock` stores the ID of the selected menu and asks the navigation service for the visible links. A non-routable definition needs an editor and a delivery contract for its consumers. It needs no page view, slug, SEO fields or public endpoint.
+[Portside](../src/Oakhaven.Web/Portside.cs) declares content, layout and settings. [RosterModule](../src/Oakhaven.Web/RosterModule.cs) implements `IOakhavenModule`, registers a collection and declares a dynamic directory page. Its scoped `PublishedCollection<Player>` reader applies the same binding as the detail view. The published list uses each record's slug. The detail template reads the current player from `SiteView.CurrentRecord`.
 
-The seed runs by stable key and creates missing nodes during an explicit migration. It never overwrites an editor's saved copy on restart. Exact per-site hierarchy can also be locked in code. Each content definition controls which child types can be created underneath it.
+A non-routable definition needs an editor and a delivery contract for its consumers. For example, the Shared links type stores ordered rows. A page or widget can select that source by ID or supply local links. The published source has no standalone page view, slug or public route.
+
+Seed pages populate an empty site. Existing sites receive new page types at startup and can create instances through Content. Each definition controls which child types can be created beneath it.
+
+The website partial uses the resolved sections in both preview and delivery. It can omit a sidebar when the position has no visible sections.
 
 ```cshtml
-@model DetailPage<Player>
+@model SiteView
 @await Html.CmsLayoutPositionAsync("before", Model)
-<article class="player">
-    <header class="player__banner">
-        @await Html.CmsSectionAsync("profile-banner", Model)
-    </header>
-    <div class="player__body">
-        <div class="player__main">
-            @await Html.CmsSectionAsync("main", Model)
-        </div>
-        @if (Model.HasVisibleSections("beside"))
-        {
-            <aside aria-label="More from the club">
-                @await Html.CmsLayoutPositionAsync("beside", Model)
-            </aside>
-        }
-    </div>
-</article>
+@if (Model.At("beside").Any())
+{
+    <aside>
+        @await Html.CmsLayoutPositionAsync("beside", Model)
+    </aside>
+}
 @await Html.CmsLayoutPositionAsync("after", Model)
 ```
 
-```css
-.player { container-type: inline-size; }
-.player__body {
-    display: grid;
-    gap: clamp(1rem, 3vw, 2.5rem);
-    max-inline-size: 70rem;
-    margin-inline: auto;
-}
-.player__body > * { min-inline-size: 0; }
-@container (min-width: 44rem) {
-    .player__body:has(> aside) {
-        grid-template-columns: minmax(0, 1fr) minmax(14rem, 28%);
-    }
-}
-```
-
-Resolve the visible block list once per request. `HasVisibleSections` and the renderer use that same list after evaluating audience rules and empty data sources. When the list is empty, the view omits the aside and the main column takes the available width.
+A section partial receives `SectionView` and renders its registered widgets with `@await Html.CmsWidgetsAsync(Model)`. See the [website template](../src/Oakhaven.Web/Pages/Shared/_Website.cshtml) for the complete markup and [panel](../src/Oakhaven.Web/Pages/Shared/_Panel.cshtml) for a reusable section.
 
 A reusable section can own a Razor partial and stylesheet. Each block registers a stable key, version, typed settings, compatible context, admin editor, summary, renderer and validator. The renderer receives only data authorized for its context. The editor cannot inject templates, SQL, JavaScript or unrestricted CSS. Use structured rich text with an allowlist for elements, links and attributes.
 
@@ -550,7 +443,7 @@ A module may provide any combination of these. Allow a standalone app host to us
 
 Package a trusted module as a versioned .NET project or NuGet package, optionally a [Razor Class Library](https://learn.microsoft.com/en-us/aspnet/core/razor-pages/ui-class?view=aspnetcore-10.0). Register it explicitly at startup. Split interfaces into small contracts such as `ICurrentMember`, `ISiteContext`, `IPublishedPlayers`, `IMediaReader`, `IAppSettings<T>` and `IAuditWriter`. A custom app depends on the contracts it consumes. Give it its own persistence context and migrations. Published content readers must enforce site, field and visibility limits. Domain changes such as attendance are independent of page publishing.
 
-Illustrative Oakhaven API for a developer-owned module:
+The following membership and app APIs are proposals for a later phase. For the implemented module lifecycle, see the [developer guide](Developer-Guide.md#registration-reference).
 
 ```csharp
 var planner = cms.AddModule<TeamPlanner>("club.planner", version: "1.0.0");

@@ -26,9 +26,9 @@ internal sealed class AuthoringStore(SiteDb db) : IAuthoringStore
          select new TreeEntry(Info(n), r.Read().Title))
         .ToList();
 
-    public int? TryCreate(int parentId, string path, string type, Document content)
+    public int? TryCreate(int parentId, string? path, string type, Document content)
     {
-        if (db.Nodes.Any(n => n.Path == path))
+        if (path != null && db.Nodes.Any(n => n.Path == path))
             return null;
 
         try
@@ -42,13 +42,13 @@ internal sealed class AuthoringStore(SiteDb db) : IAuthoringStore
         {
             // A competing request can reserve the unique path after our first lookup.
             db.ChangeTracker.Clear();
-            if (db.Nodes.Any(n => n.Path == path))
+            if (path != null && db.Nodes.Any(n => n.Path == path))
                 return null;
             throw;
         }
     }
 
-    internal static int Insert(SiteDb db, int? parentId, string path, string type, Document content, bool publish)
+    internal static int Insert(SiteDb db, int? parentId, string? path, string type, Document content, bool publish)
     {
         var node = new Node { ParentId = parentId, Path = path, Type = type, Draft = 1, Published = publish ? 1 : null };
         db.Nodes.Add(node);
@@ -56,6 +56,35 @@ internal sealed class AuthoringStore(SiteDb db) : IAuthoringStore
         db.Revisions.Add(Revision.Create(node.Id, 1, content));
         db.SaveChanges();
         return node.Id;
+    }
+
+    public bool TryPublishLayout(int id, int expected, Document working)
+    {
+        using var transaction = db.Database.BeginTransaction();
+        var live = (from n in db.Nodes.AsNoTracking()
+                    join r in db.Revisions on new { NodeId = n.Id, Number = n.Published }
+                        equals new { r.NodeId, Number = (int?)r.Number }
+                    where n.Id == id && n.Draft == expected
+                    select r.Read()).SingleOrDefault();
+        if (live == null) return false;
+
+        // Release the layout on the previous live body. Keep unreviewed edits in a separate draft.
+        var release = Revision.Create(id, expected + 1, live with
+        {
+            Sections = working.Sections, BannerMode = working.BannerMode, Banner = working.Banner
+        });
+        var draft = Revision.Create(id, expected + 2, working);
+        var draftNumber = draft.Payload == release.Payload ? release.Number : draft.Number;
+        var changed = db.Nodes.Where(n => n.Id == id && n.Draft == expected)
+            .ExecuteUpdate(update => update
+                .SetProperty(n => n.Draft, draftNumber)
+                .SetProperty(n => n.Published, release.Number));
+        if (changed == 0) return false;
+        db.Revisions.Add(release);
+        if (draftNumber == draft.Number) db.Revisions.Add(draft);
+        db.SaveChanges();
+        transaction.Commit();
+        return true;
     }
 
     public bool TryAppend(int id, int expected, Document content, bool publish)

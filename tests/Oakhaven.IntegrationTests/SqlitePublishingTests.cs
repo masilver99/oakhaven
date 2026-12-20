@@ -69,6 +69,47 @@ public sealed class SqlitePublishingTests : IDisposable
     }
 
     [Fact]
+    public void RouteMigrationPreservesHierarchyAndAllowsMultipleUnroutedItems()
+    {
+        using (var old = services.CreateScope())
+        {
+            var db = old.ServiceProvider.GetRequiredService<SiteDb>();
+            db.GetService<IMigrator>().Migrate("DefinitionManifest");
+            db.Database.ExecuteSqlRaw("""
+                INSERT INTO Nodes (Id, ParentId, Path, Type, Draft, Published) VALUES
+                    (1, NULL, '/', 'standard', 1, 1), (2, 1, '/news', 'standard', 1, 1);
+                INSERT INTO Revisions (NodeId, Number, Payload, CreatedUtc)
+                    SELECT Id, 1, '{{"Fields":{{"title":"Legacy"}},"Blocks":[]}}', '2026-12-19 10:00:00' FROM Nodes;
+                """);
+        }
+        using var site = new ServiceCollection().AddOakhaven(cms =>
+        {
+            cms.Page("standard", "Page");
+            cms.Content("notice", "Notice", new Field("message", "Message", "General", Required: true));
+            cms.AllowChildren("notice");
+        }).AddOakhavenSqlite(Path.Combine(directory.FullName, "site.db")).BuildServiceProvider();
+        using var scope = site.CreateScope();
+        var sp = scope.ServiceProvider;
+        sp.GetRequiredService<ISiteInitializer>().Initialize([]);
+        var author = sp.GetRequiredService<IPageAuthoring>();
+        var live = sp.GetRequiredService<IPublishedPages>();
+        Assert.Equal(1, author.GetDraft(2)!.Page.ParentId);
+        Assert.Equal("Legacy", live.Get("/news")!.Content.Title);
+        Assert.Equal(ChangeStatus.BadRequest, author.CreateDraft(1, "Alert", "alert", "notice").Status);
+        var id = author.CreateDraft(1, "Alert", null, "notice").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.CreateDraft(1, "More", null, "notice").Status);
+        Assert.Equal(ChangeStatus.BadRequest, author.CreateDraft(id, "Child", null, "notice").Status);
+        var draft = author.GetDraft(id)!;
+        Assert.Null(draft.Page.Path);
+        var content = draft.Content with { Fields = new Dictionary<string, string> { ["message"] = "Hello" } };
+        Assert.Equal(ChangeStatus.Success, author.Save(id, 1, content, true).Status);
+        Assert.Equal(ChangeStatus.Success, author.Save(id, 2, draft.Content, false).Status);
+        Assert.Equal("Hello", sp.GetRequiredService<IPublishedContent>().Get(id, "notice")!.Fields["message"]);
+        Assert.Equal(2, live.Get("/")!.Links.Count);
+        Assert.Null(live.Get("/alert"));
+    }
+
+    [Fact]
     public void MissingPageRegistrationStopsStartupWithoutReseeding()
     {
         Initialize();

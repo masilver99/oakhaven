@@ -30,6 +30,14 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions) : 
                 previous.Json = json;
             db.SaveChanges();
         }
+        var settings = new SettingsStore(db);
+        foreach (var group in definitions.Settings)
+        {
+            var values = settings.Read(group.Key)?.Overrides ?? group.Defaults;
+            if (group.Error(values, (id, type) => db.Nodes.Any(n => n.Id == id && n.Published != null &&
+                (type == null ? n.Path != null : n.Type == type))) != null)
+                throw new InvalidOperationException($"Invalid effective settings for '{group.Key}'.");
+        }
         transaction.Commit();
     }
 
@@ -37,17 +45,23 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions) : 
     {
         var nodes = db.Nodes.AsNoTracking().ToDictionary(n => n.Id);
         foreach (var node in nodes.Values)
+        {
+            if ((node.Path == null) != (definitions.Get(node.Type).View == null))
+                throw new InvalidOperationException($"Route mismatch for node {node.Id}.");
             if (node.ParentId is int parent && !definitions.Get(nodes[parent].Type).Allows(node.Type))
                 throw new InvalidOperationException($"Child rule conflicts with node {node.Id}.");
+        }
 
         foreach (var revision in db.Revisions.AsNoTracking())
         {
             var node = nodes[revision.NodeId];
             var schema = definitions.Get(node.Type);
             var document = revision.Read();
-            if (document.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any() ||
-                (node.Published == revision.Number && schema.Fields.Any(f =>
-                    f.Required && string.IsNullOrWhiteSpace(document.Value(f.Key)))))
+            if (!definitions.Layout.Accepts(document, schema.View != null))
+                throw new InvalidOperationException($"Layout conflicts with revision {node.Id}/{revision.Number}. Migrate the stored sections first.");
+            if (Field.FirstError(schema.Fields, document.Fields, node.Published == revision.Number) != null ||
+                definitions.Layout.FieldError(document, node.Published == revision.Number) != null ||
+                document.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())
                 throw new InvalidOperationException($"Definition '{node.Type}' conflicts with revision {node.Id}/{revision.Number}.");
         }
     }

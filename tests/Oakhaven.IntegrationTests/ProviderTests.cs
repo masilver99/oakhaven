@@ -43,7 +43,17 @@ public sealed class ProviderTests
         Assert.Contains(placeholder, template);
         var name = "oak_test_" + Guid.NewGuid().ToString("N");
         var connection = template.Replace(placeholder, "Database=" + name);
-        var builder = new ServiceCollection().AddOakhaven(cms => cms.Page("page", "Page"));
+        var builder = new ServiceCollection().AddOakhaven(cms =>
+        {
+            cms.Page("page", "Page");
+            cms.Collection("players", "Players", [], r => r.Name);
+            cms.Settings("identity", "Identity", "edit", [new("name", "Name", "General")],
+                new Dictionary<string, string> { ["name"] = "Default" }, v => v["name"]);
+            cms.Position("before", "Above");
+            cms.Widget("shared", "Shared", "Widget", [], sourceType: "notice");
+            cms.Section("panel", "Panel", "Panel", ["shared"]);
+            cms.Content("notice", "Notice", new Field("message", "Message", "General", Required: true));
+        });
         switch (provider)
         {
             case "SqlServer": builder.AddOakhavenSqlServer(connection); break;
@@ -63,6 +73,26 @@ public sealed class ProviderTests
             init.Initialize([new("/", "page", Content("Home"))]);
             Assert.Empty(db.Database.GetPendingMigrations());
             Assert.False(db.Database.HasPendingModelChanges());
+            var recordWriter = scope.ServiceProvider.GetRequiredService<RecordAuthoring>();
+            var records = scope.ServiceProvider.GetRequiredService<IPublishedRecords>();
+            var player = new CollectionRecord(Guid.Empty, "Maya", "maya", new Dictionary<string, string>());
+            var saved = recordWriter.Save("players", player, true);
+            Assert.Equal(ChangeStatus.Success, saved.Status);
+            Assert.Equal(saved.Id, records.BySlug("players", "maya")!.Id);
+            var renamed = player with { Id = saved.Id, Version = 1, Slug = "maya-ortiz" };
+            Assert.Equal(ChangeStatus.Success, recordWriter.Save("players", renamed, false).Status);
+            Assert.Null(records.BySlug("players", "maya-ortiz"));
+            Assert.Equal(ChangeStatus.Conflict, recordWriter.Save("players", renamed, true).Status);
+            Assert.Equal(ChangeStatus.Success, recordWriter.Save("players", renamed with { Version = 2 }, true).Status);
+            Assert.Equal("maya-ortiz", records.BySlug("players", "maya")!.Slug);
+            Assert.Equal(ChangeStatus.Invalid, recordWriter.Save("players", player, true).Status);
+            Assert.Equal(saved.Id, Assert.Single(records.List("players", 0, 10)).Id);
+            var settings = scope.ServiceProvider.GetRequiredService<SiteSettings>();
+            Assert.Equal("Default", settings.Get<string>("identity"));
+            var overrides = new Dictionary<string, string> { ["name"] = "Club ⚽" };
+            Assert.Equal(ChangeStatus.Success, settings.Save("identity", 0, overrides).Status);
+            Assert.Equal(ChangeStatus.Conflict, settings.Save("identity", 0, overrides).Status);
+            Assert.Equal("Club ⚽", settings.Get<string>("identity"));
             var author = scope.ServiceProvider.GetRequiredService<IPageAuthoring>();
             var reader = scope.ServiceProvider.GetRequiredService<IPublishedPages>();
             var id = author.CreateDraft(1, "Café ⚽", "news", "page").PageId!.Value;
@@ -81,6 +111,42 @@ public sealed class ProviderTests
             Assert.Equal("Child", reader.Get("/news/child")!.Content.Title);
             Assert.DoesNotContain(reader.Get("/")!.Links, link => link.Path == "/news/child");
             Assert.Equal(["/", "/news", "/news/child"], author.Tree().Select(x => x.Page.Path));
+            var shared = scope.ServiceProvider.GetRequiredService<IPublishedContent>();
+            var note = author.CreateDraft(1, "Notice", null, "notice").PageId!.Value;
+            Assert.Equal(ChangeStatus.Success, author.CreateDraft(1, "Second", null, "notice").Status);
+            Assert.Null(shared.Get(note, "notice"));
+            var draft = author.GetDraft(note)!;
+            Assert.Null(draft.Page.Path);
+            var panel = new SectionInstance(Guid.NewGuid(), "panel", 1, "before", "Label",
+                [new(Guid.NewGuid(), "shared", 1, new Dictionary<string, string>(), note)]);
+            var layout = Content("Home") with { Sections = [panel] };
+            Assert.Equal(ChangeStatus.Invalid, author.Save(1, 1, layout, true).Status);
+            Assert.Equal(ChangeStatus.Success, author.Save(1, 1, layout, false).Status);
+            Assert.Empty(reader.Get("/")!.Sections);
+            var release = draft.Content with { Fields = new Dictionary<string, string> { ["message"] = "Live" } };
+            Assert.Equal(ChangeStatus.Success, author.Save(note, 1, release, true).Status);
+            Assert.Equal(ChangeStatus.Success, author.Save(note, 2, draft.Content, false).Status);
+            Assert.Equal("Live", shared.Get(note, "notice")!.Fields["message"]);
+            Assert.Equal(ChangeStatus.Success, author.Save(1, 2, layout, true).Status);
+            init.Initialize([]);
+            var home = reader.Get("/")!;
+            Assert.Equal(panel.Id, Assert.Single(home.Content.Sections!).Id);
+            var rendered = Assert.Single(Assert.Single(home.At("before")).Widgets);
+            Assert.Equal("Live", Assert.IsType<WidgetData>(rendered.Model).Source!["message"]);
+            Assert.Empty(reader.Get("/news")!.Sections);
+            Assert.Null(shared.Get(note, "page"));
+            Assert.Null(scope.ServiceProvider.GetRequiredService<IPublishedPageStore>().ById(note));
+            Assert.Equal(2, reader.Get("/")!.Links.Count);
+
+            var branch = Content("Pending title") with { Sections = [panel with { Descendants = true }] };
+            var preview = scope.ServiceProvider.GetRequiredService<IPagePreview>();
+            Assert.Equal(["/news", "/news/child"], preview.Affected(1, branch, "/"));
+            Assert.Equal(ChangeStatus.Success, author.PublishLayout(1, 3, branch).Status);
+            Assert.Equal(ChangeStatus.Conflict, author.PublishLayout(1, 3, branch).Status);
+            Assert.Equal("Pending title", author.GetDraft(1)!.Content.Title);
+            Assert.Equal("Home", reader.Get("/")!.Content.Title);
+            Assert.Single(reader.Get("/news/child")!.Sections);
+
             Task<PageChange> Publish(string title) => Task.Run(() =>
             {
                 using var writer = services.CreateScope();

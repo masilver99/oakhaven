@@ -20,7 +20,12 @@ public static class OakhavenRegistration
                 services.GetRequiredService(type);
 
         var views = services.GetRequiredService<Microsoft.AspNetCore.Mvc.Razor.IRazorViewEngine>();
-        foreach (var page in services.GetRequiredService<PageDefinitions>().Pages)
+        var definitions = services.GetRequiredService<PageDefinitions>();
+        foreach (var component in definitions.Layout.Sections.Select(s => s.View)
+            .Concat(definitions.Layout.Widgets.Select(w => w.View)))
+            if (!views.GetView(null, component, isMainPage: false).Success)
+                throw new InvalidOperationException($"Missing layout partial '{component}'.");
+        foreach (var page in definitions.Pages)
             if (!views.GetView(null, page.View!, isMainPage: false).Success)
                 throw new InvalidOperationException($"Missing Razor partial for '{page.Key}'.");
     }
@@ -40,7 +45,13 @@ public static class OakhavenRegistration
             services.AddSingleton<IOakhavenModule>(module);
         }
         services.AddSingleton(definitions.Build());
+        services.AddScoped<RecordAuthoring>();
+        services.AddScoped<SiteSettings>();
+        services.AddScoped<ISiteSettings>(sp => sp.GetRequiredService<SiteSettings>());
+        services.AddAuthorization();
+        services.AddScoped<SettingsAccess>();
         services.AddScoped<IPageAuthoring, PageAuthoring>();
+        services.AddScoped<IPublishedCollections, PublishedCollections>();
         services.AddScoped<IPublishedPages, PublishedPages>();
         services.AddScoped<PageViewBuilder>();
         services.AddScoped<IPagePreview>(sp => sp.GetRequiredService<PageViewBuilder>());
