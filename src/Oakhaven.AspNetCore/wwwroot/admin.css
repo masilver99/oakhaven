@@ -119,3 +119,8 @@ button.danger{color:#a62946;border-color:#e3b3bf}button.danger:hover{background:
 .redirect-add label{margin:0}.redirect-add input,.redirect-add select{margin-bottom:0}
 @media(max-width:640px){.redirect-add{grid-template-columns:minmax(0,1fr)}.redirects th:nth-child(3),.redirects td:nth-child(3){display:none}}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+#image-picker{width:min(1120px,96vw);max-width:96vw;border:1px solid var(--line);border-radius:14px;padding:16px;color:inherit}
+#image-picker::backdrop{background:rgb(20 28 50 / 45%)}
+#image-picker iframe{display:block;height:76vh}
+.choose-image{margin-top:6px;color:var(--vio)}

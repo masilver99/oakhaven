@@ -68,6 +68,59 @@ public static class MediaImages
         return encoded.ToArray();
     }
 
+    /// <summary>
+    /// Decodes a still image at full size into unpremultiplied sRGB RGBA, with camera orientation applied by moving
+    /// whole pixels, so nothing is resampled and lossless output keeps every value. Embedded colour profiles are
+    /// converted to sRGB, the space browsers assume for an untagged WebP.
+    /// </summary>
+    public static (byte[] Rgba, int Width, int Height) DecodeUpright(Stream original)
+    {
+        using var codec = SKCodec.Create(new SKManagedStream(original, false))
+            ?? throw new InvalidDataException("The image cannot be decoded.");
+        var (w, h) = (codec.Info.Width, codec.Info.Height);
+        if ((long)w * h > MaxPixels) throw new InvalidDataException("The image is larger than 50 megapixels.");
+        if (codec.FrameCount > 1) throw new InvalidDataException("Animated images keep their own format.");
+        var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul, SKColorSpace.CreateSrgb());
+        var stored = new byte[(long)w * h * 4];
+        var pin = System.Runtime.InteropServices.GCHandle.Alloc(stored, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            var result = codec.GetPixels(info, pin.AddrOfPinnedObject());
+            if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+                throw new InvalidDataException("The image cannot be decoded.");
+        }
+        finally
+        {
+            pin.Free();
+        }
+        var origin = codec.EncodedOrigin;
+        if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default) return (stored, w, h);
+
+        var swaps = Swaps(origin);
+        var (width, height) = swaps ? (h, w) : (w, h);
+        var upright = new byte[stored.Length];
+        var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(stored);
+        var target = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(upright.AsSpan());
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            // The stored pixel shown at (x, y), the inverse of Orientation below.
+            var (sx, sy) = origin switch
+            {
+                SKEncodedOrigin.TopRight => (w - 1 - x, y),
+                SKEncodedOrigin.BottomRight => (w - 1 - x, h - 1 - y),
+                SKEncodedOrigin.BottomLeft => (x, h - 1 - y),
+                SKEncodedOrigin.LeftTop => (y, x),
+                SKEncodedOrigin.RightTop => (y, h - 1 - x),
+                SKEncodedOrigin.RightBottom => (w - 1 - y, h - 1 - x),
+                SKEncodedOrigin.LeftBottom => (w - 1 - y, x),
+                _ => (x, y)
+            };
+            target[y * width + x] = source[sy * w + sx];
+        }
+        return (upright, width, height);
+    }
+
     private static bool Swaps(SKEncodedOrigin origin) => origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
         or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 

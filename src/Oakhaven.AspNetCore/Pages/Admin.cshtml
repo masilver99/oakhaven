@@ -74,12 +74,15 @@ continue;
 }
 <label data-label="@group.Key @field.Label">@field.Label @(field.Required?"*":"")
 @if(field.Input == "media"){
-<select name="field.@field.Key">
+var saved = doc.Value(field.Key);
+var selectedImage = Guid.TryParse(saved, out var savedId) ? Media.Get(savedId) : null;
+<select name="field.@field.Key" class="image-value">
 <option value="">None</option>
-@foreach(var asset in Media.List(0, 200).Where(a => a.IsImage || a.Id.ToString() == doc.Value(field.Key))){
-<option value="@asset.Id" selected="@(asset.Id.ToString() == doc.Value(field.Key))">@asset.FileName@(asset.Published ? "" : " (draft)") · @asset.Access.Describe(Model.Groups)</option>
+@if(!string.IsNullOrEmpty(saved)){
+    <option value="@saved" selected>@(selectedImage == null ? (Media.GetTrashed(savedId) is { } binned ? binned.FileName + " (in Media Trash · restore it from Media)" : "Unavailable image") : selectedImage.FileName + (selectedImage.Published ? "" : " (draft)") + " · " + selectedImage.Access.Describe(Model.Groups))</option>
 }
 </select>
+<button type="button" class="choose-image">Choose image</button>
 }
 else if(field.Choices is { } choices){
 <select name="field.@field.Key">
@@ -154,4 +157,6 @@ else{<p>The rule takes effect when the page is published. Save draft keeps it wi
 }
 </div></form></main></div>
 @if(Request.Query["notice"].Count>0){<output>@Request.Query["notice"]</output>}
+<dialog id="image-picker" aria-label="Choose image"><div class="tools"><h2>Choose image</h2><button type="button">Close</button></div></dialog>
+<script src="/image-picker.js" defer></script>
 </body></html>

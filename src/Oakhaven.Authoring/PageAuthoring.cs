@@ -169,13 +169,11 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
                 .Select(f => $"{f.Group} / {f.Label}").ToList();
             if (!layoutOnly && missing.Count > 0)
                 return new(ChangeStatus.Invalid, Error: "Complete these fields before publishing — " + string.Join(", ", missing));
-            if (!layoutOnly && Field.FirstError(schema.Fields, content.Fields, publishing: true) is string rowError)
+            var mediaCheck = MediaFieldCheck.For(media);
+            if (!layoutOnly && Field.FirstError(schema.Fields, content.Fields, publishing: true, media: mediaCheck) is string rowError)
                 return new(ChangeStatus.Invalid, Error: rowError);
-            if (definitions.Layout.FieldError(content, publishing: true) is string layoutError)
+            if (definitions.Layout.FieldError(content, publishing: true, media: mediaCheck) is string layoutError)
                 return new(ChangeStatus.Invalid, Error: layoutError, LayoutError: true);
-            if (!layoutOnly && schema.Fields.FirstOrDefault(f => f.Input == "media" && content.Value(f.Key).Length > 0 &&
-                    media?.Get(Guid.Parse(content.Value(f.Key))) is not { Published: true }) is { } unpublished)
-                return new(ChangeStatus.Invalid, Error: $"Publish the media file chosen for {unpublished.Label} first.");
             if (!layoutOnly && page.ParentId is int parent && store.Find(parent)?.Published is null)
                 return new(ChangeStatus.Invalid, Error: "Publish the parent first.");
             if (content.BannerMode == "custom" && string.IsNullOrWhiteSpace(content.Banner))

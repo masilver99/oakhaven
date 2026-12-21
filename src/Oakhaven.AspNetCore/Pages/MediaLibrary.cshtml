@@ -1,34 +1,219 @@
 @page "/admin/media"
 @model MediaLibraryModel
+@{
+    string? Edited(string key, string? value) =>
+        Model.Error != null && Request.HasFormContentType && Request.Form.TryGetValue(key, out var posted)
+            ? posted.FirstOrDefault() : value;
+    var grid = Model.ViewMode is "Grid" or "Large";
+    var active = Request.Query.Any(k => k.Key.StartsWith("Filter.") && k.Key != "Filter.Sort" && k.Key != "Filter.Ascending" && k.Key != "Filter.Folder" && k.Key != "Filter.TagMode" && !(k.Key == "Filter.Tags" && Model.Filter.TagMode == "Untagged") && !string.IsNullOrWhiteSpace(k.Value) && k.Value != "false");
+    string Bytes(long bytes) => MediaLibraryModel.Bytes(bytes);
+}
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Media · Oakhaven</title>
-<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/admin-confirm.js" defer></script>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/media-library.css">
+<script src="/admin-confirm.js" defer></script><script src="/media-library.js" defer></script><script src="/media-batch.js" defer></script><script src="/media-convert.js" defer></script>
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Media</strong></header>
-<main class="settings media">
-<h1>Media</h1>
-<p>Files are stored privately and served from <code>/media</code> only once published, and only to their audience. Upload JPEG, PNG, GIF, WebP or PDF files of up to 10 MB. Pages show still images at a size that suits each screen, without the photo's embedded camera details. Animated GIF and WebP files are always shown as uploaded. Choose an image for a page in its <strong>Media</strong> properties.</p>
-@if (Model.Notice is { Length: > 0 }) { <p role="status">@Model.Notice</p> }
-@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
-<form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="upload">
-<label>File<input type="file" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"></label>
+@if(!Model.Pick){<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Media</strong></header>}
+<main class="media @(Model.Pick ? "picker" : "") @(Model.Selected != null && (Guid.TryParse(Request.Query["selected"], out _) || Model.ModelState.ContainsKey("id")) ? "inspect" : "")">
+@if(Model.Trash){
+    <h1>Media Trash</h1>
+    <p>Restore files as drafts with their original audience. Permanent deletion cannot be undone.</p>
+    @if(Model.Pending > 0){
+        <form method="post" asp-page-handler="RetryCleanup"><button>Retry storage cleanup (@Model.Pending)</button></form>
+    }
+}
+else if(!Model.Pick){
+<div class="library-head"><h1>Media library</h1><details class="add-file" open="@(Model.Total == 0 && !active)">
+<summary>Upload files</summary>
+<p>JPEG, PNG, GIF, WebP or PDF · up to 10 MB. Uploads start as drafts.</p>
+<form method="post" action="@Model.Link(handler:"Upload")" asp-antiforgery="true" enctype="multipart/form-data" class="upload">
+<label>Files<input type="file" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"></label>
 <label>Alternative text<input name="alt" maxlength="250" placeholder="Describe the image for people who cannot see it"></label>
+<label>Folder<select name="destination"><option value="">Unfiled</option>
+@foreach(var folder in Model.Folders){<option value="@folder.Id" selected="@(folder.Id == Model.Filter.Folder)">@Model.Paths[folder.Id]</option>}
+</select></label>
 <button class="primary">Upload</button>
 </form>
-@if (Model.Assets.Count == 0) { <p role="status">No media yet.</p> }
-@foreach (var asset in Model.Assets)
+<div id="queue" aria-live="polite"></div>
+</details></div>
+}
+@if (Model.Notice is { Length: > 0 }) { <p role="status">@Model.Notice</p> }
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+<form method="get" class="find">
+@if(Model.Trash){<input type="hidden" name="Trash" value="true">}
+@if(Model.Pick){<input type="hidden" name="Pick" value="true">}
+<input type="hidden" asp-for="Filter.Folder">
+<div class="criteria">
+<label>Search files<input type="search" asp-for="Filter.Search" placeholder="Name, title, tags, alt text or camera"></label>
+<label>File type<select asp-for="Filter.Type"><option value="">All types</option>
+@foreach(var type in new[]{"image/jpeg","image/png","image/gif","image/webp","application/pdf"}){@if(!Model.Pick || type != "application/pdf"){<option value="@type">@type.Split('/')[1].ToUpperInvariant()</option>}}
+</select></label>
+<label>Status<select asp-for="Filter.Status"><option value="">All states</option><option>Draft</option><option>Published</option></select></label>
+<label>Sort by<select asp-for="Filter.Sort"><option>Uploaded</option><option>Name</option><option>Title</option><option>Captured</option><option>Size</option><option>Width</option><option>Height</option></select></label>
+<label>Order<select asp-for="Filter.Ascending"><option value="false">Descending</option><option value="true">Ascending</option></select></label>
+<label>View<select asp-for="ViewMode"><option>List</option><option>Grid</option><option>Large</option></select></label>
+<button class="primary">Apply</button>
+<button type="button" class="filter-toggle" aria-expanded="false">Filters and view</button>
+</div>
+<div class="tag-filters">
+<label>Tags<input asp-for="Filter.Tags" list="tag-names" placeholder="Comma-separated tags"></label>
+<label>Match<select asp-for="Filter.TagMode"><option>Any</option><option>All</option><option>Untagged</option></select></label>
+@if(Model.Current != null){<label class="choice"><input asp-for="Filter.Recursive"> Include subfolders</label>}
+</div>
+<datalist id="tag-names">@foreach(var tag in Model.TagNames){<option value="@tag"></option>}</datalist>
+<details class="advanced"><summary>More filters</summary>
+<div class="ranges">
+<label>Audience<select asp-for="Filter.Audience"><option value="">All audiences</option><option>Public</option><option>Members</option><option>Groups</option></select></label>
+<label>Orientation<select asp-for="Filter.Shape"><option value="">Any shape</option><option>Landscape</option><option>Portrait</option><option>Square</option></select></label>
+<label>Animation<select asp-for="Filter.Motion"><option value="">Any</option><option>Still</option><option>Animated</option></select></label>
+<label>Camera<input asp-for="Filter.Camera" placeholder="Make or model"></label>
+<label class="choice"><input asp-for="Filter.MissingAlt"> Missing alt text</label>
+<label class="choice"><input asp-for="Filter.Converted"> Converted copies</label>
+<label>Min bytes<input asp-for="Filter.MinBytes" type="number" min="0"></label>
+<label>Max bytes<input asp-for="Filter.MaxBytes" type="number" min="0"></label>
+<label>Min width (px)<input asp-for="Filter.MinWidth" type="number" min="0"></label>
+<label>Max width (px)<input asp-for="Filter.MaxWidth" type="number" min="0"></label>
+<label>Min height (px)<input asp-for="Filter.MinHeight" type="number" min="0"></label>
+<label>Max height (px)<input asp-for="Filter.MaxHeight" type="number" min="0"></label>
+<label>Uploaded from (UTC)<input asp-for="Filter.UploadedFrom" type="date"></label>
+<label>Uploaded to (UTC)<input asp-for="Filter.UploadedTo" type="date"></label>
+<label>Taken from<input asp-for="Filter.TakenFrom" type="date"></label>
+<label>Taken to<input asp-for="Filter.TakenTo" type="date"></label>
+</div>
+<button>Apply filters</button>
+</details>
+</form>
+@if(!Model.Pick){<partial name="_MediaBatch" model="Model" />}
+<div class="workspace">
+<nav class="folders" aria-label="Media folders">
+<strong>Folders</strong>
+@if(!Model.Pick && User.CanPublish()){
+    <a href="/admin/media?Trash=true" aria-current="@(Model.Trash ? "page" : "false")">Media Trash</a>
+}
+<a href="@Model.FolderLink(null)" aria-current="@(!Model.Trash && Model.Filter.Folder == null ? "page" : "false")">All files</a>
+<a href="@Model.FolderLink(Guid.Empty)" data-folder="" aria-current="@(Model.Filter.Folder == Guid.Empty ? "page" : "false")">Unfiled</a>
+@foreach(var folder in Model.Folders){
+    <a href="@Model.FolderLink(folder.Id)" data-folder="@folder.Id" aria-current="@(folder.Id == Model.Filter.Folder ? "page" : "false")">@Model.Paths[folder.Id]</a>
+}
+@if(!Model.Pick && !Model.Trash){
+    <details><summary>New folder</summary>
+    <form method="post" action="@Model.Link(handler:"Folder")" asp-antiforgery="true">
+    <input type="hidden" name="parent" value="@Model.Current?.Id">
+    <label>Folder name<input name="folderName" required maxlength="100"></label>
+    <button>Create folder</button></form></details>
+    @if(Model.Current is {} current){
+        <details><summary>Manage folder</summary>
+        <form method="post" action="@Model.Link(handler:"Folder")" asp-antiforgery="true">
+        <input type="hidden" name="folderId" value="@current.Id"><input type="hidden" name="version" value="@current.Version">
+        <label>Name<input name="folderName" value="@current.Name" required maxlength="100"></label>
+        <label>Parent<select name="parent"><option value="">Top level</option>
+        @foreach(var parent in Model.Folders.Where(x=>x.Id!=current.Id)){
+            <option value="@parent.Id" selected="@(parent.Id == current.ParentId)">@Model.Paths[parent.Id]</option>
+        }</select></label>
+        <button>Save folder</button>
+        <button formaction="@Model.Link(handler:"DeleteFolder")" data-confirm="Delete this empty folder?">Delete folder</button>
+        </form></details>
+    }
+    <form hidden id="move-file" method="post" action="@Model.Link(handler:"Move")" asp-antiforgery="true">
+        <input type="hidden" name="id"><input type="hidden" name="version"><input type="hidden" name="destination">
+    </form>
+}
+</nav>
+<section id="files" aria-label="Files">
+<div class="crumbs">
+<a href="@(Model.Trash ? "/admin/media?Trash=true" : Model.FolderLink(null))">@(Model.Trash ? "Media Trash" : "All files")</a>
+@if(Model.Filter.Folder == Guid.Empty){<span> / Unfiled</span>}
+@foreach(var ancestor in Model.Breadcrumbs()){<span> / </span><a href="@Model.FolderLink(ancestor.Id)">@ancestor.Name</a>}
+</div>
+<div class="result-info"><strong>@Model.Total @(Model.Total == 1 ? "file" : "files")</strong>
+@foreach(var pair in Request.Query.Where(k=>k.Key.StartsWith("Filter.") && k.Key != "Filter.Sort" && k.Key != "Filter.Ascending" && k.Key != "Filter.Folder" && k.Key != "Filter.TagMode" && !(k.Key == "Filter.Tags" && Model.Filter.TagMode == "Untagged") && !string.IsNullOrWhiteSpace(k.Value) && k.Value != "false")){
+    <a class="chip" href="@Model.Without(pair.Key)">@pair.Key.Substring(7) · @pair.Value.FirstOrDefault() ×</a>
+}
+@if(Model.Filter.TagMode == "Untagged"){<a class="chip" href="@Model.Without("Filter.TagMode")">Untagged ×</a>}
+<a href="@(Model.Pick ? "/admin/media?Pick=true" : Model.Trash ? "/admin/media?Trash=true" : "/admin/media")">Clear all</a></div>
+@if(Model.Total == 0){<p role="status">@(active ? "No files match these filters." : Model.Filter.TagMode == "Untagged" ? "No untagged files." : Model.Filter.Folder != null ? "This folder is empty." : Model.Trash ? "Media Trash is empty." : "No files yet.")</p>}
+<div class="files @(grid ? "grid" : "") @(Model.ViewMode == "Large" ? "large" : "")">
+@foreach (var item in Model.Assets)
+{
+    <div class="file-entry">
+    @if(!Model.Pick){<input type="checkbox" hidden class="select-file" aria-label="Select @item.FileName" data-name="@item.FileName" data-alt="@item.Alt" data-access="@(Model.Trash ? item.Access.Describe(Model.Groups) : "")">}
+    <a class="file" href="@Model.Link(item.Id)" draggable="@(Model.Pick || Model.Trash ? "false" : "true")" data-asset="@item.Id" data-version="@item.Version"
+       data-label="@(item.FileName)@(item.Published ? "" : " (draft)") · @item.Access.Describe(Model.Groups)" aria-current="@(Model.Selected?.Id == item.Id ? "true" : "false")">
+    <span class="thumbnail">@if(item.IsImage){<img loading="lazy" src="/admin/media/@item.Id/file?w=320@(Model.Trash ? "&trash=true" : "")" alt="">}else{<b>PDF</b>}</span>
+    <span><strong>@item.FileName</strong>@if(item.Title != null){<small>@item.Title</small>}
+    <small>@item.ContentType.Split('/')[1].ToUpperInvariant() · @Bytes(item.Length) @if(item.Width.HasValue){<text>· @item.Width × @item.Height px</text>}</small>
+    <small>@Model.FolderName(item.FolderId) @if(Model.Tags.ContainsKey(item.Id)){<text>· @Model.TagList(item.Id)</text>}</small></span>
+    <span class="state">@(Model.Trash ? "Trashed" : item.Published ? "Published" : "Draft")<small>@item.Created.ToString("dd MMM yyyy")</small></span>
+    </a></div>
+}
+</div>
+<div class="pages">
+@if(Model.Number > 1){<a href="@Model.Link(page:Model.Number-1)">Previous</a>}
+@if(Model.More || Model.Number > 1){<span>Page @Model.Number</span>}
+@if(Model.More){<a href="@Model.Link(page:Model.Number+1)">Next</a>}
+</div>
+</section>
+@if (Model.Selected is {} asset)
 {
     var mode = asset.Audience == null ? "everyone" : asset.Audience.Groups.Length == 0 ? "members" : "groups";
-    <article class="media-item" aria-label="@asset.FileName">
-        <div class="thumb">@if (asset.IsImage){<img src="/admin/media/@asset.Id/file?w=320" alt="">}else{<span>PDF</span>}</div>
-        <form method="post" asp-page-handler="Update" asp-route-p="@Model.Number">
+    <section id="inspector" aria-label="File details">
+        <a class="back" href="@Model.Link()">← Back to files</a>
+        <h2>@asset.FileName</h2>
+        <a class="original" href="/admin/media/@asset.Id/file@(Model.Trash ? "?trash=true" : "")" target="_blank" rel="noopener">
+        @if(asset.IsImage){<img src="/admin/media/@asset.Id/file?w=1280@(Model.Trash ? "&trash=true" : "")" alt="@asset.Alt"><span>Open full size ↗</span>}
+        else{<span>Download PDF</span>}
+        </a>
+        <p>@Bytes(asset.Length) · @asset.ContentType @if(asset.Width.HasValue){<text>· @asset.Width × @asset.Height px · @(asset.Animated ? "Animated" : "Still")</text>}</p>
+        <p>@(asset.Published ? "Published" : "Draft") · @asset.Access.Describe(Model.Groups)</p>
+        <details><summary>File information</summary>
+        <dl>
+        <dt>Original name</dt><dd>@(asset.OriginalName ?? asset.FileName)</dd>
+        <dt>Bytes</dt><dd>@asset.Length</dd>
+        <dt>Uploaded UTC</dt><dd>@asset.Created.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+        @if(asset.IsImage){
+        <dt>Captured</dt><dd>@(asset.Captured ?? "Unknown") @asset.CaptureOffset</dd>
+        <dt>Camera make</dt><dd>@(asset.CameraMake ?? "Unknown")</dd>
+        <dt>Camera model</dt><dd>@(asset.CameraModel ?? "Unknown")</dd>}
+        @if(asset.SourceId is Guid sourceId){<dt>Converted from</dt><dd><a href="@Model.Link(sourceId)">Source file</a> · @asset.Conversion</dd>}
+        <dt>ID</dt><dd>@asset.Id</dd><dt>Version</dt><dd>@asset.Version</dd>
+        <dt>SHA-256</dt><dd>@asset.Sha256</dd>
+        @if(asset.Published){<dt>URL</dt><dd>@asset.Url</dd>}
+        </dl></details>
+        @if(Model.Uses is {} uses)
+        {
+            <details open><summary>Used by · @uses.Count</summary>
+            @if(uses.Count == 0){<p>No current published uses found.</p>}
+            else{<ul>@foreach(var use in uses){<li>@use</li>}</ul>}
+            </details>
+        }
+        else if(Model.CanSeeUses){<a href="@Model.Link(asset.Id, usage:true)#inspector">Show where this file is used</a>}
+        @if(Model.Trash){
+            <p>Moved to Trash @asset.TrashedAt?.ToString("u") · @Model.FolderName(asset.FolderId)</p>
+            <p>@asset.Title @asset.Description</p><p>@Model.TagList(asset.Id)</p>
+            <p>Audience when republished: @asset.Access.Describe(Model.Groups)</p>
+            <form method="post" action="@Model.Link(asset.Id, handler:"Restore")" asp-antiforgery="true"><input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
+            <button id="restore-one" data-id="@asset.Id" data-version="@asset.Version" data-name="@asset.FileName" data-access="@asset.Access.Describe(Model.Groups)">Restore as draft</button></form>
+            @if(User.CanDeleteForever()){
+                <details><summary>Delete forever</summary>
+                <form method="post" action="@Model.Link(asset.Id, handler:"Purge")" asp-antiforgery="true">
+                <input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
+                <label>Type @asset.FileName to permanently remove the original. Draft references may break.<input name="confirm" required autocomplete="off"></label>
+                <button class="danger">Delete forever</button></form></details>
+            }
+        } else {
+        <form method="post" action="@Model.Link(asset.Id, handler:"Update")" asp-antiforgery="true" id="edit-media">
             <input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
-            <strong>@asset.FileName</strong>
-            <small>@(asset.Length / 1024 + 1) KB · @asset.ContentType · @if (asset.Width is { } width){<text>@width × @asset.Height px · @(asset.Animated ? "Animated · " : "")</text>}@(asset.Published ? "Published" : "Draft") · @asset.Access.Describe(Model.Groups)</small>
-            @if (asset.Published){<code>@asset.Url</code>}
-            <label>Alternative text<input name="alt" maxlength="250" value="@asset.Alt"></label>
+            <label>Folder<select name="destination"><option value="">Unfiled</option>
+            @foreach(var folder in Model.Folders){<option value="@folder.Id" selected="@(folder.Id.ToString() == Edited("destination", asset.FolderId?.ToString()))">@Model.Paths[folder.Id]</option>}
+            </select></label>
+            <label>Tags<input name="assetTags" value="@Edited("assetTags", Model.TagList(asset.Id))" list="tag-names" placeholder="Separate tags with commas"></label>
+            <label>Title<input name="title" maxlength="200" value="@Edited("title", asset.Title)"></label>
+            <label>Description<textarea name="description" maxlength="2000">@Edited("description", asset.Description)</textarea></label>
+            <label>Alternative text<input name="alt" maxlength="250" value="@Edited("alt", asset.Alt)"></label>
+            @if(asset.Published){<p>Changing alternative text updates live images using this file.</p>}
             @if (User.CanPublish()){<label class="choice"><input type="checkbox" name="published" value="true" checked="@asset.Published"> Published</label>}
             else{<input type="hidden" name="published" value="@(asset.Published ? "true" : "false")">}
             @if (User.CanManageMembers())
@@ -44,9 +229,39 @@
                 </fieldset>
             }
             <div class="actions"><button>Save</button>
-            @if (User.CanPublish()){<button class="danger" formaction="?handler=Delete&amp;p=@Model.Number" data-confirm="Delete @asset.FileName permanently?">Delete</button>}</div>
+            @if (User.CanPublish()){<button class="danger" formaction="@Model.Link(asset.Id, handler:"Delete")" data-confirm="Move @asset.FileName to Media Trash?">Move to Trash</button>}</div>
+
         </form>
-    </article>
+        @if(asset.IsImage){
+            var webp = WebPConversions.DefaultFor(asset);
+            <details id="convert" data-source-bytes="@asset.Length">
+            <summary>Convert to WebP</summary>
+            @if(WebPConversions.Ineligible(asset) is string reason){<p>@reason</p>}
+            else{
+            <p>Creates a separate draft. The original, its URL and every page using it stay unchanged.</p>
+            <form method="post" action="@Model.Link(asset.Id, handler:"Convert")" asp-antiforgery="true" id="convert-form">
+                <input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
+                <fieldset><legend>Compression</legend>
+                <label class="choice"><input type="radio" name="mode" value="photo" checked="@(!webp.Lossless)"> Photo · smaller, slightly lossy</label>
+                <label class="choice"><input type="radio" name="mode" value="lossless" checked="@webp.Lossless"> Lossless · exact, best for graphics, text and logos</label>
+                </fieldset>
+                <label>Photo quality <output id="quality-value">@WebPSettings.Default.Quality</output><input type="range" name="quality" min="50" max="100" value="@WebPSettings.Default.Quality" disabled="@webp.Lossless"></label>
+                <p class="hint">Default @WebPSettings.Default.Quality. Paint.NET's WebP plug-in defaults to 95, which is larger with little visible gain. Encoder: libwebp @WebPConversions.Version, method 6.</p>
+                <div class="actions"><button type="button" id="convert-compare" hidden>Compare</button><button class="primary" id="convert-create">Create WebP draft</button></div>
+                <p id="convert-status" role="status"></p>
+            </form>
+            <div id="convert-view" hidden>
+                <label class="choice"><input type="checkbox" id="convert-actual"> Actual size (100%)</label>
+                <div class="compare">
+                    <figure><figcaption>Original · @Bytes(asset.Length)</figcaption><div class="pane"><img data-src="/admin/media/@asset.Id/file" alt="Original"></div></figure>
+                    <figure><figcaption id="convert-caption">WebP</figcaption><div class="pane"><img id="convert-image" alt="WebP result"></div></figure>
+                </div>
+            </div>
+            }
+            </details>
+        }
+        }
+    </section>
 }
-<div class="pages">@if (Model.Number > 1){<a href="?p=@(Model.Number - 1)">Previous</a>}@if (Model.More){<a href="?p=@(Model.Number + 1)">Next</a>}</div>
+</div>
 </main></body></html>

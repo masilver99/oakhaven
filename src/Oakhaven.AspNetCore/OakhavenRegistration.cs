@@ -55,6 +55,7 @@ public static class OakhavenRegistration
         }
         services.AddSingleton(definitions.Build());
         services.AddScoped<RecordAuthoring>();
+        services.AddScoped<WebPConversions>();
         services.AddScoped<SiteSettings>();
         services.AddScoped<ISiteSettings>(sp => sp.GetRequiredService<SiteSettings>());
         services.AddAuthorization();

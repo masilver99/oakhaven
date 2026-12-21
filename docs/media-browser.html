@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oakhaven · Media library concept</title>
+<style>
+:root{--ink:var(--foreground,#1d2c3d);--quiet:var(--muted-foreground,#58677a);--edge:var(--border,#dfe5eb);
+  --violet:light-dark(#5243cd,#bfb4ff);--tint:color-mix(in srgb,var(--violet) 11%,transparent);
+  --paper:var(--card,#fff)}
+*{box-sizing:border-box}
+body{max-width:1320px;margin:0 auto;color:var(--ink);font:14px/1.45 var(--font-sans,"Segoe UI",sans-serif)}
+button,select,input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--edge);padding:7px 10px;border-radius:7px;min-width:0}
+button,select{cursor:pointer}
+button{font-weight:550}
+button:hover,button[aria-pressed=true],button[aria-current=true]{color:var(--violet);background:var(--tint)}
+:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+[hidden]{display:none!important}
+small,.note,figcaption{font-size:12px;color:var(--quiet)}
+h2,h3,p,figure{margin:0}
+h2{font-size:16px;overflow-wrap:anywhere;letter-spacing:-.02em}
+h3{font-size:13px}
+.bar,.group{display:flex;align-items:center;gap:6px}
+.bar{justify-content:space-between}
+.tools{padding:10px 0 12px;flex-wrap:wrap}
+.tools input{flex:1 1 180px}
+.tools .group{flex-wrap:wrap}
+.tools .group button{padding-inline:12px}
+main{display:grid;grid-template-columns:16% minmax(0,1fr) 34%;border-block:1px solid var(--edge)}
+nav{padding:16px 12px 16px 0}
+nav h3{margin:0 8px 10px}
+nav button,.file{border:0;width:100%;text-align:left;background:transparent}
+nav button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:9px 8px}
+nav button:last-child{margin-top:12px;border-top:1px solid var(--edge)}
+section{padding:15px;border-inline:1px solid var(--edge);min-width:0}
+aside{padding:15px 0 16px 16px;min-width:0}
+#results{display:grid;gap:4px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
+.entry{display:flex;align-items:center;gap:5px;min-width:0;position:relative}
+.entry input{width:16px;height:16px;flex-shrink:0;accent-color:var(--violet);cursor:pointer}
+.grid .entry input{position:absolute;top:10px;left:10px}
+#batch{padding:8px 0;margin-top:6px;border-block:1px solid var(--edge)}
+#batch .group{flex-wrap:wrap;font-size:12px;margin-top:6px}
+#batch select,#batch button{padding:5px 7px}
+#review{margin-top:6px;overflow-wrap:anywhere}
+.file{display:flex;align-items:center;gap:11px;padding:10px 8px;min-width:0}
+.file span,.file small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .meta{min-width:0;flex:1}
+.file small{font-weight:400;margin-top:2px}
+.file b{font-size:11px;font-weight:550;color:var(--quiet)}
+.file svg{width:76px;aspect-ratio:1.6;flex-shrink:0;border-radius:5px}
+#results.grid{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:8px}
+.grid .file{display:block}
+.grid .file svg{width:100%;aspect-ratio:2;margin-bottom:4px}
+#art{position:relative;display:block;width:100%;padding:0;margin:12px 0;border:0;touch-action:none;cursor:crosshair}
+#art svg,figure svg{width:100%;aspect-ratio:2;display:block;border-radius:7px}
+#art i{position:absolute;display:block;width:18px;height:18px;border:3px solid white;box-shadow:0 0 0 1.5px #152b43,0 2px 6px #0006;border-radius:50%;transform:translate(-50%,-50%);background:#35288548;pointer-events:none}
+#reset,#back,.link{border:none;padding:4px 0;background:transparent;color:var(--violet);font-size:12px}
+.crops{display:grid;grid-template-columns:1fr 2.25fr;gap:12px;margin:10px 0 14px}
+figure svg{aspect-ratio:3}
+figure:first-child svg{aspect-ratio:1}
+figcaption{margin-top:4px}
+details{padding:10px 0;border-top:1px solid var(--edge);font-size:13px}
+summary{font-weight:600;cursor:pointer;margin:0 0 4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:10px 0 2px}
+dt{color:var(--quiet)}
+dd{margin:0;overflow-wrap:anywhere}
+#act{width:100%;color:var(--violet);margin:6px 0;border-color:color-mix(in srgb,var(--violet) 40%,var(--edge))}
+footer{display:flex;align-items:center;gap:12px;padding:10px 0}
+footer button{flex:none;margin-left:auto;white-space:nowrap}
+#notice{font-size:12px;margin:4px 0}
+#mobileFolder,#back{display:none}
+@media(max-width:950px){
+  body{font-size:13px}
+  main{grid-template-columns:16% minmax(0,1fr) 39%}
+  section{padding:12px 8px}
+  aside{padding:12px 0 12px 12px}
+  nav{padding:12px 6px 12px 0}
+  nav button{padding:8px 4px;font-size:12px}
+  .file{gap:8px;padding:9px 6px}
+  .file b{display:none}
+  .file svg{width:56px}
+  h2{font-size:15px}
+}
+@media(max-width:680px){
+  main{grid-template-columns:minmax(0,1fr) 48%}
+  nav{display:none}
+  #mobileFolder{display:block;max-width:122px}
+  section{padding-left:0;border-left:0}
+}
+@media(max-width:550px){
+  main{display:block}
+  aside,section{border:0;padding:12px 0}
+  body:not(.inspect) aside,.inspect section,.inspect .tools{display:none}
+  #back{display:block;margin-bottom:6px}
+  .tools .group{flex:1 1 100%;justify-content:space-between}
+  .tools .group button,.tools select{padding-inline:7px}
+  .tools input{flex-basis:130px}
+  .file svg{width:72px}
+  #results.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<div class="tools group">
+  <select id="mobileFolder" aria-label="Folder"></select>
+  <input type="search" id="search" placeholder="Search files, tags, camera…" aria-label="Search media">
+  <div class="group">
+    <select id="status" aria-label="Filter by status"><option value="">All states</option><option>Published</option><option>Draft</option></select>
+    <select id="sort" aria-label="Sort by"><option>Newest</option><option>Name</option><option>Size</option></select>
+    <button id="list" aria-pressed="true">List</button><button id="grid" aria-pressed="false">Grid</button>
+  </div>
+</div>
+<main>
+  <nav aria-label="Folders"><h3>Folders</h3><div id="folders"></div></nav>
+  <section aria-label="Files">
+    <div class="bar"><h2 id="heading"></h2><small id="count" aria-live="polite"></small></div>
+    <div id="batch" hidden>
+      <div class="bar"><strong id="selected"></strong><button id="cancel" class="link">Deselect all</button></div>
+      <div class="group">
+        <select id="destination" aria-label="Move selected files"><option value="">Move to…</option><option>Grounds</option><option>Kits</option><option>Unfiled</option></select>
+        <button id="trash">Move to Trash</button>
+      </div>
+      <div id="review" hidden>
+        <p class="note" id="summary" role="status"></p>
+        <button id="confirm" class="link">Confirm</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </section>
+  <aside aria-label="Selected file">
+    <button id="back">← Back to files</button>
+    <div id="empty" hidden>Choose a file to see its details.</div>
+    <div id="inspector">
+      <div class="bar"><h2 id="name" tabindex="-1"></h2><small id="state"></small></div>
+      <p class="note" id="size"></p>
+      <button id="art" aria-label="Set focus point. Use arrow keys for fine adjustments."></button>
+      <div class="bar"><h3>Focus point</h3><button id="reset">Reset to center</button></div>
+      <p class="note">Move the marker to keep a subject in view.</p>
+      <div class="crops">
+        <figure><div id="square"></div><figcaption>Card · 1∶1</figcaption></figure>
+        <figure><div id="wide"></div><figcaption>Header · 3∶1</figcaption></figure>
+      </div>
+      <details open><summary>File details</summary><dl id="facts"></dl></details>
+      <details><summary id="variations"></summary><div id="copies"></div></details>
+      <button id="act">Convert to WebP</button>
+      <p id="notice" role="status"></p>
+    </div>
+  </aside>
+</main>
+<footer class="note">Interactive concept · Sample files and sizes. All changes are simulated.<button class="link" id="restart">Reset demo</button></footer>
+<script>
+// Each fictional image is drawn in the same 600 by 300 coordinate space.
+function harbor(sky, sea, cliffs, tower, x) {
+  return `<rect width="600" height="300" fill="${sky}"/>
+    <circle cx="133" cy="100" r="53" fill="#ffedb3"/>
+    <path d="M0 140L64 126 150 150 195 130 222 141 278 105 320 135 380 122 452 170H0Z" fill="${cliffs}" opacity=".38"/>
+    <path d="M0 103L60 127 96 156 178 160 240 180H0Z" fill="${cliffs}" opacity=".7"/>
+    <path fill="${sea}" d="M0 171H600V300H0Z"/>
+    <path stroke="#fff0c1" stroke-linecap="round" opacity=".8" stroke-width="4" d="M87 181h97m-78 13h46m-59 14h68m-52 17h26m-52 20h64m-30 18h19"/>
+    <path stroke="#fff" stroke-width="3" opacity=".55" d="M21 192h41m198-3h42m-94 55h41m16 18h38M26 274h64m120-57h48"/>
+    <g transform="translate(${x} 0)">
+      <path d="M-19 200L-11 78H11L22 200Z" fill="#fff6d9"/>
+      <path d="M0 78H11L22 200H4Z" fill="#c0d4d5"/>
+      <path fill="${tower}" d="M-13 104H13L15 131H-15ZM-18 157H18L20 180H-20Z"/>
+      <path fill="#1b3745" d="M-20 85V78H-13V56L0 41 13 56V78H20V85ZM-6 196V174Q0 167 6 174V196ZM-2 91H2V100H-2Z"/>
+      <path fill="#ffce52" d="M-9 59H-1V75H-9ZM2 59H10V75H2Z"/>
+      <path d="M32 201V170L58 152 87 170V202Z" fill="#ffecca"/>
+      <path d="M25 173L58 149 93 173Z" fill="${tower}"/>
+      <path d="M41 179h10v12H41zM65 179h10v12H65z" fill="#14354c"/>
+      <path fill="${cliffs}" d="M-164 259L-115 234 -89 229 -70 197 -38 179 10 191 83 193 126 155 490 160V320H-110L-49 273Z"/>
+      <path fill="#102d3a" opacity=".65" d="M-84 300L-21 261 31 245 79 216 150 204 400 225V300Z"/>
+      <path d="M-96 234L-67 199 -39 182 27 193 76 192 32 205 -21 201Z" fill="#e3b863"/>
+    </g>
+    <path stroke="#183543" stroke-width="3" fill="none" d="M225 62q10 -3 16 7q6 -10 19 -10M193 79q7 -1 11 5q3 -5 12 -6"/>
+    <path d="M255 218V167L226 218ZM260 218V182L277 218Z" fill="#fff5dc"/><path d="M221 222H281L270 229H232Z" fill="#152f43"/>`;
+}
+function kit(bg, shirt, ink, number) {
+  return `<rect width="600" height="300" fill="${bg}"/>
+    <path d="M0 180L180 0H0ZM0 300L300 0H250L0 250ZM600 80L380 300H600Z" fill="#fff" opacity=".24"/>
+    <g transform="translate(355 0)">
+    <path fill="${shirt}" d="M-43 27Q0 49 43 27L108 51 146 118 92 150 77 121 82 271Q0 286 -82 271L-77 121 -92 150 -146 118 -108 51Z"/>
+    <path fill="${ink}" d="M-43 27Q0 86 43 27Q0 49 -43 27M-146 118L-92 150 -88 141 -141 110ZM146 118L92 150 88 141 141 110Z"/>
+    <text y="98" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="18" fill="${ink}">PORTSIDE</text>
+    <text y="213" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="128" fill="${ink}">${number}</text></g>`;
+}
+const artwork = [
+  harbor('#f59b75','#307383','#214459','#e35033',447),
+  kit('#a4ccbd','#12524e','#f6f4cf',9),
+  harbor('#9bcad6','#4885ad','#25564e','#cb4532',338),
+  kit('#b9bddb','#ffdd8d','#313264',12),
+  harbor('#9f9fce','#48598a','#232f5a','#c23a46',495),
+  kit('#f8be9a','#ab393e','#fff2dc',7),
+];
+
+const $ = id => document.getElementById(id);
+const groups = ['All files','Grounds','Kits','Unfiled','Media Trash'];
+const sample = [
+  ['harbor.jpg','Harbor at sunset','Grounds','Published',2480,3200,'sunset, coast',.745,.38],
+  ['home-kit.png','Home shirt','Kits','Draft',810,1800,'home, team',.59,.5],
+  ['east-pier.jpg','East pier','Grounds','Published',1880,2400,'coast, day',.56,.4],
+  ['away-kit.png','Away shirt','Kits','Published',764,1800,'away, team',.59,.55],
+  ['blue-hour.jpg','After sundown','Unfiled','Draft',1320,1920,'coast, dusk',.825,.52],
+  ['cup-kit.png','Cup shirt','Kits','Draft',530,1600,'cup, team',.59,.5]
+].map(([name,title,folder,state,kb,width,tags,x,y],art)=>({
+  name,title,folder,state,kb,width,tags,x,y,art,trash:art===5,
+  camera:art%2?'—':art===2?'Nikon Z 6':'Canon EOS R6',
+  taken:art%2?'—':`2026-09-${23-art}`,cached:[320,640]
+}));
+const mobile = matchMedia('(max-width:550px)');
+let files, current, folder;
+const checked=new Set();
+const usage=f=>f.name==='harbor.jpg'?'Home, Visit us':f.state==='Published'?'Home':'';
+function selection(){
+  $('selected').textContent=checked.size+' selected';
+  $('batch').hidden=!checked.size;
+  $('review').hidden=true;
+}
+function clearSelection(){
+  checked.clear();
+  selection();
+}
+$('cancel').onclick=()=>{clearSelection();render()};
+$('destination').onchange=e=>{
+  if(!e.target.value) return;
+  for(const f of checked) f.folder=e.target.value;
+  e.target.value='';
+  clearSelection();
+  render();
+};
+$('trash').onclick=()=>{
+  const blocked=[...checked].filter(usage);
+  const count=checked.size-blocked.length;
+  $('review').hidden=false;
+  $('summary').textContent=count+' can move to Trash. '+blocked.map(f=>f.name+' is used by '+usage(f)+'.').join(' ');
+  $('confirm').hidden=!count;
+  $('confirm').textContent='Confirm move of '+count+(count===1?' file':' files');
+};
+$('confirm').onclick=()=>{
+  for(const f of checked){
+    if(usage(f)) continue;
+    f.trash=true;
+    f.cached=[];
+    checked.delete(f);
+  }
+  selection();
+  render();
+  if(checked.size) $('trash').click();
+};
+const format = f=>`${f.width} × ${f.width/2} px · ${f.kb>=1000?(f.kb/1000).toFixed(2)+' MB':f.kb+' KB'}`;
+const inFolder = (f,group)=>f.trash ? group==='Media Trash' : group==='All files'||group===f.folder;
+function scene(f,box='0 0 600 300') {
+  return `<svg aria-hidden="true" viewBox="${box}" preserveAspectRatio="xMidYMid slice">${artwork[f.art]}</svg>`;
+}
+function setFolder(group) {
+  clearSelection();
+  folder=group;
+  $('search').value=$('status').value='';
+  current=null;
+  render();
+}
+function render() {
+  $('heading').textContent=folder;
+  $('mobileFolder').value=folder;
+  $('folders').replaceChildren(...groups.map(group=>{
+    const button=document.createElement('button');
+    button.setAttribute('aria-current',group===folder);
+    button.innerHTML=`${group}<small>${files.filter(f=>inFolder(f,group)).length}</small>`;
+    button.onclick=()=>{setFolder(group);$('folders').children[groups.indexOf(group)].focus()};
+    return button;
+  }));
+  const query=$('search').value.trim().toLowerCase();
+  const rows=files.filter(f=>inFolder(f,folder) && (!$('status').value||f.state===$('status').value) &&
+    [f.name,f.title,f.tags,f.camera,f.taken].join(' ').toLowerCase().includes(query));
+  if($('sort').value==='Name') rows.sort((a,b)=>a.name.localeCompare(b.name));
+  if($('sort').value==='Size') rows.sort((a,b)=>b.kb-a.kb);
+  $('count').textContent=`${rows.length} ${rows.length===1?'file':'files'}`;
+  if(!rows.includes(current)) current=rows[0];
+  $('results').replaceChildren(...rows.map(f=>{
+    const row=document.createElement('button');
+    row.className='file';
+    row.setAttribute('aria-pressed',f===current);
+    row.innerHTML=scene(f)+`<span class="meta">${f.name}<small>${format(f)}</small></span><b>${f.trash?'Trashed':f.state}</b>`;
+    row.onclick=()=>{
+      current=f;
+      document.body.classList.add('inspect');
+      render();
+      if(mobile.matches) $('name').focus();
+      else $('results').querySelector('[aria-pressed=true]').focus();
+    };
+    if(f.trash) return row;
+    const entry=document.createElement('div');
+    entry.className='entry';
+    const check=document.createElement('input');
+    check.type='checkbox';
+    check.checked=checked.has(f);
+    check.setAttribute('aria-label','Select '+f.name);
+    check.onchange=()=>{
+      if(check.checked) checked.add(f);
+      else checked.delete(f);
+      selection();
+    };
+    entry.append(check,row);
+    return entry;
+  }));
+  if(!rows.length) $('results').textContent=folder==='Media Trash'&&!query&&!$('status').value?'Trash is empty.':'No matching files.';
+  $('inspector').hidden=!current;
+  $('empty').hidden=!!current;
+  $('notice').textContent='';
+  if(!current) return;
+  const f=current;
+  $('name').textContent=f.name;
+  $('state').textContent=f.trash?'Trashed':f.state;
+  $('size').textContent=format(f);
+  $('art').innerHTML=scene(f)+'<i></i>';
+  $('facts').innerHTML=[['Title',f.title],['Folder',f.folder],['Tags',f.tags],['Captured',f.taken],['Camera',f.camera],
+    ['Used by',usage(f)||'—']]
+    .map(([label,value])=>`<dt>${label}</dt><dd>${value}</dd>`).join('');
+  $('act').textContent=f.trash?'Restore as draft':f.source?'View original':'Convert to WebP';
+  $('art').disabled=$('reset').disabled=f.trash;
+  $('variations').parentElement.hidden=f.trash;
+  updateCopies();
+  updateCrops();
+}
+function updateCopies(){
+  const f=current;
+  $('variations').textContent=`Variations · ${f.cached.length} cached`;
+  $('copies').replaceChildren(...[320,640,1280,2048].filter(w=>w<f.width).map(w=>{
+    const row=document.createElement('div');
+    row.className='bar';
+    const cached=f.cached.includes(w);
+    row.innerHTML=`<span>${w} × ${w/2}</span><small>${cached?Math.round(w/16)+' KB':'On demand'}</small><button class="link">${cached?'Clear':'Generate'}</button>`;
+    row.querySelector('button').onclick=()=>{
+      f.cached=cached?f.cached.filter(n=>n!==w):[...f.cached,w];
+      updateCopies();
+    };
+    return row;
+  }));
+  if(f.cached.length){
+    const clear=document.createElement('button');
+    clear.textContent='Clear all cached copies';
+    clear.className='link';
+    clear.onclick=()=>{f.cached=[];updateCopies()};
+    $('copies').append(clear);
+  }
+}
+const clamp=(n,limit=1)=>Math.max(0,Math.min(limit,n));
+function updateCrops(){
+  const f=current;
+  const marker=$('art').querySelector('i');
+  marker.style.left=`${100*f.x}%`;
+  marker.style.top=`${100*f.y}%`;
+  $('square').innerHTML=scene(f,`${clamp(600*f.x-150,300)} 0 300 300`);
+  $('wide').innerHTML=scene(f,`0 ${clamp(300*f.y-100,100)} 600 200`);
+}
+function point(event){
+  const rect=$('art').getBoundingClientRect();
+  current.x=clamp((event.clientX-rect.left)/rect.width);
+  current.y=clamp((event.clientY-rect.top)/rect.height);
+  updateCrops();
+}
+$('art').onpointerdown=e=>{
+  if(current.trash) return;
+  $('art').setPointerCapture(e.pointerId);
+  point(e);
+};
+$('art').onpointermove=e=>{if($('art').hasPointerCapture(e.pointerId)) point(e)};
+$('art').onkeydown=e=>{
+  if(!e.key.startsWith('Arrow')) return;
+  e.preventDefault();
+  current.x=clamp(current.x+(e.key==='ArrowRight'?0.01:e.key==='ArrowLeft'?-0.01:0));
+  current.y=clamp(current.y+(e.key==='ArrowDown'?0.01:e.key==='ArrowUp'?-0.01:0));
+  updateCrops();
+};
+$('reset').onclick=()=>{current.x=current.y=.5;updateCrops()};
+$('act').onclick=()=>{
+  const f=current;
+  let message='';
+  if(f.trash){
+    f.trash=false;
+    f.state='Draft';
+    message='Restored as a draft in '+f.folder+'.';
+  } else if(f.source){
+    current=f.source;
+  } else {
+    current=files.find(row=>row.source===f);
+    if(!current){
+      current={...f,source:f,name:f.name.split('.')[0]+'.webp',kb:Math.round(f.kb*.72),state:'Draft',cached:[]};
+      files.unshift(current);
+      message='Sample draft created. The original and all page links are unchanged.';
+    }else message='Showing the existing sample draft.';
+  }
+  setFiltersForCurrent();
+  $('notice').textContent=message;
+};
+function setFiltersForCurrent(){
+  clearSelection();
+  folder=current.trash?'Media Trash':current.folder;
+  $('search').value=$('status').value='';
+  render();
+}
+$('mobileFolder').replaceChildren(...groups.map(group=>new Option(group,group)));
+$('mobileFolder').onchange=e=>setFolder(e.target.value);
+$('search').oninput=$('status').onchange=()=>{clearSelection();render()};
+$('sort').onchange=render;
+function grid(on){
+  $('results').classList.toggle('grid',on);
+  $('grid').setAttribute('aria-pressed',on);
+  $('list').setAttribute('aria-pressed',!on);
+}
+$('list').onclick=()=>grid(false);
+$('grid').onclick=()=>grid(true);
+$('back').onclick=()=>{
+  document.body.classList.remove('inspect');
+  $('results').querySelector('[aria-pressed=true]')?.focus();
+};
+$('restart').onclick=()=>{
+  files=structuredClone(sample);
+  document.body.classList.remove('inspect');
+  $('sort').selectedIndex=0;
+  $('variations').parentElement.open=false;
+  $('facts').parentElement.open=true;
+  grid(false);
+  setFolder(groups[0]);
+};
+$('restart').click();
+</script>
+</body>
+</html>

@@ -211,6 +211,8 @@ Use a shared field registry for page properties, block settings, records, asset 
 
 ### Media · digital asset management
 
+The [media library feature plan](./Media-Library-Plan.md) details the file browser, photo metadata, bulk operations, Media Trash, WebP conversion, cached variations and focus points. [Try the browser concept](./media-browser.html) with sample files.
+
 Keep files in an asset store and metadata in the CMS. Use folders or collections, tags, type/dimension filters, bulk upload, duplicate detection, previews and a usage panel. Support images, video, audio and documents. Start with image renditions and video posters, captions and playback. Defer video transcoding infrastructure until needed.
 
 Give each asset a stable identity and versioned originals. Store a focal point, default alt text, credit, rights expiry and replace history. Allow alt text or a decorative flag per placement. [Kentico's focal point and crop model](https://docs.kentico.com/documentation/business-users/content-hub/content-item-assets) is a useful reference. Show affected pages and records before replacing a published version. Block deletion while published content depends on it. Distinguish hard references from possible appearances through a query.

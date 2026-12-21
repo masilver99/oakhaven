@@ -1,0 +1,53 @@
+@model MediaLibraryModel
+@using System.Text.Json
+@{
+    var scope = JsonSerializer.Serialize(Model.SelectionScope);
+}
+<form id="media-batch" hidden method="post" asp-page-handler="Batch" data-scope="@scope" data-user="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
+    <div class="actions">
+        <label class="choice"><input type="checkbox" id="select-page"> Select page</label>
+        <strong id="selection-count" aria-live="polite"></strong>
+        <button id="deselect" type="button">Deselect all</button>
+        @if(Model.Trash){
+            <button type="button" data-operation="restore">Restore as drafts</button>
+        } else {
+            <button type="button" data-operation="edit">Edit or move</button>
+            @if(WebPConversions.Version != null){<button type="button" data-operation="convert">Convert to WebP</button>}
+            @if(User.CanPublish()){<button type="button" data-operation="review" class="danger">Move to Trash</button>}
+        }
+    </div>
+    <dialog id="batch-dialog" aria-labelledby="batch-heading">
+        <div class="actions"><h2 id="batch-heading"></h2><button type="button" id="batch-close">Close</button></div>
+        <p id="batch-status" role="status"></p>
+        <fieldset id="batch-fields" hidden disabled>
+            <legend>Only the fields you change will be applied</legend>
+            <label>Move to<select name="destination"><option value="keep">Leave unchanged</option><option value="">Unfiled</option>
+            @foreach(var folder in Model.Folders){<option value="@folder.Id">@Model.Paths[folder.Id]</option>}
+            </select></label>
+            <div class="batch-pair">
+                <label>Add tags<input name="addTags" list="tag-names" placeholder="Separate with commas"></label>
+                <label>Remove tags<input name="removeTags" list="tag-names" placeholder="Separate with commas"></label>
+            </div>
+            @foreach(var (key, label, limit) in new[]{("title","Title",200),("description","Description",2000),("alt","Alternative text",250)}){
+                <div class="batch-pair">
+                    <label>@label<select name="@(key)Mode" data-field="@key"><option value="keep">Leave unchanged</option>
+                    <option value="set">Set</option><option value="clear">Clear</option>
+                    @if(key == "alt"){<option value="individual">Edit per file</option>}
+                    </select></label>
+                    <input aria-label="New @label" name="@key" maxlength="@limit" disabled required>
+                </div>
+            }
+            <p>Changes to alternative text on published images go live immediately.</p>
+        </fieldset>
+        <fieldset id="batch-convert" hidden disabled>
+            <legend>Each file gets a separate WebP draft. Originals stay unchanged.</legend>
+            <label class="choice"><input type="radio" name="mode" value="auto" checked> Best for each file · Lossless for PNG and GIF, Photo for JPEG</label>
+            <label class="choice"><input type="radio" name="mode" value="photo"> Photo for all</label>
+            <label class="choice"><input type="radio" name="mode" value="lossless"> Lossless for all</label>
+            <label>Photo quality<input type="number" name="quality" min="50" max="100" value="@WebPSettings.Default.Quality"></label>
+        </fieldset>
+        <ul id="batch-items"></ul>
+        <a id="batch-created" hidden href="/admin/media?Filter.Converted=true&amp;Filter.Status=Draft&amp;Filter.Sort=Uploaded">Show created drafts</a>
+        <button class="primary" id="apply-batch" type="submit">Apply changes</button>
+    </dialog>
+</form>

@@ -78,8 +78,14 @@ public sealed class BackupTests : IDisposable
             Assert.Equal(ChangeStatus.Success, author.MoveToTrash(gone, 1).Status);
             var asset = Guid.NewGuid();
             await media.SaveAsync(asset, new MemoryStream([1, 2, 3]), default);
-            scope.ServiceProvider.GetRequiredService<IMediaLibrary>().Add(new(asset, "crest.png", "image/png", 3,
+            var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var top = library.SaveFolder(null, 0, null, "Club").Id;
+            var logos = library.SaveFolder(null, 0, top, "Logos").Id;
+            library.Add(new(asset, "crest.png", "image/png", 3,
                 new string('a', 64), "Crest", null, true, DateTimeOffset.UnixEpoch, 1));
+            Assert.Equal(MediaChange.Saved, library.Update(asset, 1, "Crest", null, true,
+                placement: new(logos, "Brand,Club")));
+            Assert.Equal(MediaChange.Saved, library.Delete(asset, 2));
         }
 
         var backup = Take(source);
@@ -91,6 +97,14 @@ public sealed class BackupTests : IDisposable
         using (var scope = target.CreateScope())
         {
             var pages = scope.ServiceProvider.GetRequiredService<IPublishedPages>();
+            var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var club = library.Folders().Single(f => f.Name == "Club");
+            var deleted = Assert.Single(library.Browse(new(Trash: true), 0, 10).Items);
+            Assert.Null(library.Get(deleted.Id));
+            Assert.Equal(MediaChange.Saved, library.Restore(deleted.Id, deleted.Version));
+            Assert.False(library.Get(deleted.Id)!.Published);
+            Assert.Equal("crest.png", Assert.Single(library.Browse(new(Folder: club.Id, Recursive: true,
+                Tags: "brand,club", TagMode: "All"), 0, 10).Items).FileName);
             Assert.Equal("Newer ⚽", pages.Get("/newer")!.Content.Title);
             Assert.Null(pages.Get("/gone"));
             Assert.Single(scope.ServiceProvider.GetRequiredService<IPageAuthoring>().Trash());

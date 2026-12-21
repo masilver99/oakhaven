@@ -6,7 +6,9 @@ namespace Oakhaven.Core;
 /// </summary>
 public sealed record MediaAsset(Guid Id, string FileName, string ContentType, long Length, string Sha256, string Alt,
     PageAccess? Audience, bool Published, DateTimeOffset Created, int Version, int? Width = null, int? Height = null,
-    bool Animated = false)
+    bool Animated = false, string? Title = null, string? Description = null, string? OriginalName = null,
+    string? CameraMake = null, string? CameraModel = null, string? Captured = null, string? CaptureOffset = null, Guid? FolderId = null, DateTimeOffset? TrashedAt = null, Guid? TrashedBy = null,
+    Guid? SourceId = null, string? Conversion = null)
 {
     /// <summary>Resized copies are offered only at these widths, so requests cannot fill the cache with variants.</summary>
     public static readonly int[] RenditionWidths = [320, 640, 1280, 2048];
@@ -44,16 +46,76 @@ public sealed record MediaAsset(Guid Id, string FileName, string ContentType, lo
     }
 }
 
-public enum MediaChange { Saved, Stale, InUse, NotFound }
+public enum MediaChange { Saved, Stale, InUse, NotFound, InvalidPlacement }
+
+public sealed record MediaFilter(string? Search = null, string? Type = null, string? Status = null,
+    string? Audience = null, string? Shape = null, string? Motion = null, bool MissingAlt = false,
+    long? MinBytes = null, long? MaxBytes = null, int? MinWidth = null, int? MaxWidth = null,
+    int? MinHeight = null, int? MaxHeight = null, DateOnly? UploadedFrom = null, DateOnly? UploadedTo = null,
+    DateOnly? TakenFrom = null, DateOnly? TakenTo = null, string? Camera = null,
+    string? Sort = null, bool Ascending = false, Guid? Folder = null, bool Recursive = false,
+    string? Tags = null, string? TagMode = null, bool ImagesOnly = false, bool Trash = false, bool Converted = false);
+
+public sealed record MediaFolder(Guid Id, Guid? ParentId, string Name, int Version);
+/// <summary>Omitting details preserves both fields. Supplying a null field explicitly clears it.</summary>
+public sealed record MediaDetails(string? Title, string? Description);
+/// <summary>Null tags preserve the existing links. An empty string removes them.</summary>
+public sealed record MediaPlacement(Guid? FolderId, string? Tags = null);
+public sealed record FolderResult(Guid? Id, string? Error = null);
+
+public sealed record MediaResults(IReadOnlyList<MediaAsset> Items, int Total);
+
+/// <summary>An encoded copy of a source image. Settings records the encoder and options for traceability.</summary>
+public sealed record MediaConversion(Guid Id, string FileName, string ContentType, long Length, string Sha256,
+    int Width, int Height, string Settings);
+
+/// <summary>Id is the new draft, or the earlier draft made from the same source and settings when Existing.</summary>
+public sealed record MediaConversionResult(MediaChange Status, Guid? Id = null, bool Existing = false);
+
+/// <summary>Publication check for media fields in pages, layouts, records and settings, cached per save.</summary>
+public static class MediaFieldCheck
+{
+    public static Func<Guid, string?> For(IMediaLibrary? library)
+    {
+        var seen = new Dictionary<Guid, string?>();
+        return id =>
+        {
+            if (!seen.TryGetValue(id, out var error))
+                seen[id] = error = library?.Get(id) is { Published: true } ? null
+                    : library?.GetTrashed(id) != null ? "This media file is in Media Trash. Restore and publish it first."
+                    : "Publish this media file first.";
+            return error;
+        };
+    }
+}
 
 public interface IMediaLibrary
 {
+    IReadOnlyList<MediaFolder> Folders();
+    FolderResult SaveFolder(Guid? id, int version, Guid? parentId, string name);
+    FolderResult DeleteFolder(Guid id, int version);
+    IReadOnlyList<string> TagNames();
+    IReadOnlyDictionary<Guid, string[]> TagsFor(Guid[] ids);
+    MediaResults Browse(MediaFilter filter, int offset, int count);
     IReadOnlyList<MediaAsset> List(int offset, int count);
     MediaAsset? Get(Guid id);
     void Add(MediaAsset asset);
     /// <summary>Unpublishing is refused while published content still uses the asset.</summary>
-    MediaChange Update(Guid id, int expected, string alt, PageAccess? audience, bool published);
-    /// <summary>Refused while published content uses the asset. The caller removes the file afterwards.</summary>
+    MediaChange Update(Guid id, int expected, string alt, PageAccess? audience, bool published, MediaDetails? details = null, MediaPlacement? placement = null);
+    MediaAsset? GetTrashed(Guid id);
+    /// <summary>
+    /// Adds a converted copy as a draft. Folder, tags, title, description, alt text, audience and photo fields are
+    /// copied from the source inside the same transaction, after checking it still has the expected version. The
+    /// source ID is recorded without a foreign key, so the source can later be trashed or deleted.
+    /// </summary>
+    MediaConversionResult AddConversion(Guid sourceId, int sourceVersion, MediaConversion output);
+    /// <summary>A live draft or file already made from this source with the same settings.</summary>
+    Guid? FindConversion(Guid sourceId, string settings);
+    MediaChange Restore(Guid id, int expected);
+    MediaChange Purge(Guid id, int expected);
+    IReadOnlyList<Guid> PendingCleanup();
+    void CleanupCompleted(Guid id);
+    /// <summary>Move to Media Trash, retaining the original for recovery.</summary>
     MediaChange Delete(Guid id, int expected);
     /// <summary>Readable names of published pages, content items, records and settings that reference the asset.</summary>
     IReadOnlyList<string> UsedBy(Guid id);

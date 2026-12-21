@@ -51,8 +51,8 @@ public sealed class MediaModel(IMediaLibrary library, IMediaFiles files, MediaRe
 public sealed class MediaFileModel(IMediaLibrary library, IMediaFiles files, MediaRenditions renditions) : PageModel
 {
     // Staff preview, including drafts. The /admin cookie path and Staff policy protect it.
-    public async Task<IActionResult> OnGetAsync(Guid id, int? w, int? h) =>
-        library.Get(id) is { } asset
+    public async Task<IActionResult> OnGetAsync(Guid id, int? w, int? h, bool trash = false) =>
+        (trash && User.CanPublish() ? library.GetTrashed(id) : trash ? null : library.Get(id)) is { } asset
             ? await MediaModel.ServeAsync(Response, files, renditions, asset, w, h) ?? NotFound()
             : NotFound();
 }
