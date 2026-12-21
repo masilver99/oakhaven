@@ -98,8 +98,10 @@ public sealed record SectionCatalog(IReadOnlyList<SectionPosition> Positions,
                 throw new InvalidOperationException($"Widget '{widget.Key}' requires a non-routable source.");
     }
 
-    public bool Accepts(Document document, bool routed)
+    /// <summary>Checks the stored shape of a document's sections and body blocks against this catalog.</summary>
+    public bool Accepts(Document document, ContentDefinition type)
     {
+        var routed = type.View != null;
         var instances = document.Sections ?? [];
         if (instances.Count > 50 || (!routed && instances.Count > 0)) return false;
         var ids = new HashSet<Guid> { Guid.Empty };
@@ -112,40 +114,50 @@ public sealed record SectionCatalog(IReadOnlyList<SectionPosition> Positions,
                 item.Widgets.Count > section.Maximum ||
                 (item.Hidden && (!item.Override || item.Widgets.Count != 0)) ||
                 (item.Rank is double rank && (!double.IsFinite(rank) || Math.Abs(rank) > 1e12))) return false;
-            foreach (var block in item.Widgets)
-            {
-                if (block is null || !ids.Add(block.Id) || !section.Widgets.Contains(block.Type)) return false;
-                var widget = Widget(block.Type);
-                if (block.Version != widget.Version || block.Values == null ||
-                    block.Values.Any(v => v.Value is null or { Length: > 10000 } || !widget.Fields.Any(f => f.Key == v.Key)) ||
-                    block.SourceId is <= 0 || (widget.SourceType == null && block.SourceId != null)) return false;
-            }
-            foreach (var group in item.Widgets.GroupBy(w => w.Type))
-                if (Widget(group.Key).Maximum is int limit && group.Count() > limit) return false;
+            if (!AcceptsWidgets(item.Widgets, section.Widgets.Contains, ids)) return false;
         }
+        return document.Body.Count <= 50 && (routed || document.Body.Count == 0) &&
+            AcceptsWidgets(document.Body, type.AllowsBlock, ids);
+    }
+
+    private bool AcceptsWidgets(IReadOnlyList<WidgetInstance> items, Func<string, bool> allowed, HashSet<Guid> ids)
+    {
+        foreach (var block in items)
+        {
+            if (block is null || !ids.Add(block.Id) || block.Type is null || !allowed(block.Type)) return false;
+            var widget = Widget(block.Type);
+            if (block.Version != widget.Version || block.Values == null ||
+                block.Values.Any(v => v.Value is null or { Length: > 10000 } || !widget.Fields.Any(f => f.Key == v.Key)) ||
+                block.SourceId is <= 0 || (widget.SourceType == null && block.SourceId != null)) return false;
+        }
+        foreach (var group in items.GroupBy(w => w.Type))
+            if (Widget(group.Key).Maximum is int limit && group.Count() > limit) return false;
         return true;
     }
+
+    // Body blocks first, so an editor sees problems in the main content before the surrounding layout.
+    private IEnumerable<(string Name, WidgetInstance Item)> Placed(Document document) =>
+        document.Body.Select((item, index) => ($"Blocks / {index + 1}", item))
+            .Concat((document.Sections ?? []).SelectMany(section => section.Widgets.Select(item =>
+                (string.IsNullOrWhiteSpace(section.Label) ? Section(section.Type).Label : section.Label, item))));
 
     public string? FieldError(Document document, bool publishing = false, Func<int, string?, bool>? available = null,
         Func<Guid, string?>? media = null)
     {
-        foreach (var section in document.Sections ?? [])
-        foreach (var item in section.Widgets)
+        foreach (var (name, item) in Placed(document))
         {
             var widget = Widget(item.Type);
             if (Field.FirstError(widget.Fields, item.Values, publishing, available, media) is string error)
-                return $"{section.Label} / {widget.Label} / {error}";
+                return $"{name} / {widget.Label} / {error}";
         }
         return null;
     }
 
     public string? PublishError(Document document, Func<int, string, bool> available)
     {
-        foreach (var section in document.Sections ?? [])
-        foreach (var item in section.Widgets)
+        foreach (var (name, item) in Placed(document))
         {
             var widget = Widget(item.Type);
-            var name = string.IsNullOrWhiteSpace(section.Label) ? Section(section.Type).Label : section.Label;
             foreach (var field in widget.Fields)
                 if (field.Required && string.IsNullOrWhiteSpace(item.Values.GetValueOrDefault(field.Key)))
                     return $"Complete {name} / {widget.Label} / {field.Label} before publishing.";
