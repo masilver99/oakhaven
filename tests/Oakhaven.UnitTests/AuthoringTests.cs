@@ -125,6 +125,7 @@ public sealed class AuthoringTests
         public PurgeResult? TryPurge(int id) => throw new NotSupportedException();
         public (int Id, int Parent, string? Path)? Moved { get; private set; }
         public MoveOutcome Outcome { get; set; } = MoveOutcome.Moved;
+        public bool TryUnpublish(int id, int expected, IReadOnlyList<int> branch) => throw new NotSupportedException();
         public MoveOutcome TryMove(int id, int expected, int parentId, string? path)
         {
             Moved = (id, parentId, path);

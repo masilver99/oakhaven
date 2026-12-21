@@ -18,12 +18,36 @@
 <body>
 <header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<a href="/admin/media">Media</a>@if(User.CanManageRedirects()){<a href="/admin/redirects">Redirects</a>}<a href="/admin/trash">Trash</a><small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
 <div class="shell">
-<aside><div class="label">Content tree</div>
+<aside><div class="label">Content tree</div>@if(User.CanPublish()){<p class="drag-hint" aria-live="polite" hidden></p>}
 @foreach(var (row, depth) in Model.Branches()){
-<a class="node @(row.Page.Id==n.Id?"selected":"")" href="/admin/@row.Page.Id">
-<span>@(row.Page.ParentId==null?"⌂":new string('·',depth)+" ↳")</span> @row.Title
+var canAddChild = Model.ChildTypes(row.Page).Any();
+var parentRow = row.Page.ParentId is int parentId ? Model.Tree.FirstOrDefault(t => t.Page.Id == parentId) : null;
+var canAddSibling = parentRow != null && Model.ChildTypes(parentRow.Page).Any();
+var canTrash = row.Page.ParentId != null && User.CanPublish();
+var canDrag = row.Page.ParentId != null && User.CanPublish();
+var hasChanges = row.Page.Draft != row.Page.Published;
+<div class="tree-row @(depth > 0 ? "child" : "")" style="--depth:@depth" data-id="@row.Page.Id" data-parent="@row.Page.ParentId"
+ data-type="@row.Page.Type" data-path="@row.Page.Path" data-version="@row.Page.Draft" data-title="@row.Title" data-routed="@(row.Page.Path != null ? "yes" : "no")"
+ data-published="@(row.Page.Published != null ? "yes" : "no")" data-types="@string.Join(" ", Model.ChildTypes(row.Page))"
+ draggable="@(canDrag ? "true" : "false")">
+<a class="node @(row.Page.Id==n.Id?"selected":"")" href="/admin/@row.Page.Id" draggable="false">
+<span class="marker" aria-hidden="true">@(row.Page.ParentId==null?"⌂":"↳")</span> @row.Title
 @if(row.Page.Path==null){<small> · @row.Page.Type</small>}
 @if(row.Page.Draft!=row.Page.Published){<i title="Draft changes">●</i>}</a>
+<details class="row-menu" name="row-menu">
+<summary aria-label="Actions for @row.Title" title="Actions">☰</summary>
+<div class="menu" role="menu">
+<a role="menuitem" href="/admin/@row.Page.Id">Edit</a>
+@if(canAddChild){<button type="button" role="menuitem" data-add-parent="@row.Page.Id">Add child page</button>}
+@if(canAddSibling){<button type="button" role="menuitem" data-add-parent="@parentRow!.Page.Id">Add sibling page</button>}
+@if(row.Page.ParentId != null){<form method="post" action="/admin/@row.Page.Id?handler=Duplicate" asp-antiforgery="true"><button role="menuitem">Duplicate</button></form>}
+@if(canDrag){<a role="menuitem" href="/admin/@row.Page.Id#move">Move to…</a>}
+@if(User.CanPublish() && hasChanges){<form method="post" action="/admin/@row.Page.Id?handler=Publish" asp-antiforgery="true"><input type="hidden" name="version" value="@row.Page.Draft"><button role="menuitem">@(row.Page.Published == null ? "Publish" : "Publish changes")</button></form>}
+@if(User.CanPublish() && row.Page.ParentId != null && row.Page.Published != null){<form method="post" action="/admin/@row.Page.Id?handler=Unpublish" asp-antiforgery="true"><input type="hidden" name="version" value="@row.Page.Draft"><button role="menuitem" data-confirm="@Model.UnpublishPrompt(row.Page)">Unpublish</button></form>}
+@if(row.Page.Published != null && row.Page.Path != null){<a role="menuitem" href="@row.Page.Path" target="_blank">View on site ↗</a>}
+@if(canTrash){<form method="post" action="/admin/@row.Page.Id?handler=Trash" asp-antiforgery="true"><input type="hidden" name="version" value="@row.Page.Draft"><button class="danger" role="menuitem" data-confirm="@Model.TrashPrompt(row.Page)">Move to Trash</button></form>}
+</div></details>
+</div>
 }
 <details class="create"><summary>＋ Add content</summary>
 <form method="post" asp-page-handler="Create">
@@ -35,7 +59,7 @@
 <input type="hidden" name="version" value="@Model.Expected">
 <div class="title"><div><h1>@doc.Title</h1><small>@(n.Path ?? "No public URL") &nbsp; · &nbsp; @Model.Schema.Label</small></div>
 <div class="actions"><button name="operation" value="save">Save draft</button>@if(User.CanPublish()){<button class="primary" name="operation" value="publish">@(routed ? "Publish page" : "Publish content")</button>
-@if(n.ParentId != null){<button class="danger" formaction="/admin/@n.Id?handler=Trash" formnovalidate data-confirm="@(routed ? $"Move this page{(Model.Descendants > 0 ? $" and {Model.Descendants} descendant page{(Model.Descendants == 1 ? "" : "s")}" : "")} to Trash? It leaves the website immediately." : "Move this content to Trash?")">Move to Trash</button>}}</div></div>
+@if(n.ParentId != null){<button class="danger" formaction="/admin/@n.Id?handler=Trash" formnovalidate data-confirm="@Model.TrashPrompt(n)">Move to Trash</button>}}</div></div>
 @if(Model.Error!=null){<div role="alert" data-panel-error="@Model.ErrorTab">@Model.Error</div>}
 <div class="tabs">
 @foreach(var tab in routed ? new[]{"Properties","Blocks","Layout","Access","Preview"} : new[]{"Properties"}){<button type="button" data-tab="@tab">@tab</button>}
@@ -54,7 +78,7 @@
 @if(n.ParentId != null && User.CanPublish()){
 <details class="group location" open="@Model.ConfirmAudience">
 <summary>Location <small>@(n.Path ?? "No public URL")</small></summary>
-<label>Parent<select name="moveParent">@foreach(var target in Model.MoveTargets()){<option value="@target.Page.Id" selected="@(target.Page.Id==n.ParentId)">@(target.Page.Path ?? target.Title)</option>}</select></label>
+<label>Parent<select name="moveParent">@foreach(var target in Model.MoveTargets()){<option value="@target.Page.Id" selected="@(target.Page.Id==(Model.RequestedParent ?? n.ParentId))">@(target.Page.Path ?? target.Title)</option>}</select></label>
 @if(routed){<label>URL segment<input name="moveSegment" value="@n.Path![(n.Path!.LastIndexOf('/') + 1)..]" pattern="[a-z0-9]+(\-[a-z0-9]+)*" maxlength="120"></label>
 <p>The page and its descendants move together. Old addresses redirect permanently to the new ones. Links chosen in the editor follow the page automatically.</p>}
 @if(Model.ConfirmAudience){<label class="choice"><input type="checkbox" name="confirmAudience" value="true"> Confirm audience change</label>}

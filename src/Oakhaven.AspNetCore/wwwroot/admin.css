@@ -124,3 +124,32 @@ button.danger{color:#a62946;border-color:#e3b3bf}button.danger:hover{background:
 #image-picker::backdrop{background:rgb(20 28 50 / 45%)}
 #image-picker iframe{display:block;height:76vh}
 .choose-image{margin-top:6px;color:var(--vio)}
+
+/* Content tree: each level steps in 20px and draws a guide line per ancestor level. */
+.tree-row{position:relative;display:flex;align-items:center;gap:2px;padding-left:calc(var(--depth,0)*20px);
+  background:repeating-linear-gradient(to right,transparent 0 13px,#cfd5e1 13px 14px,transparent 14px 20px) 0 0/calc(var(--depth,0)*20px) 100% no-repeat}
+.tree-row .node{flex:1;min-width:0;padding:8px 6px 8px 8px}
+.tree-row.child .node{font-size:13px}
+.tree-row .marker{color:#8f99ac}.tree-row .selected .marker{color:inherit}
+.row-menu{position:relative;flex:none}
+.row-menu summary{list-style:none;padding:4px 7px;border-radius:6px;color:#8f99ac;font-weight:400;line-height:1.2;opacity:.55}
+.row-menu summary::-webkit-details-marker{display:none}
+.tree-row:hover .row-menu summary,.row-menu summary:focus-visible,.row-menu[open] summary{opacity:1}
+.row-menu summary:hover,.row-menu[open] summary{background:#ebeaff;color:var(--vio)}
+.row-menu .menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:190px;padding:5px;background:white;
+  border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px rgb(20 28 50 / 14%)}
+.row-menu .menu form{margin:0}
+.row-menu .menu a,.row-menu .menu button{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:6px;
+  background:none;color:#394760;font-weight:400;font-size:13px}
+.row-menu .menu a:hover,.row-menu .menu button:hover{background:#f2f3fc;color:var(--vio)}
+.row-menu .menu .danger{color:#a62946;border-top:1px solid var(--line);border-radius:0 0 6px 6px;margin-top:4px}
+.row-menu .menu .danger:hover{background:#fff0f3;color:#a62946}
+@media(max-width:930px){.tree-row{padding-left:calc(var(--depth,0)*14px);background-size:calc(var(--depth,0)*14px) 100%;
+  background-image:repeating-linear-gradient(to right,transparent 0 9px,#cfd5e1 9px 10px,transparent 10px 14px)}
+  .tree-row .node{display:flex}.row-menu summary{opacity:1}}
+/* Dragging a page onto another moves it beneath that page. */
+.tree-row[draggable=true]{cursor:grab}
+.tree-row.dragging{opacity:.45}
+.tree-row.drop-target .node{background:#ebeaff;color:var(--vio);outline:2px dashed var(--vio);outline-offset:-2px}
+.drag-hint{margin:0 10px 10px;padding:7px 10px;border-radius:7px;background:#ebeaff;color:var(--vio);font-size:12px}
+.drag-hint.invalid{background:#fff0f3;color:#a62946}
