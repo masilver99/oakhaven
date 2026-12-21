@@ -289,6 +289,12 @@ namespace Oakhaven.Persistence.MySql.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<int?>("FocusX")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FocusY")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("char(36)");
 

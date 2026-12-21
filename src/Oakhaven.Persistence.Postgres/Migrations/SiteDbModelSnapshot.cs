@@ -292,6 +292,12 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("FocusX")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FocusY")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("uuid");
 

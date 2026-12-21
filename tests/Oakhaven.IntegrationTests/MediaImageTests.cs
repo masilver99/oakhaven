@@ -345,6 +345,25 @@ public sealed class MediaImageTests : IDisposable
     }
 
     [Fact]
+    public void CropPositionsAreComposedToAHundredthOfAPercent()
+    {
+        var header = new ImageCrop("header", "Page header", 3, 1);
+        var portrait = Asset("image/jpeg", 800) with { Height = 1200 };
+        Assert.Equal("oak-crop crop-header", MediaCrops.Classes(portrait, header));
+        // A 3:1 band of a portrait image has 933 spare pixels; 45% down puts it 43.57% of the way.
+        Assert.Equal("oak-crop crop-header oak-fx-50 oak-fy-43 oak-fyt-5 oak-fyh-7",
+            MediaCrops.Classes(portrait with { Focus = new(9500, 4500) }, header));
+        Assert.Equal("oak-crop crop-header oak-fx-50 oak-fy-100",
+            MediaCrops.Classes(portrait with { Focus = new(0, 10000) }, header));
+        Assert.Equal("oak-crop crop-header", MediaCrops.Classes(Asset("image/gif", 800, animated: true) with { Focus = new(0, 0) }, header));
+        // Just short of the bottom rounds up to the last class, which exists, rather than past it.
+        var tall = Asset("image/jpeg", 1000) with { Height = 1_000_000 };
+        var nearBottom = MediaCrops.Classes(tall with { Focus = new(5000, 9999) }, header);
+        Assert.Matches(@"oak-fy-(99|100)( |$)", nearBottom);
+        Assert.DoesNotMatch(@"oak-fy-10[1-9]|oak-fyt-10|oak-fyh-10", nearBottom);
+    }
+
+    [Fact]
     public void TheInspectorExplainsMissingCopies()
     {
         Assert.Null(Asset("image/jpeg", 3000).RenditionNote());

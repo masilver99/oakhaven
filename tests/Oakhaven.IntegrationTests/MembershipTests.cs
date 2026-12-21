@@ -226,26 +226,41 @@ public sealed class MembershipTests
         media.Add(harbor);
         var dock = media.SaveFolder(null, 0, null, "Dock").Id!.Value;
         Assert.Equal(MediaChange.Saved, media.Update(harbor.Id, 1, "Boats at dusk", harbor.Audience, true, placement: new(dock, "Sea, Boats")));
+        // The focus point is a new version of the asset; out-of-range, stale and animated requests change nothing.
+        Assert.Null(media.Get(harbor.Id)!.Focus);
+        Assert.Equal(MediaChange.Stale, media.SetFocus(harbor.Id, 1, new(4000, 7000)));
+        Assert.Equal(MediaChange.InvalidPlacement, media.SetFocus(harbor.Id, 2, new(10001, 0)));
+        Assert.Equal(MediaChange.Saved, media.SetFocus(harbor.Id, 2, new(4000, 7000)));
+        Assert.Equal(MediaChange.Saved, media.SetFocus(harbor.Id, 3, null));
+        Assert.Null(media.Get(harbor.Id)!.Focus);
+        Assert.Equal(MediaChange.Saved, media.SetFocus(harbor.Id, 4, new(4000, 7000)));
+        Assert.Equal((new MediaFocus(4000, 7000), 5), (media.Get(harbor.Id)!.Focus!.Value, media.Get(harbor.Id)!.Version));
+        Assert.Equal(MediaChange.NotFound, media.SetFocus(Guid.NewGuid(), 1, null));
+        var reel = photo with { Id = Guid.NewGuid(), FileName = "reel.gif", ContentType = "image/gif", Animated = true };
+        media.Add(reel);
+        Assert.Equal(MediaChange.InvalidPlacement, media.SetFocus(reel.Id, 1, new(1, 1)));
+        Assert.Equal(MediaChange.Saved, media.Delete(reel.Id, 1));
         var output = new MediaConversion(Guid.NewGuid(), "harbor.webp", "image/webp", 10, new string('a', 64), 700, 350,
             "libwebp 1.6.0 · Lossless · effort 95 · method 6");
-        Assert.Equal(MediaChange.Stale, media.AddConversion(harbor.Id, 1, output).Status);
-        var made = media.AddConversion(harbor.Id, 2, output);
+        Assert.Equal(MediaChange.Stale, media.AddConversion(harbor.Id, 2, output).Status);
+        var made = media.AddConversion(harbor.Id, 5, output);
         Assert.Equal((MediaChange.Saved, (Guid?)output.Id, false), (made.Status, made.Id, made.Existing));
         var converted = media.Get(output.Id)!;
         Assert.False(converted.Published);
         Assert.Equal((harbor.Id, output.Settings), (converted.SourceId!.Value, converted.Conversion));
         Assert.Equal((dock, "Boats at dusk", "Harbor", "image/webp", 700), (converted.FolderId!.Value, converted.Alt, converted.Title, converted.ContentType, converted.Width!.Value));
         Assert.Equal("coaches", Assert.Single(converted.Audience!.Groups));
+        Assert.Equal(new MediaFocus(4000, 7000), converted.Focus);
         Assert.Equal(new[] { "Boats", "Sea" }, media.TagsFor([output.Id])[output.Id]);
         Assert.True(media.Get(harbor.Id)!.Published);
         Assert.Equal(output.Id, media.FindConversion(harbor.Id, output.Settings));
         Assert.Null(media.FindConversion(harbor.Id, "libwebp 1.6.0 · Photo · quality 90 · method 6"));
-        var retried = media.AddConversion(harbor.Id, 2, output with { Id = Guid.NewGuid() });
+        var retried = media.AddConversion(harbor.Id, 5, output with { Id = Guid.NewGuid() });
         Assert.Equal(((Guid?)output.Id, true), (retried.Id, retried.Existing));
         Assert.Equal(1, media.Browse(new(Converted: true), 0, 10).Total);
         Assert.Equal(1, media.Browse(new(Search: "harbor.webp"), 0, 10).Total);
-        Assert.Equal(MediaChange.Saved, media.Delete(harbor.Id, 2));
-        Assert.Equal(MediaChange.NotFound, media.AddConversion(harbor.Id, 3, output with { Id = Guid.NewGuid(), Settings = "other" }).Status);
+        Assert.Equal(MediaChange.Saved, media.Delete(harbor.Id, 5));
+        Assert.Equal(MediaChange.NotFound, media.AddConversion(harbor.Id, 6, output with { Id = Guid.NewGuid(), Settings = "other" }).Status);
         // The draft keeps its record of the source after the source goes to Trash.
         Assert.Equal(harbor.Id, media.Get(output.Id)!.SourceId);
         Assert.Equal(MediaChange.Saved, media.Delete(output.Id, 1));

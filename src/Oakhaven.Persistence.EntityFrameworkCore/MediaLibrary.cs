@@ -37,6 +37,9 @@ internal sealed class MediaRow
     // The image this file was converted from, kept without a foreign key, and the encoder settings used.
     public Guid? SourceId { get; set; }
     public string? Conversion { get; set; }
+    // Hundredths of a percent of the displayed width and height. Both are set or neither.
+    public int? FocusX { get; set; }
+    public int? FocusY { get; set; }
 
     public static void Configure(ModelBuilder model)
     {
@@ -70,7 +73,8 @@ internal sealed class MediaRow
         Audience is null ? null : JsonSerializer.Deserialize<PageAccess>(Audience), Published,
         DateTimeOffset.FromUnixTimeSeconds(CreatedAt), Version, Width, Height, Animated, Title, Description,
         OriginalName, CameraMake, CameraModel, Captured, CaptureOffset, FolderId,
-        TrashedAt.HasValue ? DateTimeOffset.FromUnixTimeSeconds(TrashedAt.Value) : null, TrashedBy, SourceId, Conversion);
+        TrashedAt.HasValue ? DateTimeOffset.FromUnixTimeSeconds(TrashedAt.Value) : null, TrashedBy, SourceId, Conversion,
+        FocusX is int x && FocusY is int y ? new MediaFocus(x, y) : null);
 }
 
 internal sealed partial class MediaLibrary(SiteDb db, StaffActor actor, TimeProvider clock) : IMediaLibrary
@@ -177,7 +181,8 @@ internal sealed partial class MediaLibrary(SiteDb db, StaffActor actor, TimeProv
             SearchText = Normalize(asset.FileName, asset.OriginalName, asset.Title, asset.Description,
                 asset.Alt, asset.CameraMake, asset.CameraModel),
             Width = asset.Width, Height = asset.Height, Animated = asset.Animated,
-            SourceId = asset.SourceId, Conversion = asset.Conversion
+            SourceId = asset.SourceId, Conversion = asset.Conversion,
+            FocusX = asset.Focus?.X, FocusY = asset.Focus?.Y
         });
         if (actor.Id != null) db.Audit(actor.Id, "Media uploaded", $"Media {asset.Id} · {asset.FileName}");
         db.SaveChanges();
@@ -221,6 +226,24 @@ internal sealed partial class MediaLibrary(SiteDb db, StaffActor actor, TimeProv
             if (row.Alt != alt) changes.Add("alt text");
             db.Audit(actor.Id, "Media updated · " + (changes.Count == 0 ? "no change" : string.Join(", ", changes)), $"Media {id}");
         }
+        db.SaveChanges();
+        transaction.Commit();
+        return MediaChange.Saved;
+    }
+
+    public MediaChange SetFocus(Guid id, int expected, MediaFocus? focus)
+    {
+        if (focus is { IsValid: false }) return MediaChange.InvalidPlacement;
+        if (Rows.AsNoTracking().SingleOrDefault(m => m.Id == id) is not { } row) return MediaChange.NotFound;
+        if (row.Version != expected) return MediaChange.Stale;
+        if (!row.Read().Croppable) return MediaChange.InvalidPlacement;
+        using var transaction = db.Database.BeginTransaction();
+        int? x = focus?.X, y = focus?.Y;
+        if (Rows.Where(m => m.Id == id && m.Version == expected).ExecuteUpdate(set => set
+                .SetProperty(m => m.FocusX, x).SetProperty(m => m.FocusY, y).SetProperty(m => m.Version, expected + 1)) != 1)
+            return MediaChange.Stale;
+        if (actor.Id != null)
+            db.Audit(actor.Id, focus is { } point ? "Media focus set · " + point.Describe() : "Media focus reset to center", $"Media {id}");
         db.SaveChanges();
         transaction.Commit();
         return MediaChange.Saved;

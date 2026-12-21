@@ -40,9 +40,18 @@ public static class MediaHtml
     /// outside the visitor's audience. The /media endpoint enforces the same rules for direct requests.
     /// </summary>
     /// <param name="sizes">How wide the image is drawn, so the browser can pick the smallest copy that is sharp.</param>
+    /// <param name="crop">
+    /// A registered image crop, such as "card". The image fills that shape around its focus point. Link
+    /// <see cref="MediaCrops.CmsCropStyles"/> in the template's head: without it the image shows whole and uncropped.
+    /// Animated images and images of unknown size have no focus point and fill the shape from the center. Without a
+    /// crop, the image keeps its full composition.
+    /// </param>
     public static async Task<IHtmlContent> CmsImageAsync(this IHtmlHelper html, string? value, string? cssClass = null,
-        string sizes = "100vw")
+        string sizes = "100vw", string? crop = null)
     {
+        // A misspelt crop is a template bug, so it fails loudly rather than quietly showing the whole image.
+        var shape = crop is null ? null : html.ViewContext.HttpContext.RequestServices.GetRequiredService<PageDefinitions>()
+            .Crop(crop) ?? throw new InvalidOperationException($"Image crop '{crop}' is not registered.");
         if (!Guid.TryParseExact(value, "D", out var id)) return HtmlString.Empty;
         var context = html.ViewContext.HttpContext;
         if (context.RequestServices.GetRequiredService<IMediaLibrary>().Get(id) is not { Published: true, IsImage: true } asset ||
@@ -51,9 +60,12 @@ public static class MediaHtml
         image.Attributes["src"] = asset.Url;
         if (asset is { Width: > 0, Height: > 0 })
         {
-            // Reserving the space stops the page jumping while the image loads.
-            image.Attributes["width"] = asset.Width.ToString();
-            image.Attributes["height"] = asset.Height.ToString();
+            // Reserving the space stops the page jumping while the image loads. A crop's shape comes from the crop
+            // stylesheet, which overrides these; if a template forgets to link it, the image shows whole, never stretched.
+            image.Attributes["width"] = asset.Width.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            image.Attributes["height"] = asset.Height.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // The browser draws the whole image wider than the crop, so it needs a wider copy to stay sharp.
+            if (shape is not null) sizes = FocusCrop.ScaleSizes(sizes, FocusCrop.Overscan(asset.Width.Value, asset.Height.Value, shape.Ratio));
         }
         if (asset.Renditions is { Count: > 0 } widths)
         {
@@ -67,6 +79,8 @@ public static class MediaHtml
         image.Attributes["alt"] = asset.Alt;
         image.Attributes["loading"] = "lazy";
         if (cssClass != null) image.AddCssClass(cssClass);
+        if (shape is not null) image.AddCssClass(MediaCrops.Classes(asset, shape));
         return image;
     }
+
 }

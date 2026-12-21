@@ -8,7 +8,7 @@ public sealed record MediaAsset(Guid Id, string FileName, string ContentType, lo
     PageAccess? Audience, bool Published, DateTimeOffset Created, int Version, int? Width = null, int? Height = null,
     bool Animated = false, string? Title = null, string? Description = null, string? OriginalName = null,
     string? CameraMake = null, string? CameraModel = null, string? Captured = null, string? CaptureOffset = null, Guid? FolderId = null, DateTimeOffset? TrashedAt = null, Guid? TrashedBy = null,
-    Guid? SourceId = null, string? Conversion = null)
+    Guid? SourceId = null, string? Conversion = null, MediaFocus? Focus = null)
 {
     /// <summary>Resized copies are offered only at these widths, so requests cannot fill the cache with variants.</summary>
     public static readonly int[] RenditionWidths = [320, 640, 1280, 2048];
@@ -27,6 +27,13 @@ public sealed record MediaAsset(Guid Id, string FileName, string ContentType, lo
         : [];
 
     public string RenditionUrl(int width) => $"{Url}?w={width}";
+
+    /// <summary>
+    /// Still images of known size can have a focus point. In a template's named crop, other images fill the shape from
+    /// the center, and animated ones keep their animation.
+    /// </summary>
+    public bool Croppable => ContentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp" && !Animated &&
+        Width is > 0 && Height is > 0;
 
     /// <summary>The height of the copy at a given width, rounded as the resizer rounds it.</summary>
     public int RenditionHeight(int width) =>
@@ -125,13 +132,15 @@ public interface IMediaLibrary
     MediaChange Update(Guid id, int expected, string alt, PageAccess? audience, bool published, MediaDetails? details = null, MediaPlacement? placement = null);
     MediaAsset? GetTrashed(Guid id);
     /// <summary>
-    /// Adds a converted copy as a draft. Folder, tags, title, description, alt text, audience and photo fields are
+    /// Adds a converted copy as a draft. Folder, tags, title, description, alt text, audience, focus and photo fields are
     /// copied from the source inside the same transaction, after checking it still has the expected version. The
     /// source ID is recorded without a foreign key, so the source can later be trashed or deleted.
     /// </summary>
     MediaConversionResult AddConversion(Guid sourceId, int sourceVersion, MediaConversion output);
     /// <summary>A live draft or file already made from this source with the same settings.</summary>
     Guid? FindConversion(Guid sourceId, string settings);
+    /// <summary>Sets or, with null, removes the focus point of a still image, as a new version.</summary>
+    MediaChange SetFocus(Guid id, int expected, MediaFocus? focus);
     MediaChange Restore(Guid id, int expected);
     MediaChange Purge(Guid id, int expected);
     IReadOnlyList<Guid> PendingCleanup();

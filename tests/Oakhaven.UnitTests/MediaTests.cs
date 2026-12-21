@@ -45,6 +45,7 @@ public sealed class MediaTests
         public MediaAsset? GetTrashed(Guid id) => trashed?.Id == id ? trashed : null;
         public MediaConversionResult AddConversion(Guid sourceId, int sourceVersion, MediaConversion output) => throw new NotSupportedException();
         public Guid? FindConversion(Guid sourceId, string settings) => null;
+        public MediaChange SetFocus(Guid id, int expected, MediaFocus? focus) => throw new NotSupportedException();
         public MediaChange Restore(Guid id, int expected) => throw new NotSupportedException();
         public MediaChange Purge(Guid id, int expected) => throw new NotSupportedException();
         public IReadOnlyList<Guid> PendingCleanup() => [];

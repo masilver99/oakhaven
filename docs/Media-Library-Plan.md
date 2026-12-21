@@ -99,6 +99,8 @@ Keep the existing proportional WebP widths of 320, 640, 1280 and 2048 pixels bel
 3. For each ratio, fit the largest matching rectangle inside the source, center it on the point and clamp it to the image edges. Apply orientation before cropping and resize afterward. Never stretch, upscale or write to the original. A point near an edge stays visible even when it cannot be centered.
 4. On save, update the asset version and invalidate only crops affected by the change. Use the same geometry for previews, delivered pixels and responsive candidates. Bound the cache to named presets and allowed sizes. Prevent a render started before a focus change from replacing a newer crop.
 
+**Built, with a change.** Phase 6 crops in the browser rather than on the server. The server computes the rectangle from step 3 and turns it into `object-fit: cover` and `object-position`; the browser draws it from the existing proportional copies. Step 4's crop cache, invalidation and render race therefore do not exist: saving a focus is a new asset version that changes markup only. The cost is that a visitor downloads the whole image, including the part a crop hides. Server-made crops could be added later for a slot where that matters, using the same geometry.
+
 ## Delivery order and acceptance checks
 
 | Phase | Work | Ready when |

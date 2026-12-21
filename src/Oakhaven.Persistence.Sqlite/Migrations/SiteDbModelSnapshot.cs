@@ -287,6 +287,12 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("FocusX")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("FocusY")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("TEXT");
 

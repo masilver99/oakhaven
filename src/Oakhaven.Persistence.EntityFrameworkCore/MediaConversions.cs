@@ -30,7 +30,9 @@ internal sealed partial class MediaLibrary
                 CaptureOffset = source.CaptureOffset, CameraText = source.CameraText, FolderId = source.FolderId,
                 SearchText = Normalize(output.FileName, source.OriginalName, source.Title, source.Description, source.Alt,
                     source.CameraMake, source.CameraModel),
-                SourceId = sourceId, Conversion = output.Settings
+                SourceId = sourceId, Conversion = output.Settings,
+                // Conversion keeps the oriented size, so the same fractions mark the same subject.
+                FocusX = source.FocusX, FocusY = source.FocusY
             });
             foreach (var tag in Links.AsNoTracking().Where(l => l.AssetId == sourceId).Select(l => l.TagId).ToList())
                 Links.Add(new AssetTag { AssetId = output.Id, TagId = tag });

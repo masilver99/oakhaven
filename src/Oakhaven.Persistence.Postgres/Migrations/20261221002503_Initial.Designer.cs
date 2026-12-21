@@ -12,7 +12,7 @@ using Oakhaven.Persistence.EntityFrameworkCore;
 namespace Oakhaven.Persistence.Postgres.Migrations
 {
     [DbContext(typeof(SiteDb))]
-    [Migration("20261220233810_Initial")]
+    [Migration("20261221002503_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -294,6 +294,12 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("FocusX")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FocusY")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("uuid");

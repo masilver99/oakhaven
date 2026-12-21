@@ -27,6 +27,9 @@ public sealed class PageDefinitions
 
     public IReadOnlyList<MemberGroupDefinition> MemberGroups { get; internal init; } = [];
     public IReadOnlyList<string> ReservedRoutes { get; internal init; } = ["/admin", "/members", "/search", "/media"];
+    /// <summary>Named image shapes the site's templates show images in.</summary>
+    public IReadOnlyList<ImageCrop> ImageCrops { get; internal init; } = [];
+    public ImageCrop? Crop(string key) => ImageCrops.FirstOrDefault(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>True when the path belongs to the host or an app mount rather than the content tree.</summary>
     public bool IsReserved(string path) => ReservedRoutes.Any(prefix =>
@@ -190,7 +193,8 @@ public sealed partial class PageDefinitionsBuilder
             Array.AsReadOnly(widgets.ToArray())), Array.AsReadOnly(settings.ToArray()), Array.AsReadOnly(collections.ToArray()))
         {
             MemberGroups = Array.AsReadOnly(groups.ToArray()),
-            ReservedRoutes = Array.AsReadOnly(reserved.ToArray())
+            ReservedRoutes = Array.AsReadOnly(reserved.ToArray()),
+            ImageCrops = Array.AsReadOnly(crops.ToArray())
         };
 
     private static void ValidateKey(string key)

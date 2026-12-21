@@ -776,6 +776,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert f'src="{media_path}?w=640"' in gallery_page and 'alt="The squad"' in gallery_page
             assert f'srcset="{media_path}?w=320 320w, {media_path}?w=640 640w, {media_path} 700w"' in gallery_page
             assert 'width="700"' in gallery_page and 'height="350"' in gallery_page
+            assert 'class="oak-crop crop-header"' in gallery_page and 'href="/media/crops.css?v=' in gallery_page
             status, headers, content, _ = fetch(media_path)
             assert status == 200 and content == png and headers["Content-Type"] == "image/png"
             status, headers, content, _ = fetch(media_path+"?w=640")
@@ -936,6 +937,67 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
                 __RequestVerificationToken=token()))
             http("/admin/media?handler=ClearCopies", dict(id=pitch, __RequestVerificationToken=token()), 404)
             http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320, __RequestVerificationToken=token()), 404)
+            # Focus point: crops are drawn by the browser, so moving the focus changes markup and never image bytes.
+            status, headers, crops_css, _ = fetch("/media/crops.css")
+            crops_css = crops_css.decode()
+            assert status == 200 and headers["Content-Type"].startswith("text/css") and headers["X-Content-Type-Options"] == "nosniff"
+            assert ".crop-card{aspect-ratio:1/1}" in crops_css and ".crop-header{aspect-ratio:3/1}" in crops_css
+            assert ".oak-fx-37{--oak-fx:37%}" in crops_css and ".oak-fy-100{--oak-fy:100%}" in crops_css
+            assert ".oak-fyt-5{--oak-fyt:.5%}" in crops_css and ".oak-fxh-7{--oak-fxh:.07%}" in crops_css
+            assert headers["Cache-Control"] == "no-cache" and headers["ETag"]
+            sheet_version = headers["ETag"].strip('"')
+            status, headers, _, _ = fetch("/media/crops.css?v=" + sheet_version)
+            assert status == 200 and "immutable" in headers["Cache-Control"]
+            harbor_png = make_png(1500, 750)
+            status, harbor_page = upload("harbor.png", harbor_png, alt="The harbor")
+            harbor = re.search(r'name="id" value="([0-9a-f-]{36})"', harbor_page)[1]
+            assert "Media saved" in http("/admin/media?handler=Update", dict(id=harbor, version=1, alt="The harbor",
+                published="true", accessMode="everyone", __RequestVerificationToken=token()))
+            focus_page = http(f"/admin/media?selected={harbor}")
+            assert "Focus point · center" in focus_page and "Player card · 1:1" in focus_page and "Page header · 3:1" in focus_page
+            assert "__RequestVerificationToken" in re.search(r'id="focus-form">(.*?)</form>', focus_page, re.S)[1]
+            created = http("/admin?handler=Create", dict(parent=1, title="Harbor", slug="harbor", type="standard",
+                                                        __RequestVerificationToken=token()))
+            harbor_editor = re.search('id="editor" action="(/admin/[0-9]+)"', created)[1]
+            assert "Page published" in http(harbor_editor, {"version":1, "field.title":"Harbor", "bannerMode":"inherit",
+                "field.image":harbor, "operation":"publish", "__RequestVerificationToken":token()})
+            def harbor_image():
+                global client
+                staff, client = client, anonymous
+                try:
+                    return re.search(r'<img [^>]*/media/' + harbor + r'[^>]*>', http("/harbor"))[0]
+                finally:
+                    client = staff
+            image = harbor_image()
+            # The attributes keep the original's proportions; the stylesheet's 3:1 rule shapes the box. Centered: no position classes.
+            assert 'class="oak-crop crop-header"' in image and 'width="1500"' in image and 'height="750"' in image, image
+            assert 'sizes="88vw"' in image
+            original = fetch(f"/admin/media/{harbor}/file")[2]
+            copies_before = copies_of(harbor)
+            refused = http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX=120,
+                focusY=20, __RequestVerificationToken=token()), 422)
+            # The typed values stay in the form so the editor can correct them.
+            assert "Enter the focus point" in refused and 'name="focusX" min="0" max="100" step="0.01" value="120"' in refused
+            assert "Enter the focus point" in http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX="40,5",
+                focusY=20, __RequestVerificationToken=token()), 422)
+            http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX=40, focusY=20), 400)
+            saved = http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX=40, focusY=20,
+                __RequestVerificationToken=token()))
+            assert "Focus saved" in saved and "Focus point · 40% across, 20% down" in saved
+            # 20% down is 150 px; a 500 px band centered there would start above the top, so it clamps to 0%.
+            image = harbor_image()
+            assert 'class="oak-crop crop-header oak-fx-50 oak-fy-0"' in image, image
+            assert "changed since you opened it" in http("/admin/media?handler=Focus", dict(id=harbor, version=2,
+                focusX=40, focusY=90, __RequestVerificationToken=token()), 422)
+            saved = http("/admin/media?handler=Focus", dict(id=harbor, version=3, focusX=40, focusY=60,
+                __RequestVerificationToken=token()))
+            # 60% down is 450 px; the band from 200 to 700 px sits 200 of the 250 spare pixels down: 80%.
+            assert 'class="oak-crop crop-header oak-fx-50 oak-fy-80"' in harbor_image()
+            assert fetch(f"/admin/media/{harbor}/file")[2] == original and copies_of(harbor) == copies_before
+            reset = http("/admin/media?handler=Focus", dict(id=harbor, version=4, reset="true",
+                __RequestVerificationToken=token()))
+            assert "Focus reset to center" in reset and "Focus point · center" in reset
+            assert 'class="oak-crop crop-header"' in harbor_image()
             # Redirects: added by hand, checked against pages and removed; then permanent deletion from Trash.
             assert 'href="/admin/redirects"' in http("/admin")
             redirects = http("/admin/redirects")

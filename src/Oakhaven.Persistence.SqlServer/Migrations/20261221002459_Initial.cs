@@ -274,7 +274,9 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                     FolderId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Animated = table.Column<bool>(type: "bit", nullable: false),
                     SourceId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Conversion = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true)
+                    Conversion = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    FocusX = table.Column<int>(type: "int", nullable: true),
+                    FocusY = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
                 {

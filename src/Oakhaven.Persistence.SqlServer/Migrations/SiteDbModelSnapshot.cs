@@ -292,6 +292,12 @@ namespace Oakhaven.Persistence.SqlServer.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("FocusX")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FocusY")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("uniqueidentifier");
 

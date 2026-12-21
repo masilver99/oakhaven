@@ -30,4 +30,6 @@ header nav{display:flex;flex-wrap:wrap;gap:4px 0;margin-left:auto}
 .search-results li{padding:14px 0;border-bottom:1px solid #d8e6dd}
 .search-results a{font-weight:600;font-size:18px}
 .search-results p{margin:4px 0 0}
-.media-figure{padding-bottom:0}.media-figure img{display:block;width:auto;max-width:100%;height:auto;max-height:520px;border-radius:14px}
+.media-figure{padding-bottom:0}.media-figure img{display:block;width:100%;height:auto;border-radius:14px}
+.player{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.player-photo{display:block;width:min(280px,60vw);border-radius:14px}
+.player-row{display:flex;align-items:center;gap:12px}.player-thumb{width:56px;border-radius:50%;flex:none}

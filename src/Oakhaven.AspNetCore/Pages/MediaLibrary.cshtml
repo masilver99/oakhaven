@@ -13,8 +13,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Media · Oakhaven</title>
 <link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
-<link rel="stylesheet" href="/media-library.css">
-<script src="/admin-confirm.js" defer></script><script src="/media-library.js" defer></script><script src="/media-batch.js" defer></script><script src="/media-convert.js" defer></script>
+<link rel="stylesheet" href="/media-library.css">@Html.CmsCropStyles()
+<script src="/admin-confirm.js" defer></script><script src="/media-library.js" defer></script><script src="/media-batch.js" defer></script><script src="/media-convert.js" defer></script><script src="/media-focus.js" defer></script>
 </head><body>
 @if(!Model.Pick){<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Media</strong></header>}
 <main class="media @(Model.Pick ? "picker" : "") @(Model.Selected != null && (Guid.TryParse(Request.Query["selected"], out _) || Model.ModelState.ContainsKey("id")) ? "inspect" : "")">
@@ -232,6 +232,38 @@ else if(!Model.Pick){
             @if (User.CanPublish()){<button class="danger" formaction="@Model.Link(asset.Id, handler:"Delete")" data-confirm="Move @asset.FileName to Media Trash?">Move to Trash</button>}</div>
 
         </form>
+        if(asset.Croppable){
+            var focus = asset.Focus ?? MediaFocus.Center;
+            var previewWidth = asset.NearestRendition(640, null);
+            var previewSrc = $"/admin/media/{asset.Id}/file" + (previewWidth is int pw ? $"?w={pw}" : "");
+            <details id="focus" data-width="@asset.Width" data-height="@asset.Height">
+            <summary>Focus point · @(asset.Focus is { } set ? set.Describe() : "center")</summary>
+            @if(Model.Crops.Count == 0){<p>This site's templates show images whole, so the focus point is not used yet.</p>}
+            else{
+            <p>Mark the subject once. Every crop the site's templates use keeps it in view. Saving changes no image file.</p>
+            @if(asset.Published){<p class="hint">Pages using this file follow the new focus as soon as you save.</p>}
+            <div class="focus-stage"><img src="/admin/media/@asset.Id/file?w=1280" alt="" draggable="false">
+            <button type="button" id="focus-marker" aria-label="Focus point. Use the arrow keys to move it; hold Shift for larger steps." hidden></button></div>
+            <p id="focus-position" class="visually-hidden" aria-live="polite"></p>
+            <form method="post" action="@Model.Link(asset.Id, handler:"Focus")" asp-antiforgery="true" id="focus-form">
+                <input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="version" value="@asset.Version">
+                <div class="focus-inputs">
+                <label>Across (%)<input type="number" name="focusX" min="0" max="100" step="0.01" value="@Edited("focusX", (focus.X / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture))" required></label>
+                <label>Down (%)<input type="number" name="focusY" min="0" max="100" step="0.01" value="@Edited("focusY", (focus.Y / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture))" required></label>
+                </div>
+                <div class="actions"><button class="primary">Save focus</button>
+                @if(asset.Focus != null){<button name="reset" value="true" formnovalidate>Reset to center</button>}</div>
+            </form>
+            <div class="crop-previews">
+            @foreach(var crop in Model.Crops){
+                <figure><img class="@MediaCrops.Classes(asset, crop)" data-ratio="@crop.Ratio.ToString(System.Globalization.CultureInfo.InvariantCulture)" src="@previewSrc" alt="">
+                <figcaption>@crop.Label · @crop.RatioWidth:@crop.RatioHeight</figcaption></figure>
+            }
+            </div>
+            }
+            </details>
+        }
+        else if(asset.IsImage){<p class="hint">@(asset.Animated ? "Animated images" : "Images of unknown size") have no focus point. In a template's crop they fill the shape from the center@(asset.Animated ? " and keep their animation" : "").</p>}
         var copies = Model.Copies(asset);
         var cached = copies.Count(c => c.Cached);
         var (onDisk, cachedBytes) = Model.CachedTotal(asset);
