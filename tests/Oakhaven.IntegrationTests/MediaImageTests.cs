@@ -239,4 +239,145 @@ public sealed class MediaImageTests : IDisposable
         renditions.Forget(asset.Id);
         Assert.False(File.Exists(cached));
     }
+
+    [Fact]
+    public async Task InspectingReadsStatusAndClearingOneSizeKeepsTheRest()
+    {
+        var files = new MemoryMediaFiles();
+        var asset = Asset("image/png", 1500);
+        await files.SaveAsync(asset.Id, new MemoryStream(Picture(1500, 750, SKEncodedImageFormat.Png)), default);
+        var renditions = new MediaRenditions(files, folder, NullLogger<MediaRenditions>.Instance);
+
+        // Status comes from the disk alone: nothing is rendered and no folder is created.
+        var before = renditions.Inspect(asset);
+        Assert.Equal([(320, 160), (640, 320), (1280, 640)], before.Select(c => (c.Width, c.Height)));
+        Assert.All(before, copy => Assert.False(copy.Cached));
+        Assert.False(Directory.Exists(folder));
+
+        foreach (var width in new[] { 320, 640 })
+            await using (await renditions.OpenAsync(asset, width, default)) { }
+        var status = renditions.Inspect(asset);
+        Assert.Equal([true, true, false], status.Select(c => c.Cached));
+        Assert.Equal(new FileInfo(Path.Combine(folder, $"{asset.Id:N}-320.webp")).Length, status[0].Bytes);
+        Assert.Equal(2, Directory.GetFiles(folder).Length);
+
+        // Clearing one size frees exactly that file, keeps the other copy and the original, and is idempotent.
+        Assert.Equal(status[0].Bytes, renditions.Forget(asset.Id, 320));
+        Assert.Null(renditions.Forget(asset.Id, 320));
+        Assert.Null(renditions.Forget(asset.Id, 500));
+        Assert.Equal([false, true, false], renditions.Inspect(asset).Select(c => c.Cached));
+        await using (var original = files.Open(asset.Id)) Assert.NotNull(original);
+
+        // The next request makes it again.
+        await using (await renditions.OpenAsync(asset, 320, default)) { }
+        Assert.Equal([true, true, false], renditions.Inspect(asset).Select(c => c.Cached));
+        Assert.Equal((2, status[0].Bytes!.Value + status[1].Bytes!.Value), renditions.Forget(asset.Id));
+        Assert.Empty(Directory.GetFiles(folder));
+    }
+
+    [Fact]
+    public async Task ARenderStartedBeforeAClearDoesNotWriteItsCopyBack()
+    {
+        using var files = new GatedFiles();
+        var asset = Asset("image/png", 700);
+        await files.SaveAsync(asset.Id, new MemoryStream(Picture(700, 350, SKEncodedImageFormat.Png)), default);
+        var renditions = new MediaRenditions(files, folder, NullLogger<MediaRenditions>.Instance);
+
+        files.Hold.Reset();
+        var render = Task.Run(() => renditions.OpenAsync(asset, 640, default));
+        Assert.True(files.Opened.Wait(TimeSpan.FromSeconds(10)));
+        Assert.Null(renditions.Forget(asset.Id, 640));
+        files.Hold.Set();
+        // The request in flight is still answered, but its copy is not kept.
+        await using (var stream = await render) Assert.NotNull(stream);
+        Assert.False(renditions.Inspect(asset).Single(c => c.Width == 640).Cached);
+
+        await using (await renditions.OpenAsync(asset, 640, default)) { }
+        Assert.True(renditions.Inspect(asset).Single(c => c.Width == 640).Cached);
+
+        // Clearing one width leaves a render of another width alone.
+        files.Hold.Reset();
+        files.Opened.Reset();
+        var other = Task.Run(() => renditions.OpenAsync(asset, 320, default));
+        Assert.True(files.Opened.Wait(TimeSpan.FromSeconds(10)));
+        Assert.NotNull(renditions.Forget(asset.Id, 640));
+        files.Hold.Set();
+        await using (await other) { }
+        Assert.Equal([true, false], renditions.Inspect(asset).Select(c => c.Cached));
+    }
+
+    [Fact]
+    public async Task ARequestQueuedBehindTheGateBeforeAClearDoesNotWriteItsCopyBack()
+    {
+        using var files = new GatedFiles();
+        var renditions = new MediaRenditions(files, folder, NullLogger<MediaRenditions>.Instance);
+        var target = Asset("image/png", 700);
+        await files.SaveAsync(target.Id, new MemoryStream(Picture(700, 350, SKEncodedImageFormat.Png)), default);
+        files.Hold.Reset();
+        // Fill every render slot with held renders, so the next request waits at the gate.
+        var gate = (SemaphoreSlim)typeof(MediaRenditions).GetField("Gate",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        var fillers = new List<Task<Stream?>>();
+        while (gate.CurrentCount > 0 && fillers.Count < 8)
+        {
+            var filler = Asset("image/png", 700);
+            await files.SaveAsync(filler.Id, new MemoryStream(Picture(700, 350, SKEncodedImageFormat.Png)), default);
+            files.Opened.Reset();
+            fillers.Add(Task.Run(() => renditions.OpenAsync(filler, 640, default)));
+            Assert.True(files.Opened.Wait(TimeSpan.FromSeconds(10)));
+        }
+        try
+        {
+            Assert.Equal(0, gate.CurrentCount);
+            var queued = Task.Run(() => renditions.OpenAsync(target, 640, default));
+            await Task.Delay(200);
+            Assert.False(queued.IsCompleted);
+            Assert.Null(renditions.Forget(target.Id, 640));
+            files.Hold.Set();
+            await using (var stream = await queued) Assert.NotNull(stream);
+            Assert.False(renditions.Inspect(target).Single(c => c.Width == 640).Cached);
+        }
+        finally
+        {
+            files.Hold.Set();
+            foreach (var filler in fillers) await using (await filler) { }
+        }
+    }
+
+    [Fact]
+    public void TheInspectorExplainsMissingCopies()
+    {
+        Assert.Null(Asset("image/jpeg", 3000).RenditionNote());
+        Assert.Contains("browsers always get the original", Asset("image/jpeg", 320).RenditionNote());
+        Assert.Equal("No 1280, 2048 px copies: the original is 700 px wide and is served instead, since copies are never enlarged.",
+            Asset("image/jpeg", 700).RenditionNote());
+        Assert.StartsWith("No 2048 px copy:", Asset("image/png", 2000).RenditionNote());
+        Assert.Contains("first frame", Asset("image/gif", 1500, animated: true).RenditionNote());
+        Assert.StartsWith("PDFs", Asset("application/pdf", null).RenditionNote());
+        Assert.Contains("unknown", Asset("image/jpeg", null).RenditionNote());
+        Assert.Contains("unknown", (Asset("image/jpeg", 1500) with { Height = null }).RenditionNote());
+        Assert.Empty((Asset("image/jpeg", 1500) with { Height = null }).Renditions);
+    }
+
+    /// <summary>Pauses inside Open until the test lets the render continue.</summary>
+    private sealed class GatedFiles : IMediaFiles, IDisposable
+    {
+        public void Dispose()
+        {
+            Hold.Set();
+            Hold.Dispose();
+            Opened.Dispose();
+        }
+        private readonly MemoryMediaFiles inner = new();
+        public ManualResetEventSlim Hold { get; } = new(true);
+        public ManualResetEventSlim Opened { get; } = new();
+        public Task SaveAsync(Guid id, Stream content, CancellationToken cancellationToken) => inner.SaveAsync(id, content, cancellationToken);
+        public void Delete(Guid id) => inner.Delete(id);
+        public Stream? Open(Guid id)
+        {
+            Opened.Set();
+            Hold.Wait(TimeSpan.FromSeconds(10));
+            return inner.Open(id);
+        }
+    }
 }

@@ -88,6 +88,8 @@ Verify which libwebp controls the shipped SkiaSharp build exposes. Reuse it if i
 
 Show each eligible variation's dimensions, format, crop name if any, cache status and actual bytes when cached. Distinguish **Cached** from **On demand**. Reading status must not render missing files. Previewing a variation can generate it. Offer **Clear** per copy and **Clear all cached copies** for this file, with a total byte count. Clearing keeps the original, metadata and URLs intact. A subsequent request, including a thumbnail, may recreate a copy.
 
+**Built.** Phase 5 adds the inspector's Cached copies panel. Crop names arrive with Phase 6; until then every copy is the whole image.
+
 Keep the existing proportional WebP widths of 320, 640, 1280 and 2048 pixels below the original width. Leave current `?w=` and `?h=` behavior intact, including when both are supplied. Explain why a small original may have no smaller copies. Animated GIF and WebP keep their animation and PDFs stay downloads. Neither gets still-image crop controls.
 
 ### One point, multiple templates

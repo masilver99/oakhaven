@@ -901,6 +901,41 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             client = staff_client
             assert "crest.png" in http(f"/admin/media?selected={crest}") and f"/media/{crest}/crest.png" in http(f"/admin/media?selected={crest}")
             assert "crest.webp" in http("/admin/media?Filter.Converted=true")
+            # Cached copies: status reads the disk without rendering; clearing one size keeps the rest and the original.
+            status, pitch_page = upload("pitch.png", make_png(1500, 750), alt="The pitch")
+            pitch = re.search(r'name="id" value="([0-9a-f-]{36})"', pitch_page)[1]
+            renditions = root/"data"/"renditions"
+            def copies_of(item):
+                return sorted(path.name.split("-")[1] for path in renditions.glob(item.replace("-", "") + "-*.webp"))
+            pitch_page = http(f"/admin/media?selected={pitch}")
+            assert "Cached copies · 0 of 3 cached" in pitch_page and pitch_page.count("On demand") == 3
+            assert "No 2048 px copy: the original is 1500 px wide" in pitch_page and copies_of(pitch) == []
+            for width in (320, 640):
+                assert fetch(f"/admin/media/{pitch}/file?w={width}")[0] == 200
+            pitch_page = http(f"/admin/media?selected={pitch}")
+            assert copies_of(pitch) == ["320.webp", "640.webp"] and "Cached copies · 2 of 3 cached" in pitch_page
+            clear_form = re.search(r'<form[^>]*handler=ClearCopy"[^>]*>(.*?)</form>', pitch_page, re.S)[1]
+            assert "__RequestVerificationToken" in clear_form and 'name="width" value="320"' in clear_form
+            assert "Clear all cached copies" in pitch_page
+            http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320), 400)
+            cleared = http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320, __RequestVerificationToken=token()))
+            assert "Cleared the 320 px copy" in cleared and "Cached copies · 1 of 3 cached" in cleared
+            assert copies_of(pitch) == ["640.webp"] and (root/"data"/"media"/pitch.replace("-", "")).exists()
+            assert "has no 2048 px copy" in http("/admin/media?handler=ClearCopy", dict(id=pitch, width=2048,
+                __RequestVerificationToken=token()), 422)
+            status, headers, content, _ = fetch(f"/admin/media/{pitch}/file?w=320")
+            assert status == 200 and content[:4] == b"RIFF" and copies_of(pitch) == ["320.webp", "640.webp"]
+            assert fetch(f"/admin/media/{pitch}/file")[2] == make_png(1500, 750)
+            cleared = http("/admin/media?handler=ClearCopies", dict(id=pitch, __RequestVerificationToken=token()))
+            assert "Cleared 2 cached copies" in cleared and copies_of(pitch) == []
+            assert "No copies were cached" in http("/admin/media?handler=ClearCopies", dict(id=pitch,
+                __RequestVerificationToken=token()))
+            assert "PDFs are always downloaded" not in cleared
+            # A trashed file's copies cannot be managed from the library.
+            assert "Moved to Media Trash" in http("/admin/media?handler=Delete", dict(id=pitch, version=1,
+                __RequestVerificationToken=token()))
+            http("/admin/media?handler=ClearCopies", dict(id=pitch, __RequestVerificationToken=token()), 404)
+            http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320, __RequestVerificationToken=token()), 404)
             # Redirects: added by hand, checked against pages and removed; then permanent deletion from Trash.
             assert 'href="/admin/redirects"' in http("/admin")
             redirects = http("/admin/redirects")

@@ -104,3 +104,6 @@ for (const field of document.querySelectorAll('[list=tag-names]')) {
     field.addEventListener('input', suggest);
 }
 
+
+// After clearing a copy the page returns to #copies, so show the panel that was being used.
+if (location.hash === '#copies') document.getElementById('copies')?.setAttribute('open', '');

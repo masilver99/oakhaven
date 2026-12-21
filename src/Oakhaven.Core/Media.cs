@@ -22,11 +22,32 @@ public sealed record MediaAsset(Guid Id, string FileName, string ContentType, lo
     /// since a copy would keep only the first frame.
     /// </summary>
     public IReadOnlyList<int> Renditions =>
-        ContentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp" && !Animated && Width is { } width
+        ContentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp" && !Animated && Width is { } width && Height is > 0
         ? RenditionWidths.Where(w => w < width).ToArray()
         : [];
 
     public string RenditionUrl(int width) => $"{Url}?w={width}";
+
+    /// <summary>The height of the copy at a given width, rounded as the resizer rounds it.</summary>
+    public int RenditionHeight(int width) =>
+        Width is > 0 && Height is { } height ? Math.Max(1, (int)Math.Round((double)height * width / Width.Value)) : 0;
+
+    /// <summary>Why a file has no resized copies, or which widths are skipped, for the staff inspector.</summary>
+    public string? RenditionNote()
+    {
+        if (ContentType == "application/pdf") return "PDFs are always downloaded as uploaded, so they have no resized copies.";
+        if (!IsImage) return "This file is served as uploaded, so it has no resized copies.";
+        if (Animated) return "Animated images are always served as uploaded, since a resized copy would keep only the first frame.";
+        if (ContentType is not ("image/jpeg" or "image/png" or "image/gif" or "image/webp"))
+            return "This format is served as uploaded.";
+        if (Width is not { } width || Height is not > 0) return "The size of this image is unknown, so it is served as uploaded.";
+        var skipped = RenditionWidths.Where(w => w >= width).ToArray();
+        if (skipped.Length == 0) return null;
+        var list = string.Join(", ", skipped.Select(w => $"{w}"));
+        return skipped.Length == RenditionWidths.Length
+            ? $"The original is {width} px wide, no wider than the smallest copy, so browsers always get the original."
+            : $"No {list} px {(skipped.Length == 1 ? "copy" : "copies")}: the original is {width} px wide and is served instead, since copies are never enlarged.";
+    }
 
     /// <summary>
     /// The copy that best serves a requested width or height, or null when the original is the best fit. A height is

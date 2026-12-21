@@ -153,7 +153,7 @@ public sealed class WebPTests
             canvas.Clear(new SKColor(250, 245, 230));
             using var paint = new SKPaint { Color = new SKColor(20, 60, 140), IsAntialias = true };
             using var font = new SKFont(SKTypeface.Default, 14);
-            canvas.DrawText("Oak FC 2027", 4, 30, font, paint);
+            canvas.DrawText("Oak FC 2027", 4, 30, SKTextAlign.Left, font, paint);
         });
         var (rgba, w, h) = MediaImages.DecodeUpright(new MemoryStream(png));
         Assert.False(WebPEncoder.HasTransparency(rgba));

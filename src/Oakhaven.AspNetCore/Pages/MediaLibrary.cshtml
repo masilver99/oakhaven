@@ -232,6 +232,35 @@ else if(!Model.Pick){
             @if (User.CanPublish()){<button class="danger" formaction="@Model.Link(asset.Id, handler:"Delete")" data-confirm="Move @asset.FileName to Media Trash?">Move to Trash</button>}</div>
 
         </form>
+        var copies = Model.Copies(asset);
+        var cached = copies.Count(c => c.Cached);
+        var (onDisk, cachedBytes) = Model.CachedTotal(asset);
+        <details id="copies">
+        <summary>Cached copies · @(copies.Count == 0 && onDisk == 0 ? "none" : $"{cached} of {copies.Count} cached{(onDisk > 0 ? " · " + Bytes(cachedBytes) : "")}")</summary>
+        @if(asset.RenditionNote() is string note){<p>@note</p>}
+        @if(copies.Count > 0){
+            <p>Pages request smaller WebP copies by width. Each is made the first time it is requested and kept on disk. Clearing one frees the space; the original, its details and its URLs stay as they are, and the next request makes the copy again.</p>
+            <table class="copies">
+            <thead><tr><th scope="col">Copy</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            @foreach(var copy in copies){
+                <tr data-width="@copy.Width">
+                <td><span class="size">@copy.Width × @copy.Height px</span><small>WebP · whole image</small></td>
+                <td>@(copy.Bytes is long size ? $"Cached · {Bytes(size)}" : "On demand")</td>
+                <td><div class="copy-actions"><a href="/admin/media/@asset.Id/file?w=@copy.Width" target="_blank" rel="noopener" aria-label="Preview the @copy.Width px copy@(copy.Cached ? "" : ", which creates it")">Preview@(copy.Cached ? "" : " (creates it)")</a>
+                @if(copy.Cached){<form method="post" action="@Model.Link(asset.Id, handler:"ClearCopy")" asp-antiforgery="true"><input type="hidden" name="id" value="@asset.Id"><input type="hidden" name="width" value="@copy.Width"><button aria-label="Clear the @copy.Width px copy">Clear</button></form>}
+                </div></td></tr>
+            }
+            </tbody></table>
+            <p class="hint">Status as of loading this page. Thumbnails and the preview above request copies too, so a cleared copy they use comes back as soon as it is shown.</p>
+        }
+        @if(onDisk > cached){<p>@(onDisk - cached) older @(onDisk - cached == 1 ? "copy is" : "copies are") cached at a size this file is no longer offered at.</p>}
+        @if(onDisk > 0){
+            <form method="post" action="@Model.Link(asset.Id, handler:"ClearCopies")" asp-antiforgery="true">
+            <input type="hidden" name="id" value="@asset.Id">
+            <button>Clear all cached copies · @Bytes(cachedBytes)</button></form>
+        }
+        </details>
         @if(asset.IsImage){
             var webp = WebPConversions.DefaultFor(asset);
             <details id="convert" data-source-bytes="@asset.Length">

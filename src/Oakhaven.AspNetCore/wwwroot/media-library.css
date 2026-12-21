@@ -125,3 +125,11 @@
 #convert-view .actual .pane img{width:auto;max-width:none}
 #batch-created{display:inline-block;margin-top:8px}
 @media(max-width:800px){#convert-view .compare{grid-template-columns:1fr}}
+#copies{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#copies .hint{font-size:13px;color:#555}
+#copies table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+#copies th,#copies td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+#copies .copy-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#copies .copy-actions form{margin:0}
+#copies .size{display:block;white-space:nowrap}
+#copies small{display:block;color:#555;font-size:12px}

@@ -142,16 +142,30 @@ public static class MediaImages
 /// Resized copies, made on first request and kept in a private cache folder. The cache is disposable: backups leave
 /// it out and a restored site rebuilds it on demand. Access is checked by the caller on every request.
 /// </summary>
+/// <summary>A resized copy an image can be served at, and whether it is on disk now.</summary>
+public sealed record CachedCopy(int Width, int Height, long? Bytes)
+{
+    public bool Cached => Bytes is not null;
+}
+
 public sealed class MediaRenditions(IMediaFiles files, string folder, ILogger<MediaRenditions> logger)
 {
     // Decoding a large photograph is memory- and CPU-heavy, so only a few run at once.
     private static readonly SemaphoreSlim Gate = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+
+    // Clearing bumps the generation of each width it clears. A request that arrived before the clear, including one
+    // still waiting for the gate, answers with its render but does not write the copy back, so a cleared copy stays
+    // cleared until a later request asks for it. Entries are a few bytes per cleared width, kept for the process's
+    // life. The guard is per process: two instances sharing one data folder could each restore the other's copies.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid, int), long> generations = new();
+    private readonly Lock writes = new();
 
     private string PathFor(Guid id, int width) => Path.Combine(folder, $"{id:N}-{width}.webp");
 
     public async Task<Stream?> OpenAsync(MediaAsset asset, int width, CancellationToken cancellationToken)
     {
         if (!asset.Renditions.Contains(width)) return null;
+        var generation = generations.GetValueOrDefault((asset.Id, width));
         var path = PathFor(asset.Id, width);
         if (TryOpen(path) is { } cached) return cached;
         await Gate.WaitAsync(cancellationToken);
@@ -177,11 +191,17 @@ public sealed class MediaRenditions(IMediaFiles files, string folder, ILogger<Me
             try
             {
                 await File.WriteAllBytesAsync(temporary, bytes, cancellationToken);
-                File.Move(temporary, path, overwrite: true);
+                lock (writes)
+                    if (generations.GetValueOrDefault((asset.Id, width)) == generation) File.Move(temporary, path, overwrite: true);
             }
             finally
             {
-                File.Delete(temporary);
+                // The rendered bytes still answer the request if a scanner briefly holds the temporary file.
+                try { File.Delete(temporary); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogDebug("Cannot remove {Path}: {Reason}", temporary, error.Message);
+                }
             }
             return new MemoryStream(bytes, writable: false);
         }
@@ -203,9 +223,61 @@ public sealed class MediaRenditions(IMediaFiles files, string folder, ILogger<Me
         }
     }
 
-    public void Forget(Guid id)
+    /// <summary>
+    /// The copies this image can be served at, with the size of each one already on disk. Only file metadata is read,
+    /// so inspecting never renders a missing copy.
+    /// </summary>
+    public IReadOnlyList<CachedCopy> Inspect(MediaAsset asset) =>
+        asset.Renditions.Select(width =>
+        {
+            return new CachedCopy(width, asset.RenditionHeight(width), LengthOf(new FileInfo(PathFor(asset.Id, width))));
+        }).ToArray();
+
+    /// <summary>Every cached copy of a file on disk, including any at a width it is no longer offered at.</summary>
+    public (int Count, long Bytes) Total(Guid id)
     {
-        if (!Directory.Exists(folder)) return;
-        foreach (var file in Directory.EnumerateFiles(folder, $"{id:N}-*.webp")) File.Delete(file);
+        if (!Directory.Exists(folder)) return (0, 0);
+        var lengths = new DirectoryInfo(folder).EnumerateFiles($"{id:N}-*.webp").Select(LengthOf).OfType<long>().ToArray();
+        return (lengths.Length, lengths.Sum());
+    }
+
+    // A clear can remove the file between the existence check and the length read.
+    private static long? LengthOf(FileInfo file)
+    {
+        try { return file.Exists ? file.Length : null; }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    /// <summary>Removes one cached copy and returns the bytes freed, or null when it was not cached.</summary>
+    public long? Forget(Guid id, int width)
+    {
+        if (!MediaAsset.RenditionWidths.Contains(width)) return null;
+        lock (writes)
+        {
+            generations.AddOrUpdate((id, width), 1, (_, value) => value + 1);
+            var file = new FileInfo(PathFor(id, width));
+            if (!file.Exists) return null;
+            var bytes = file.Length;
+            file.Delete();
+            return bytes;
+        }
+    }
+
+    /// <summary>Removes every cached copy of a file, including any at widths no longer offered, and returns them.</summary>
+    public (int Count, long Bytes) Forget(Guid id)
+    {
+        lock (writes)
+        {
+            foreach (var width in MediaAsset.RenditionWidths) generations.AddOrUpdate((id, width), 1, (_, value) => value + 1);
+            if (!Directory.Exists(folder)) return (0, 0);
+            var (count, bytes) = (0, 0L);
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles($"{id:N}-*.webp"))
+            {
+                var length = file.Length;
+                file.Delete();
+                (count, bytes) = (count + 1, bytes + length);
+            }
+            return (count, bytes);
+        }
     }
 }
