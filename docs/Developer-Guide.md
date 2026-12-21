@@ -85,6 +85,7 @@ The host calls `AddOakhaven` once, then selects one [database provider](Architec
 | Register shared data | `Content` | Creates a non-routable type with a separate editor name. |
 | Limit children | `AllowChildren(parent, ...keys)` | Omitting the call leaves children unrestricted. Passing just the parent makes it a leaf. |
 | Compose layouts | `Position`, `Section`, `Widget`, `Widget<T>` | The host supplies slots. Sections allow specific widgets. Typed bindings and validators run in application code. |
+| Choose body blocks | `AllowBlocks(pageType, ...widgets)` | Editors stack these widgets in the page body under **Blocks**. Without the call, the page type has no body blocks and the tab is hidden. Removing an allowed block later needs a migration. |
 | Define records | `Collection<T>` and `DynamicPage` | The collection supplies the model. A directory reserves its child URLs for record slugs. |
 | Configure a module | `Settings<T>` | Declares defaults, a policy, binding, optional validation and a post-commit callback. |
 | Grant website audiences | `MemberGroup(key, label)` | Registers an approved group that staff can grant and page rules can name. Re-registering the same key and label is allowed. |
@@ -92,7 +93,17 @@ The host calls `AddOakhaven` once, then selects one [database provider](Architec
 
 Use stable keys for stored definitions. Labels and group captions can change. A [PropertyGroup](../src/Oakhaven.Core/Fields.cs) reuses field definitions across owners. Values remain independent. See the [field reference](Architecture.md#reusable-fields-and-property-groups) for choice IDs, numeric bounds, references, links and repeated rows. Keep bindings pure and handle missing values because previews may contain incomplete drafts.
 
-The optional [StarterKit](../src/Oakhaven.StarterKit/StarterContent.cs) provides `AddSharedNotice`, `AddQuotation` and `AddFaq`. Allow the corresponding widget keys on your sections. A separate Razor class library can use the same project layout and ship its own partials.
+The optional [StarterKit](../src/Oakhaven.StarterKit/StarterContent.cs) provides `AddSharedNotice`, `AddQuotation` and `AddFaq`. Allow the corresponding widget keys on your sections or in `AllowBlocks`.
+
+A block is an ordinary widget, so one registration serves both the body and layout sections:
+
+```csharp
+cms.Widget("text", "Text", "/Pages/Shared/_TextWidget.cshtml", [
+    new("heading", "Heading", "Text"),
+    new("body", "Body", "Text", "richtext", Required: true)
+]);
+cms.AllowBlocks("standard", "text", "quote", "faq");
+``` A separate Razor class library can use the same project layout and ship its own partials.
 
 ## Reading published data
 
@@ -141,7 +152,9 @@ Import `Oakhaven.AspNetCore` and `Oakhaven.Delivery` in [the host's view imports
 }
 ```
 
-The helper renders ordered sections from the resolved view. A section partial receives `SectionView` and calls `@await Html.CmsWidgetsAsync(Model)`. Each widget receives its typed model or `WidgetData`. A source-backed widget reads its published source through `WidgetData.Source`. Render only approved fields and keep partial paths in trusted code. Preview and delivery use these same helpers.
+Render the page body with `@await Html.CmsBodyAsync(Model)`. It renders `Model.Body`, the bound blocks in editor order, each through its widget partial, and skips empty blocks. Render a `richtext` value with `@Html.CmsRichText(value)`, never `Html.Raw`.
+
+The layout helper renders ordered sections from the resolved view. A section partial receives `SectionView` and calls `@await Html.CmsWidgetsAsync(Model)`. Each widget receives its typed model or `WidgetData`. A source-backed widget reads its published source through `WidgetData.Source`. Render only approved fields and keep partial paths in trusted code. Preview and delivery use these same helpers.
 
 ## Authoring and publication
 

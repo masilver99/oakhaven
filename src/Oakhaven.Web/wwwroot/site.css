@@ -33,3 +33,5 @@ header nav{display:flex;flex-wrap:wrap;gap:4px 0;margin-left:auto}
 .media-figure{padding-bottom:0}.media-figure img{display:block;width:100%;height:auto;border-radius:14px}
 .player{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.player-photo{display:block;width:min(280px,60vw);border-radius:14px}
 .player-row{display:flex;align-items:center;gap:12px}.player-thumb{width:56px;border-radius:50%;flex:none}
+.page-blocks{display:grid;gap:28px}
+.rich-text>:first-child{margin-top:0}.rich-text>:last-child{margin-bottom:0}

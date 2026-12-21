@@ -33,6 +33,8 @@ public sealed partial record Field(string Key, string Label, string Group = "", 
         // Stores an asset ID. Publishing checks that the asset itself is published.
         ["media"] = new("media", s => Guid.TryParseExact(s, "D", out _), "Choose a media file."),
         ["textarea"] = new("textarea", _ => true, ""),
+        // A strict HTML subset. See RichText for the format and how it renders.
+        ["richtext"] = new("richtext", s => RichText.Error(s) == null, "Use only the formatting the editor provides."),
         ["date"] = new("date", s => DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out _), "Enter a valid date."),
         ["time"] = new("time", s => TimeOnly.TryParseExact(s, "HH:mm", CultureInfo.InvariantCulture,
@@ -99,6 +101,13 @@ public sealed partial record Field(string Key, string Label, string Group = "", 
         if (available != null && (Input == "reference" && TryId(value, out var id) || Input == "link" && TryPage(value, out id))
             && !available(id, TargetType)) return "Choose a published target of the correct type.";
         var kind = Types[Input];
+        if (Input == "richtext")
+        {
+            if (RichText.Error(value) is string textError) return textError;
+            if (available != null && RichText.PageLinks(value).Any(page => !available(page, null)))
+                return "A link in the text points to a page that is not published.";
+            return null;
+        }
         if (!kind.Valid(value)) return kind.Error;
         if (media != null && Input == "media" && media(Guid.ParseExact(value, "D")) is string mediaError) return mediaError;
         if (Choices != null && !Choices.Any(o => o.Key == value)) return "Choose a listed option.";

@@ -107,7 +107,7 @@ The host creates the schema at startup. **Oakhaven is in alpha and does not upgr
 ## Try the publishing workflow
 
 1. On Fixtures, change Opponent under Match. The draft preview uses the same Razor partial as the public route. Published shows the current visitor version.
-2. Search for “parking” to open the Venue field. In Blocks add two text blocks and change their order. Save draft before switching pages. Unsaved edits are held only in the browser.
+2. Search for “parking” to open the Venue field. In **Blocks** add a **Text** block and a **Quotation**, then move one up. Format the text with a subheading, a list and a link to another page. Save draft before switching pages. Unsaved edits are held only in the browser.
 3. Reload the editor and the visitor site. Only the editor should show your changes. Publish page and refresh the visitor site.
 4. On Fixtures choose Layout, select custom and enter an announcement. Publish and open [Visiting supporters](http://127.0.0.1:5188/fixtures/visiting). It inherits Fixtures' announcement. Home still has its own. Try hidden on the child.
 5. Add a page under Home. Choose Content page or Fixture. Its address returns 404 until it has been published. The sample navigation includes the root and published direct children. Deeper pages have their own URLs.

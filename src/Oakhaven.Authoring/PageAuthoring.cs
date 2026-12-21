@@ -180,7 +180,7 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
             return new(ChangeStatus.NotFound);
 
         var schema = definitions.Get(page.Type);
-        if (!content.HasValidStructure() || !definitions.Layout.Accepts(content, schema.View != null) ||
+        if (!content.HasValidStructure() || !definitions.Layout.Accepts(content, schema) ||
             !definitions.IsValidAccess(content.Access) || schema.View == null && content.Access != null ||
             content.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())
             return new(ChangeStatus.BadRequest);
@@ -203,7 +203,7 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
 
         if (schema.View is null)
         {
-            if (content.Blocks.Count != 0 || content.BannerMode != "inherit" || content.Banner != "")
+            if (content.Body.Count != 0 || content.BannerMode != "inherit" || content.Banner != "")
                 return new(ChangeStatus.BadRequest);
             if (string.IsNullOrWhiteSpace(content.ItemName) || content.ItemName.Length > 90)
                 return new(ChangeStatus.Invalid, Error: "Enter a name of up to 90 characters.");

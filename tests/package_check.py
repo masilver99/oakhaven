@@ -55,6 +55,8 @@ builder.Services.AddOakhaven(cms =>
 {
     cms.Page("standard", "Content page", []);
     cms.AddSharedNotice();
+    cms.AddQuotation();
+    cms.AllowBlocks("standard", "quote");
 });
 // A real host signs staff and members in through these schemes. The check only needs them to exist.
 builder.Services.AddAuthentication().AddCookie(StaffPermissions.Scheme).AddCookie(MemberAccess.Scheme);
@@ -70,7 +72,8 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.ValidateOakhaven();
     scope.ServiceProvider.GetRequiredService<ISiteInitializer>().Initialize([
         new SeedPage("/", "standard", new(new Dictionary<string, string> { ["title"] = "Package check" },
-            [new("Hello", "Served from NuGet packages.")]))
+            [new(Guid.NewGuid(), "quote", 1, new Dictionary<string, string>
+                { ["quote"] = "Served from NuGet packages.", ["credit"] = "Package check" })]))
     ]);
 }
 app.UseStaticFiles();
@@ -90,7 +93,7 @@ IMPORTS = """@using Oakhaven.Delivery
 WEBSITE = """@model SiteView
 <!doctype html><html><head><title>@Model.Content.Title</title></head><body>
 <h1>@Model.Content.Title</h1>
-@foreach (var block in Model.Content.Blocks) { <section><h2>@block.Heading</h2><p>@block.Body</p></section> }
+@await Html.CmsBodyAsync(Model)
 </body></html>
 """
 
@@ -142,7 +145,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-packages-") as temp:
             time.sleep(0.5)
         status, body = get("/")
         assert status == 200 and "Served from NuGet packages." in body, (status, body[:200])
-        for asset in ["/admin.css", "/admin.js", "/oakhaven.svg"]:
+        for asset in ["/admin.css", "/admin.js", "/fields.js", "/blocks.js", "/oakhaven.svg"]:
             assert get(asset)[0] == 200, asset
         for public in ["/sitemap.xml", "/robots.txt", "/search?q=hello"]:
             assert get(public)[0] == 200, public

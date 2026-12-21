@@ -245,27 +245,19 @@ public sealed class AdminModel(
         var form = Request.Form;
         string Get(string key) => form[key].ToString().Trim();
         var fields = Schema.Fields.ToDictionary(f => f.Key, f => Get("field." + f.Key));
-        var headings = form["heading"];
-        var bodies = form["body"];
-        if (headings.Count != bodies.Count)
-            return BadRequest();
-
-        var blocks = Enumerable.Range(0, headings.Count)
-            .Select(i => new TextBlock(headings[i] ?? "", bodies[i] ?? "")).ToList();
-        if (Schema.View == null && (operation == "preview" || blocks.Count != 0 ||
+        if (Schema.View == null && (operation == "preview" || form.ContainsKey("body") ||
             form.ContainsKey("bannerMode") || form.ContainsKey("banner")))
             return BadRequest();
-        var sections = draft.Content.Sections;
-        if (form.ContainsKey("sections"))
+        // A part the form leaves out keeps its saved value, so a page without that editor never clears it.
+        T[]? Parsed<T>(string key)
         {
-            if (Schema.View == null) return BadRequest();
-            try
-            {
-                sections = JsonSerializer.Deserialize<SectionInstance[]>(Get("sections"));
-                if (sections == null) return BadRequest();
-            }
-            catch (JsonException) { return BadRequest(); }
+            try { return JsonSerializer.Deserialize<T[]>(Get(key)); }
+            catch (JsonException) { return null; }
         }
+        IReadOnlyList<WidgetInstance>? body = draft.Content.Body;
+        if (form.ContainsKey("body") && (body = Parsed<WidgetInstance>("body")) == null) return BadRequest();
+        IReadOnlyList<SectionInstance>? sections = draft.Content.Sections;
+        if (form.ContainsKey("sections") && (sections = Parsed<SectionInstance>("sections")) == null) return BadRequest();
         // Only member managers may change an audience. Other staff carry the stored rule forward unchanged.
         var access = draft.Content.Access;
         if (form.ContainsKey("accessMode"))
@@ -289,8 +281,8 @@ public sealed class AdminModel(
         }
         Doc = Schema.View == null
             ? new(fields, [], ItemName: Get("itemName"))
-            : new(fields, blocks, Get("bannerMode"), Get("banner"), Sections: sections, Access: access);
-        if (!Doc.HasValidStructure() || !Catalog.Accepts(Doc, Schema.View != null))
+            : new(fields, body, Get("bannerMode"), Get("banner"), Sections: sections, Access: access);
+        if (!Doc.HasValidStructure() || !Catalog.Accepts(Doc, Schema))
             return BadRequest();
 
         if (operation == "preview")

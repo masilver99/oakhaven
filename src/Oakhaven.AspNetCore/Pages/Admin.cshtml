@@ -11,10 +11,15 @@
     var n=Model.Current;
     var doc=Model.Doc;
     var groups=Model.Schema.Fields.GroupBy(f=>f.Group).OrderBy(g=>g.Key=="SEO"?1:0).ToList();
+    var hasBlocks = routed && Model.Schema.Blocks is { Count: > 0 };
+    var sources = Model.Tree.Where(row => row.Page.Path == null && row.Page.Published != null)
+        .Select(row => new { row.Page.Id, row.Page.Type, row.Title });
+    var tabs = !routed ? new[]{"Properties"} : hasBlocks
+        ? new[]{"Properties","Blocks","Layout","Access","Preview"} : new[]{"Properties","Layout","Access","Preview"};
 }
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Oakhaven · @doc.Title</title><link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/fields.js" defer></script><script src="/admin.js" defer></script><script src="/sections.js" defer></script></head>
+<title>Oakhaven · @doc.Title</title><link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/fields.js" defer></script><script src="/admin.js" defer></script><script src="/sections.js" defer></script><script src="/blocks.js" defer></script></head>
 <body>
 <header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<a href="/admin/media">Media</a>@if(User.CanManageRedirects()){<a href="/admin/redirects">Redirects</a>}<a href="/admin/trash">Trash</a><small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
 <div class="shell">
@@ -55,14 +60,14 @@ var hasChanges = row.Page.Draft != row.Page.Published;
 <label>Type<select name="type">@foreach(var t in Model.ContentTypes){<option data-routed="@(t.View != null ? "yes" : "no")" value="@t.Key">@t.Label</option>}</select></label>
 <label>Name<input name="title" required maxlength="90"></label><label id="segment">URL segment<input name="slug" placeholder="match-day" required pattern="[a-z0-9]+(\-[a-z0-9]+)*"></label>
 <button>Create draft</button></form></details></aside>
-<main><form method="post" id="editor" action="/admin/@n.Id" data-targets="@JsonSerializer.Serialize(targets)" asp-antiforgery="true">
+<main><form method="post" id="editor" action="/admin/@n.Id" data-targets="@JsonSerializer.Serialize(targets)" data-catalog="@JsonSerializer.Serialize(Model.Catalog)" data-sources="@JsonSerializer.Serialize(sources)" asp-antiforgery="true">
 <input type="hidden" name="version" value="@Model.Expected">
 <div class="title"><div><h1>@doc.Title</h1><small>@(n.Path ?? "No public URL") &nbsp; · &nbsp; @Model.Schema.Label</small></div>
 <div class="actions"><button name="operation" value="save">Save draft</button>@if(User.CanPublish()){<button class="primary" name="operation" value="publish">@(routed ? "Publish page" : "Publish content")</button>
 @if(n.ParentId != null){<button class="danger" formaction="/admin/@n.Id?handler=Trash" formnovalidate data-confirm="@Model.TrashPrompt(n)">Move to Trash</button>}}</div></div>
 @if(Model.Error!=null){<div role="alert" data-panel-error="@Model.ErrorTab">@Model.Error</div>}
 <div class="tabs">
-@foreach(var tab in routed ? new[]{"Properties","Blocks","Layout","Access","Preview"} : new[]{"Properties"}){<button type="button" data-tab="@tab">@tab</button>}
+@foreach(var tab in tabs){<button type="button" data-tab="@tab">@tab</button>}
 <small id="state">@(n.Published==n.Draft?"Published":n.Published==null?"Draft only":"Draft changes") · v@(n.Draft)</small></div>
 <div class="work @(routed ? "" : "content-only")">
 <div class="edit">
@@ -90,7 +95,7 @@ var hasChanges = row.Page.Draft != row.Page.Published;
 <details class="group" open="@(groups.IndexOf(group)<2 && group.Key!="SEO" || Model.Error!=null)">
 <summary>@group.Key <small>@group.Count() @(group.Count()==1?"field":"fields")</small></summary>
 @foreach(var field in group){
-@if(field.Input is "repeater" or "reference" or "link"){
+@if(field.Input is "repeater" or "reference" or "link" or "richtext"){
 <div data-label="@group.Key @field.Label" data-structured="@JsonSerializer.Serialize(field)">
 <input type="hidden" name="field.@field.Key" value="@doc.Value(field.Key)">
 </div>
@@ -125,15 +130,17 @@ else{<input type="@field.Editor" step="@(field.Input=="decimal"?"any":null)" nam
 }
 </section>
 @if(routed){
-<section data-panel="Blocks" hidden><h2>Text blocks</h2>
-<div id="blocks">@foreach(var block in doc.Blocks){<partial name="_Block" model="block" />}</div>
-<template id="new"><partial name="_Block" model="@(new TextBlock("",""))" /></template>
-<button type="button" id="add">＋ Add text block</button></section>
+@if(hasBlocks){
+<section data-panel="Blocks" hidden><h2>Page body</h2>
+<div id="blocks" data-allowed="@JsonSerializer.Serialize(Model.Schema.Blocks)">
+<input type="hidden" name="body" value="@JsonSerializer.Serialize(doc.Body)">
+<div class="block-list"></div>
+</div>
+<noscript>Enable JavaScript to edit blocks.</noscript></section>
+}
 <section data-panel="Layout" hidden>
 @if(Model.Catalog.Sections.Count > 0){
-    var sources = Model.Tree.Where(row => row.Page.Path == null && row.Page.Published != null)
-        .Select(row => new { row.Page.Id, row.Page.Type, row.Title });
-    <div id="sections" data-inherited="@JsonSerializer.Serialize(Model.Inherited)" data-catalog="@JsonSerializer.Serialize(Model.Catalog)" data-sources="@JsonSerializer.Serialize(sources)">
+    <div id="sections" data-inherited="@JsonSerializer.Serialize(Model.Inherited)">
         <input type="hidden" name="sections" value="@JsonSerializer.Serialize(doc.Sections ?? [])">
         <h2>Page sections</h2>
         @if(n.Published != null && User.CanPublish()){

@@ -165,7 +165,7 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor, PageDefinition
             var values = settings.Read(group.Key)?.Overrides ?? group.Defaults;
             if (Breaks(a => group.Error(values, a))) found.Add($"Settings · {group.Label}");
         }
-        foreach (var collection in definitions.Collections.Where(c => c.Fields.Any(f => f.Input is "link" or "reference" or "repeater")))
+        foreach (var collection in definitions.Collections.Where(c => c.Fields.Any(f => f.Input is "link" or "reference" or "repeater" or "richtext")))
         {
             var rows = (from head in db.Set<RecordHead>().AsNoTracking()
                         join version in db.Set<RecordVersion>().AsNoTracking()

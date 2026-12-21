@@ -16,6 +16,8 @@ public sealed record SiteView(string Type, Document Content, string Banner, IRea
     public string? RedirectPath { get; init; }
     public AccessRequirement Access { get; init; } = AccessRequirement.Public;
     public IReadOnlyList<SectionView> Sections { get; init; } = [];
+    /// <summary>The page body's blocks, bound and in order. Empty blocks are left out.</summary>
+    public IReadOnlyList<WidgetView> Body { get; init; } = [];
     public IEnumerable<SectionView> At(string position) => Sections.Where(s => s.Position == position);
 }
 
@@ -191,33 +193,40 @@ public sealed class PageViewBuilder(IPublishedPageStore store, PageDefinitions d
     public SiteView Build(string type, int? parentId, Document content)
     {
         var layout = LayoutResolver.Resolve(Ancestors(parentId), content);
+        var sources = new Dictionary<(int, string), PublishedItem?>();
 
         var sections = new List<SectionView>();
-        var sources = new Dictionary<(int, string), PublishedItem?>();
         foreach (var resolved in layout.Sections)
         {
             var section = resolved.Section;
-            var widgets = new List<WidgetView>();
-            foreach (var widget in section.Widgets)
-            {
-                var definition = definitions.Layout.Widget(widget.Type);
-                PublishedItem? source = null;
-                if (definition.SourceType is string key)
-                {
-                    if (widget.SourceId is not int sourceId) continue;
-                    if (!sources.TryGetValue((sourceId, key), out source))
-                        sources[(sourceId, key)] = source = shared.Get(sourceId, key);
-                    if (source == null) continue;
-                }
-                else if (widget.Values.Values.All(string.IsNullOrWhiteSpace)) continue;
-                widgets.Add(new(definition.View, definition.Bind(new(widget.Values, source?.Fields))));
-            }
+            var widgets = Bind(section.Widgets, sources);
             if (widgets.Count > 0)
                 sections.Add(new(section.Position, definitions.Layout.Section(section.Type).View, widgets));
         }
         return new(type, content, layout.Banner, store.Navigation())
         {
-            Sections = sections
+            Sections = sections,
+            Body = Bind(content.Body, sources)
         };
+    }
+
+    private List<WidgetView> Bind(IEnumerable<WidgetInstance> items, Dictionary<(int, string), PublishedItem?> sources)
+    {
+        var widgets = new List<WidgetView>();
+        foreach (var widget in items)
+        {
+            var definition = definitions.Layout.Widget(widget.Type);
+            PublishedItem? source = null;
+            if (definition.SourceType is string key)
+            {
+                if (widget.SourceId is not int sourceId) continue;
+                if (!sources.TryGetValue((sourceId, key), out source))
+                    sources[(sourceId, key)] = source = shared.Get(sourceId, key);
+                if (source == null) continue;
+            }
+            else if (widget.Values.Values.All(string.IsNullOrWhiteSpace)) continue;
+            widgets.Add(new(definition.View, definition.Bind(new(widget.Values, source?.Fields))));
+        }
+        return widgets;
     }
 }
