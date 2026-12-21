@@ -1,2 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Oakhaven CMS definition contracts: page types, fields, sections, widgets, collections, settings and media.</Description>
+  </PropertyGroup>
 </Project>

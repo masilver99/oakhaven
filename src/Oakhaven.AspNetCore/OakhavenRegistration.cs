@@ -62,7 +62,7 @@ public static class OakhavenRegistration
         services.AddScoped<WebPConversions>();
         services.AddScoped<SiteSettings>();
         services.AddScoped<ISiteSettings>(sp => sp.GetRequiredService<SiteSettings>());
-        services.AddAuthorization();
+        services.AddAuthorization(AddAccessPolicies);
         services.AddScoped<SettingsAccess>();
         services.AddScoped<AdminTools>();
         services.AddScoped<MemberApps>();
@@ -75,7 +75,32 @@ public static class OakhavenRegistration
         services.AddScoped<ISiteSearch, SiteSearch>();
         services.AddScoped<PageViewBuilder>();
         services.AddScoped<IPagePreview>(sp => sp.GetRequiredService<PageViewBuilder>());
-        services.AddRazorPages();
+        // The editor protects itself so a host cannot expose it by omission. Each page model still checks the
+        // finer permission and scope for its own actions. A host that registers no Staff scheme fails closed.
+        services.AddRazorPages(options =>
+        {
+            foreach (var page in EditorPages)
+                options.Conventions.AuthorizePage(page, StaffPermissions.Scheme);
+            options.Conventions.AuthorizePage("/Settings", StaffPermissions.Settings);
+        });
         return services;
+    }
+
+    private static readonly string[] EditorPages = ["/Admin", "/Database", "/Trash", "/Redirects", "/MediaLibrary", "/MediaFile"];
+
+    /// <summary>
+    /// The named policies Oakhaven pages and modules rely on: <c>Staff</c> and <c>Member</c> require a signed-in
+    /// account from that directory, and each staff permission also requires its permission claim. Hosts sign
+    /// principals in with a matching <c>directory</c> claim and add their own policies alongside these.
+    /// </summary>
+    private static void AddAccessPolicies(Microsoft.AspNetCore.Authorization.AuthorizationOptions options)
+    {
+        foreach (var scheme in new[] { StaffPermissions.Scheme, MemberAccess.Scheme })
+            options.AddPolicy(scheme, policy => policy.AddAuthenticationSchemes(scheme)
+                .RequireAuthenticatedUser().RequireClaim("directory", scheme));
+        foreach (var permission in new[] { StaffPermissions.Manage, StaffPermissions.Settings, StaffPermissions.Publish, StaffPermissions.Members })
+            options.AddPolicy(permission, policy => policy.AddAuthenticationSchemes(StaffPermissions.Scheme)
+                .RequireAuthenticatedUser().RequireClaim("directory", StaffPermissions.Scheme)
+                .RequireClaim(StaffPermissions.Claim, permission));
     }
 }

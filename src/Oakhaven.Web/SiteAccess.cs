@@ -33,24 +33,15 @@ internal static class SiteAccess
         AddDirectory<StaffAccount>(auth, Staff, "/admin");
         // The member cookie covers the whole site so restricted pages anywhere in the tree can read it.
         AddDirectory<MemberAccount>(auth, Member, "/members", cookiePath: "/");
+        // AddOakhaven defines the Staff, Member and permission policies and protects the editor's own pages.
         services.AddAuthorization(options =>
-        {
-            foreach (var scheme in new[] { Staff, Member })
-                options.AddPolicy(scheme, policy => policy.AddAuthenticationSchemes(scheme)
-                    .RequireAuthenticatedUser().RequireClaim("directory", scheme));
-            foreach (var permission in new[] { StaffPermissions.Manage, StaffPermissions.Settings, StaffPermissions.Publish, StaffPermissions.Members })
-                options.AddPolicy(permission, policy => policy.AddAuthenticationSchemes(Staff)
-                    .RequireAuthenticatedUser().RequireClaim("directory", Staff).RequireClaim(StaffPermissions.Claim, permission));
             options.AddPolicy("club.settings.edit", policy => policy.AddAuthenticationSchemes(Staff)
                 .RequireAuthenticatedUser().RequireClaim("directory", Staff)
-                .RequireClaim(StaffPermissions.Claim, StaffPermissions.Settings));
-        });
+                .RequireClaim(StaffPermissions.Claim, StaffPermissions.Settings)));
         services.AddScoped<StaffTokens>();
         services.AddRazorPages(options =>
         {
-            foreach (var page in new[] { "/Admin", "/Database", "/Trash", "/Redirects", "/MediaLibrary", "/MediaFile", "/StaffLogout" })
-                options.Conventions.AuthorizePage(page, Staff);
-            options.Conventions.AuthorizePage("/Settings", StaffPermissions.Settings);
+            options.Conventions.AuthorizePage("/StaffLogout", Staff);
             options.Conventions.AuthorizePage("/Audit", StaffPermissions.Manage);
             options.Conventions.AuthorizePage("/Staff", StaffPermissions.Manage);
             options.Conventions.AuthorizePage("/Members", StaffPermissions.Members);

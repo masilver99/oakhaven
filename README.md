@@ -4,7 +4,7 @@ A local ASP.NET Core 10 Razor Pages proof of concept for editing and publishing 
 
 Open [Oakhaven.slnx](Oakhaven.slnx) for the complete solution. The [architecture review](docs/Architecture.md) records the design findings, project boundaries, migration workflow and Phase 1 verification results.
 
-**Building a site or module?** Follow the [developer guide](docs/Developer-Guide.md) to add a widget, query published records, render layouts and check an upgrade.
+**Building a site or module?** Follow the [developer guide](docs/Developer-Guide.md) to [build a site from the NuGet packages](docs/Developer-Guide.md#build-a-site-from-the-packages), add a widget, query published records, render layouts and check an upgrade.
 
 ## Start
 
@@ -149,9 +149,10 @@ From the repository root, run the following with the .NET SDK and Python 3.10+.
 dotnet build Oakhaven.slnx
 dotnet test Oakhaven.slnx
 python tests/smoke.py
+python tests/package_check.py
 ```
 
-The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
+The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The package check packs every library with a unique version, builds a separate site from those packages alone and checks that it serves pages and keeps the editor closed to anonymous visitors. It needs nuget.org access for third-party packages. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
 
 For the complete four-engine check, provision disposable test servers and run `python tests/verify.py`. See [provider configuration and test templates](docs/Architecture.md#provider-configuration-and-trials). Unconfigured server tests are explicitly skipped in a regular `dotnet test` run.
 

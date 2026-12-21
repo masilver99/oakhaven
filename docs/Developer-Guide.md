@@ -2,7 +2,7 @@
 
 Oakhaven's Phase 2 API runs inside an ASP.NET Core application. A host registers content definitions and trusted modules at startup. Editors work with revisions. Razor views decide which published values reach visitors. This guide uses the projects in this repository and the .NET 10 runtime. Portside requires separate [staff and member accounts](../README.md#create-local-accounts). Keep it on loopback.
 
-[First extension](#add-a-callout-to-portside) · [Registration](#registration-reference) · [Reading data](#reading-published-data) · [Rendering](#razor-views) · [Writes](#authoring-and-publication) · [Upgrades](#check-an-upgrade)
+[First extension](#add-a-callout-to-portside) · [Packages](#build-a-site-from-the-packages) · [Registration](#registration-reference) · [Reading data](#reading-published-data) · [Rendering](#razor-views) · [Writes](#authoring-and-publication) · [Upgrades](#check-an-upgrade)
 
 ## Add a callout to Portside
 
@@ -60,6 +60,18 @@ dotnet run --project src/Oakhaven.Web -- --create-staff editor@example.test
 4. Stop the host with Ctrl+C and close the demo PowerShell session to clear the data path override. If you remove the example, use a separate data directory next time. Its manifest now contains the sample keys.
 
 For a module already built and exercised by the solution, follow [RosterModule](../src/Oakhaven.Web/RosterModule.cs) through [the website partial](../src/Oakhaven.Web/Pages/Shared/_Website.cshtml) and [HTTP tests](../tests/smoke.py).
+
+## Build a site from the packages
+
+A site outside this repository references the Oakhaven packages instead of the projects. Every package in a release shares one version. Reference matching versions, because alpha releases do not upgrade databases.
+
+```powershell
+dotnet pack Oakhaven.slnx -c Release -o artifacts/packages
+```
+
+This writes a `.nupkg` and a `.snupkg` symbol package for each library into the ignored `artifacts/packages` folder. Set `-p:Version=0.1.0-alpha.2` to stamp another release; the default comes from [Directory.Build.props](../Directory.Build.props). The Portside host and the test projects are never packed. In the site, add a `NuGet.config` with that folder as a package source, then reference `Oakhaven.AspNetCore`, one persistence provider and any optional modules such as `Oakhaven.StarterKit`. Razor views compile into the assemblies. The editor's CSS, scripts and icons arrive as static web assets served from `/`, so call `builder.WebHost.UseStaticWebAssets()` when running outside a published build.
+
+NuGet caches a package by ID and version. If you repack the same version, a site keeps restoring the old copy until you clear it with `dotnet nuget locals global-packages --clear` or raise the version. A site supplies its own sign-in, `IMediaFiles`, `MediaRenditions`, account mail and `/Pages/Shared/_Website.cshtml`. Use Portside's [Program.cs](../src/Oakhaven.Web/Program.cs) as the reference until those move into a host package. [package_check.py](../tests/package_check.py) builds a minimal site this way and checks that its pages, assets and protected editor respond.
 
 ## Registration reference
 
@@ -139,7 +151,7 @@ Use [IPageAuthoring](../src/Oakhaven.Authoring/PageContracts.cs) for tree and dr
 
 [SiteSettings.Save](../src/Oakhaven.Authoring/SiteSettings.cs) writes only overrides and applies them immediately. Register a named ASP.NET Core policy for each group. See [settings](Architecture.md#extensible-site-settings) for reset, revision and callback behavior.
 
-Check `ChangeStatus` on every write. Show validation errors, reject bad inputs and reload before reconciling a conflict. A stale version must never silently overwrite another editor's work. Trusted callers must enforce authorization themselves. Keep draft readers and preview endpoints away from public consumers. Portside uses the `Staff` policy for drafts and preview. Use [StaffPermissions](../src/Oakhaven.AspNetCore/StaffPermissions.cs) with `RequireAuthorization` or Razor Pages conventions for additional access. `StaffPermissions.Publish` covers content, layouts and records, `StaffPermissions.Settings` gates settings alongside each group policy, and `StaffPermissions.Manage` gates the staff directory. On pages combining draft and publish actions, check `User.CanPublish()` before any publish operation and hide the corresponding controls. After authenticating staff, use `User.AccessibleTree(authoring.Tree())` to check the requested node or creation parent and `User.CanManageCollection(key)` to gate collection operations. Check both resources for previews spanning a directory and a collection. Publishing requires both resource access and the publish permission. The host calls `identity.AddScope(entry.Scope)` after validating the staff account and stamp. A principal without any scope claims receives no branches or collections. Apply an explicit policy to every new protected endpoint. Custom hosts must register their own authentication and authorization.
+Check `ChangeStatus` on every write. Show validation errors, reject bad inputs and reload before reconciling a conflict. A stale version must never silently overwrite another editor's work. Trusted callers must enforce authorization themselves. Keep draft readers and preview endpoints away from public consumers. Portside uses the `Staff` policy for drafts and preview. Use [StaffPermissions](../src/Oakhaven.AspNetCore/StaffPermissions.cs) with `RequireAuthorization` or Razor Pages conventions for additional access. `StaffPermissions.Publish` covers content, layouts and records, `StaffPermissions.Settings` gates settings alongside each group policy, and `StaffPermissions.Manage` gates the staff directory. On pages combining draft and publish actions, check `User.CanPublish()` before any publish operation and hide the corresponding controls. After authenticating staff, use `User.AccessibleTree(authoring.Tree())` to check the requested node or creation parent and `User.CanManageCollection(key)` to gate collection operations. Check both resources for previews spanning a directory and a collection. Publishing requires both resource access and the publish permission. The host calls `identity.AddScope(entry.Scope)` after validating the staff account and stamp. A principal without any scope claims receives no branches or collections. Apply an explicit policy to every new protected endpoint. `AddOakhaven` defines the `Staff`, `Member` and staff permission policies and applies them to the editor's own pages under `/admin`, so a host cannot leave the editor open by omission. The host still registers the `Staff` and `Member` authentication schemes, signs principals in with a matching `directory` claim and protects its own pages. A host without a `Staff` scheme fails closed: editor requests return an error rather than content.
 
 ## Check an upgrade
 
@@ -161,4 +173,4 @@ Exit 0 means the schema comparison passed. Exit 1 signals incompatibility or sta
 
 The comparison protects persisted keys, field contracts, collection bindings, positions, section and widget versions, allowed widgets and instance limits. Removing a registered section can fail even if no editor has placed it. Back up the database and rehearse any required migration on a copy. Stored hierarchy, actual revisions, settings values and rendering still require startup and application tests. See [migration checks](Architecture.md#migrations-and-verification).
 
-Run `dotnet test Oakhaven.slnx` and `python tests/smoke.py` from the root. The [full verification runner](../tests/verify.py) also requires three disposable server databases. [Architecture](Architecture.md) covers setup, implementation limits and recovery. [CMS design](CMS-Design.md) includes future features beyond this API.
+Run `dotnet test Oakhaven.slnx`, `python tests/smoke.py` and `python tests/package_check.py` from the root. The [full verification runner](../tests/verify.py) also requires three disposable server databases. [Architecture](Architecture.md) covers setup, implementation limits and recovery. [CMS design](CMS-Design.md) includes future features beyond this API.
