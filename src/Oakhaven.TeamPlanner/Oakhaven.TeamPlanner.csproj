@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Reference Oakhaven CMS member application for team practice planning.</Description>
+  </PropertyGroup>
+  <PropertyGroup>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
   </PropertyGroup>
   <ItemGroup>

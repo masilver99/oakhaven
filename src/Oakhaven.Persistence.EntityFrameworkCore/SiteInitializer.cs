@@ -66,8 +66,8 @@ internal sealed class SiteInitializer(SiteDb db, PageDefinitions definitions, Oa
             var document = revision.Read();
             if (!definitions.IsValidAccess(document.Access) || schema.View == null && document.Access != null)
                 throw new InvalidOperationException($"Access rule on revision {node.Id}/{revision.Number} names an unregistered member group.");
-            if (!definitions.Layout.Accepts(document, schema.View != null))
-                throw new InvalidOperationException($"Layout conflicts with revision {node.Id}/{revision.Number}. Migrate the stored sections first.");
+            if (!definitions.Layout.Accepts(document, schema))
+                throw new InvalidOperationException($"Layout conflicts with revision {node.Id}/{revision.Number}. Migrate the stored sections and blocks first.");
             if (Field.FirstError(schema.Fields, document.Fields, node.Published == revision.Number) != null ||
                 definitions.Layout.FieldError(document, node.Published == revision.Number) != null ||
                 document.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())

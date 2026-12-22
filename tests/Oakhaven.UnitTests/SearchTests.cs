@@ -6,7 +6,9 @@ namespace Oakhaven.UnitTests;
 public sealed class SearchTests
 {
     private static Document Page(string title, string body, PageAccess? access = null) =>
-        new(new Dictionary<string, string> { ["title"] = title }, [new("Notes", body)], Access: access);
+        new(new Dictionary<string, string> { ["title"] = title },
+            [new(Guid.NewGuid(), "text", 1, new Dictionary<string, string> { ["body"] = $"<p><strong>{body}</strong></p>" })],
+            Access: access);
 
     private sealed class Store(params PublishedDescendant[] pages) : IPublishedPageStore
     {
@@ -36,6 +38,8 @@ public sealed class SearchTests
     {
         var cms = new PageDefinitionsBuilder();
         cms.Page("page", "Page");
+        cms.Widget("text", "Text", "TextView", [new("body", "Body", "Text", "richtext")]);
+        cms.AllowBlocks("page", "text");
         cms.MemberGroup("coaches", "Coaches");
         cms.Collection("players", "Players", [new("bio", "Biography", "Profile", "textarea")], row => row.Name);
         cms.DynamicPage("roster", "Roster", "players", "/Pages/Shared/_Website.cshtml");
@@ -52,7 +56,7 @@ public sealed class SearchTests
     public void ResultsOnlyIncludePagesTheVisitorCanOpen()
     {
         var search = Search();
-        Assert.Equal(["/"], search.Search("river", null).Items.Select(r => r.Path));
+        Assert.Equal(new SearchResult("Home", "/", "Welcome to the river club"), Assert.Single(search.Search("river", null).Items));
         Assert.Equal(["/", "/club-room"], search.Search("river", new HashSet<string>()).Items.Select(r => r.Path));
         Assert.Equal(["/", "/club-room", "/club-room/coaches"],
             search.Search("RIVER", new HashSet<string> { "coaches" }).Items.Select(r => r.Path));

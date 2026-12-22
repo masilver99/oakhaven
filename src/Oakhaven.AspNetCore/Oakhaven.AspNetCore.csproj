@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Oakhaven CMS for ASP.NET Core: the admin editor, public routing, media library and Razor helpers.</Description>
+  </PropertyGroup>
+  <PropertyGroup>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
   </PropertyGroup>

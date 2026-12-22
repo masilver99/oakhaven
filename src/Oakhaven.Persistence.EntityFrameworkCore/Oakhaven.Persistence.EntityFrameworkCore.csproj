@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Oakhaven CMS EF Core model and stores shared by the database providers.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Oakhaven.Authoring/Oakhaven.Authoring.csproj" />
     <ProjectReference Include="../Oakhaven.Delivery/Oakhaven.Delivery.csproj" />

@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Oakhaven CMS delivery: published pages, navigation, collections and search.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Oakhaven.Core/Oakhaven.Core.csproj" />
   </ItemGroup>

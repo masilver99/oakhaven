@@ -329,8 +329,9 @@ public sealed class MediaImageTests : IDisposable
         try
         {
             Assert.Equal(0, gate.CurrentCount);
-            var queued = Task.Run(() => renditions.OpenAsync(target, 640, default));
-            await Task.Delay(200);
+            // Calling OpenAsync directly runs synchronously to the gate wait, so the request has arrived (and
+            // taken its generation snapshot) before the clear below; Task.Run might not schedule until after it.
+            var queued = renditions.OpenAsync(target, 640, default);
             Assert.False(queued.IsCompleted);
             Assert.Null(renditions.Forget(target.Id, 640));
             files.Hold.Set();

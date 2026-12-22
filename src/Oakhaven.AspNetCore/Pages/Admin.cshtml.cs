@@ -46,13 +46,23 @@ public sealed class AdminModel(
     public IReadOnlyList<ResolvedSection> Inherited => preview.Inherited(Current.ParentId);
     public AccessRequirement InheritedAccess => preview.InheritedAccess(Current.ParentId);
     public IReadOnlyList<MemberGroupDefinition> Groups => definitions.MemberGroups;
-    public int Descendants => Current.Path is string path
+    public int Descendants => DescendantsOf(Current);
+    public int DescendantsOf(PageInfo page) => page.Path is string path
         ? All.Count(t => t.Page.Path?.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal) == true) : 0;
+    /// <summary>The confirmation shown before moving a page or content item to Trash.</summary>
+    public string TrashPrompt(PageInfo page)
+    {
+        if (definitions.Get(page.Type).View == null) return "Move this content to Trash?";
+        var below = DescendantsOf(page);
+        return $"Move this page{(below > 0 ? $" and {below} descendant page{(below == 1 ? "" : "s")}" : "")} to Trash? It leaves the website immediately.";
+    }
     public SectionCatalog Catalog => definitions.Layout;
     public ContentDefinition Schema => definitions.Get(Current.Type);
     public string ErrorTab { get; private set; } = "Properties";
     /// <summary>Set when a move would change the branch's audience and needs explicit confirmation.</summary>
     public bool ConfirmAudience { get; private set; }
+    /// <summary>The parent a refused move asked for, so confirming it does not need choosing again.</summary>
+    public int? RequestedParent { get; private set; }
 
     /// <summary>Accessible parents that may hold the current node, excluding its own branch.</summary>
     public IEnumerable<TreeEntry> MoveTargets()
@@ -129,6 +139,7 @@ public sealed class AdminModel(
             if (before != after && !confirmAudience)
             {
                 ConfirmAudience = true;
+                RequestedParent = moveParent;
                 return Refuse($"Moving changes who can open this branch, from “{before}” to “{after}”. " +
                     "Tick Confirm audience change and move again.");
             }
@@ -142,6 +153,73 @@ public sealed class AdminModel(
             ChangeStatus.BadRequest => BadRequest(),
             _ => NotFound()
         };
+    }
+
+    public IActionResult OnPostPublish(int id, int version)
+    {
+        if (!User.CanPublish()) return StatusCode(403);
+        if (!Tree.Any(t => t.Page.Id == id) || authoring.GetDraft(id) is not { } draft) return NotFound();
+        if (draft.Page.Draft != version) return StatusCode(409, "The page changed. Reload the editor before trying again.");
+        var result = authoring.Save(id, version, draft.Content, publish: true);
+        return result.Status switch
+        {
+            ChangeStatus.Success => RedirectToPage(new { id,
+                notice = definitions.Get(draft.Page.Type).View == null ? "Content published." : "Page published." }),
+            ChangeStatus.Invalid => Refused(id, result.Error!, result.LayoutError ? "Layout" : "Properties"),
+            ChangeStatus.Conflict => StatusCode(409, "The page changed. Reload the editor before trying again."),
+            ChangeStatus.NotFound => NotFound(),
+            _ => BadRequest()
+        };
+    }
+
+    public IActionResult OnPostUnpublish(int id, int version)
+    {
+        // Unpublishing takes pages off the website, so it needs the same right as publishing.
+        if (!User.CanPublish()) return StatusCode(403);
+        if (!Tree.Any(t => t.Page.Id == id)) return NotFound();
+        var result = authoring.Unpublish(id, version);
+        return result.Status switch
+        {
+            ChangeStatus.Success => RedirectToPage(new { id, notice = "Unpublished. The draft is kept." }),
+            ChangeStatus.Invalid => Refused(id, result.Error!),
+            ChangeStatus.Conflict => StatusCode(409, "The page changed. Reload the editor before trying again."),
+            _ => NotFound()
+        };
+    }
+
+    public IActionResult OnPostDuplicate(int id)
+    {
+        if (!Tree.Any(t => t.Page.Id == id)) return NotFound();
+        var result = authoring.Duplicate(id);
+        return result.Status switch
+        {
+            ChangeStatus.Success => RedirectToPage(new { id = result.PageId, notice = "Copy created as a draft." }),
+            ChangeStatus.Invalid => Refused(id, result.Error!),
+            _ => NotFound()
+        };
+    }
+
+    /// <summary>Shows the node's editor with the reason an action from the content tree was refused.</summary>
+    private IActionResult Refused(int id, string error, string tab = "Properties")
+    {
+        if (authoring.GetDraft(id) is not { } draft) return NotFound();
+        Current = draft.Page;
+        Expected = Current.Draft;
+        Doc = draft.Content;
+        Error = error;
+        ErrorTab = tab;
+        Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+        return Page();
+    }
+
+    /// <summary>The confirmation shown before unpublishing a page or content item.</summary>
+    public string UnpublishPrompt(PageInfo page)
+    {
+        if (definitions.Get(page.Type).View == null) return "Unpublish this content? Its draft is kept.";
+        var below = All.Count(t => t.Page.Published != null && page.Path != null &&
+            t.Page.Path?.StartsWith(page.Path.TrimEnd('/') + "/", StringComparison.Ordinal) == true);
+        return $"Unpublish this page{(below > 0 ? $" and {below} published descendant page{(below == 1 ? "" : "s")}" : "")}? " +
+            "It leaves the website immediately. Drafts are kept.";
     }
 
     public IActionResult OnPostCreate(int parent, string title, string? slug, string type)
@@ -167,27 +245,19 @@ public sealed class AdminModel(
         var form = Request.Form;
         string Get(string key) => form[key].ToString().Trim();
         var fields = Schema.Fields.ToDictionary(f => f.Key, f => Get("field." + f.Key));
-        var headings = form["heading"];
-        var bodies = form["body"];
-        if (headings.Count != bodies.Count)
-            return BadRequest();
-
-        var blocks = Enumerable.Range(0, headings.Count)
-            .Select(i => new TextBlock(headings[i] ?? "", bodies[i] ?? "")).ToList();
-        if (Schema.View == null && (operation == "preview" || blocks.Count != 0 ||
+        if (Schema.View == null && (operation == "preview" || form.ContainsKey("body") ||
             form.ContainsKey("bannerMode") || form.ContainsKey("banner")))
             return BadRequest();
-        var sections = draft.Content.Sections;
-        if (form.ContainsKey("sections"))
+        // A part the form leaves out keeps its saved value, so a page without that editor never clears it.
+        T[]? Parsed<T>(string key)
         {
-            if (Schema.View == null) return BadRequest();
-            try
-            {
-                sections = JsonSerializer.Deserialize<SectionInstance[]>(Get("sections"));
-                if (sections == null) return BadRequest();
-            }
-            catch (JsonException) { return BadRequest(); }
+            try { return JsonSerializer.Deserialize<T[]>(Get(key)); }
+            catch (JsonException) { return null; }
         }
+        IReadOnlyList<WidgetInstance>? body = draft.Content.Body;
+        if (form.ContainsKey("body") && (body = Parsed<WidgetInstance>("body")) == null) return BadRequest();
+        IReadOnlyList<SectionInstance>? sections = draft.Content.Sections;
+        if (form.ContainsKey("sections") && (sections = Parsed<SectionInstance>("sections")) == null) return BadRequest();
         // Only member managers may change an audience. Other staff carry the stored rule forward unchanged.
         var access = draft.Content.Access;
         if (form.ContainsKey("accessMode"))
@@ -211,8 +281,8 @@ public sealed class AdminModel(
         }
         Doc = Schema.View == null
             ? new(fields, [], ItemName: Get("itemName"))
-            : new(fields, blocks, Get("bannerMode"), Get("banner"), Sections: sections, Access: access);
-        if (!Doc.HasValidStructure() || !Catalog.Accepts(Doc, Schema.View != null))
+            : new(fields, body, Get("bannerMode"), Get("banner"), Sections: sections, Access: access);
+        if (!Doc.HasValidStructure() || !Catalog.Accepts(Doc, Schema))
             return BadRequest();
 
         if (operation == "preview")

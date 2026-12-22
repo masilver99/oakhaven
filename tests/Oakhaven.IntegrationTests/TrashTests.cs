@@ -134,6 +134,59 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
+    public void UnpublishTakesTheBranchOfflineAndKeepsDrafts()
+    {
+        using var scope = services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var author = sp.GetRequiredService<IPageAuthoring>();
+        var pages = sp.GetRequiredService<IPublishedPages>();
+        var about = author.CreateDraft(1, "About", "about", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(about, 1, Page("About"), true).Status);
+        var team = author.CreateDraft(about, "Team", "team", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(team, 1, Page("Team"), true).Status);
+        var news = author.CreateDraft(1, "News", "news", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(news, 1, Page("News", $"page:{team}"), true).Status);
+
+        Assert.Equal(ChangeStatus.Invalid, author.Unpublish(1, 2).Status);
+        Assert.Contains("News (/news)", author.Unpublish(about, 2).Error);
+        Assert.Equal(ChangeStatus.Success, author.Save(news, 2, Page("News"), true).Status);
+        Assert.Equal(ChangeStatus.Conflict, author.Unpublish(about, 1).Status);
+        Assert.Equal(new PageChange(ChangeStatus.Success, about), author.Unpublish(about, 2));
+
+        Assert.Null(pages.Get("/about"));
+        Assert.Null(pages.Get("/about/team"));
+        Assert.Equal((2, (int?)null), (author.GetDraft(about)!.Page.Draft, author.GetDraft(about)!.Page.Published));
+        Assert.Null(author.GetDraft(team)!.Page.Published);
+        Assert.Contains("not published", author.Unpublish(about, 2).Error);
+        // The child waits for its parent again.
+        Assert.Contains("parent first", author.Save(team, 2, Page("Team"), true).Error);
+        Assert.Equal(ChangeStatus.Success, author.Save(about, 2, Page("About"), true).Status);
+        Assert.Equal("About", pages.Get("/about")!.Content.Title);
+    }
+
+    [Fact]
+    public void DuplicateCopiesTheDraftBesideTheOriginal()
+    {
+        using var scope = services.CreateScope();
+        var author = scope.ServiceProvider.GetRequiredService<IPageAuthoring>();
+        var about = author.CreateDraft(1, "About", "about", "page").PageId!.Value;
+        Assert.Equal(ChangeStatus.Success, author.Save(about, 1, Page("About us", "page:1"), true).Status);
+        var child = author.CreateDraft(about, "Child", "child", "page").PageId!.Value;
+
+        var first = author.Duplicate(about);
+        Assert.Equal(ChangeStatus.Success, first.Status);
+        var copy = author.GetDraft(first.PageId!.Value)!;
+        Assert.Equal(("/about-copy", 1, (int?)null, (int?)1), (copy.Page.Path, copy.Page.Draft, copy.Page.Published, copy.Page.ParentId));
+        Assert.Equal(("About us (copy)", "page:1"), (copy.Content.Title, copy.Content.Value("related")));
+        Assert.DoesNotContain(author.Tree(), t => t.Page.ParentId == copy.Page.Id);
+
+        Assert.Equal("/about-copy-2", author.GetDraft(author.Duplicate(about).PageId!.Value)!.Page.Path);
+        Assert.Equal("/about/child-copy", author.GetDraft(author.Duplicate(child).PageId!.Value)!.Page.Path);
+        Assert.Equal(ChangeStatus.Invalid, author.Duplicate(1).Status);
+        Assert.Equal(ChangeStatus.NotFound, author.Duplicate(999).Status);
+    }
+
+    [Fact]
     public void DeletingForeverRemovesTheBranchAndItsGrants()
     {
         using var scope = services.CreateScope();

@@ -85,7 +85,9 @@ cms.Widget("eventCard", "Event card", "/Pages/Shared/_EventCard.cshtml", [..sche
 
 The example assumes a host-provided card view. A choice label has no effect on permissions. See [Portside](../src/Oakhaven.Web/Portside.cs) for the working Related link group and its explicit Razor rendering.
 
-[Field](../src/Oakhaven.Core/Fields.cs) maps a value type to its editor and validation rules. The built-ins are `text`, `textarea`, `date` (YYYY-MM-DD), `time` (HH:mm), `url` (absolute HTTP or HTTPS), `boolean`, `choice`, `integer` (signed 64-bit), `decimal` and `media` (an asset ID, see [media](#media-library-and-protected-downloads)). Supply `Hint` for help text. Choices store stable keys. Booleans store `true`, `false` or the empty string for an unset control. Numeric limits use inclusive `Minimum` and `Maximum`. Decimals use a period, up to 28 total digits and an optional fractional digit limit (`Scale`). The editor submits strings and the revision JSON preserves them across providers.
+[Field](../src/Oakhaven.Core/Fields.cs) maps a value type to its editor and validation rules. The built-ins are `text`, `textarea`, `date` (YYYY-MM-DD), `time` (HH:mm), `url` (absolute HTTP or HTTPS), `boolean`, `choice`, `integer` (signed 64-bit), `decimal`, `media` (an asset ID, see [media](#media-library-and-protected-downloads)) and `richtext`. Supply `Hint` for help text. Choices store stable keys. Booleans store `true`, `false` or the empty string for an unset control. Numeric limits use inclusive `Minimum` and `Maximum`. Decimals use a period, up to 28 total digits and an optional fractional digit limit (`Scale`). The editor submits strings and the revision JSON preserves them across providers.
+
+[Rich text](../src/Oakhaven.Core/RichText.cs) is stored as a strict HTML subset: `p`, `h3`, `h4`, `ul`, `ol`, `li`, `strong`, `em`, `br` and `a href`. No other attributes are allowed. A link goes to a page (`page:ID`), an HTTP or HTTPS address or a `mailto:` address. The server rejects any other value rather than cleaning it. Rendering through `Html.CmsRichText` encodes every token again and resolves page links to their current published address. A link to a page that is not published keeps its text. Publishing, moves and Trash check page links in rich text as they do for `link` fields. Search reads only the words.
 
 Drafts may omit required properties while the editor works. Titles and item names remain mandatory. Preview and writes reject malformed values. Publishing also checks required values. Removing choice IDs or tightening numeric limits requires migration. A manifest change triggers validation of historical values, so correct invalid legacy dates and times before upgrading. The field feature adds no tables. Media and record references depend on their respective registries and remain future work.
 
@@ -120,7 +122,7 @@ Request logs use structured method, endpoint, status and trace fields. The respo
 
 ## Page sections and widgets
 
-[Portside](../src/Oakhaven.Web/Portside.cs) registers layout positions, section templates and widgets during startup. Each page can own repeated instances in any registered position. Body blocks stay in **Blocks**. Sections are edited under **Layout**. New sections can propagate down the branch. The older announcement still follows its published ancestors.
+[Portside](../src/Oakhaven.Web/Portside.cs) registers layout positions, section templates and widgets during startup. Each page can own repeated instances in any registered position. The page body is edited under **Blocks**: an ordered list of widgets that `AllowBlocks` permits for the page type. Body blocks are not inherited. Sections are edited under **Layout**. New sections can propagate down the branch. The older announcement still follows its published ancestors.
 
 | Section | Allowed widgets | Limit |
 | --- | --- | --- |
@@ -229,7 +231,7 @@ The editor's **Access** tab shows the inherited audience, the audience after pub
 
 `/search` uses [ISiteSearch](../src/Oakhaven.Delivery/Search.cs). It reads only published revisions of routed pages and published collection records. It computes each page's audience with the same ancestor rules as page delivery and drops anything the visitor's current groups cannot open before matching, so restricted titles and excerpts never appear. Records inherit their directory page's audience. Groups come from the member cookie validator on each request, so revoking a grant affects the next search. Responses send `Cache-Control: no-store` and `noindex`.
 
-A query needs 2 to 100 characters and at most six terms. Every term must match, ignoring case. Pages match the title, text and textarea fields, and block text. Records match by name in the database with `upper()`, which folds only ASCII on SQLite. Title matches rank first. The page scan loads every published routed page on each search. That suits club-sized sites. Replace `ISiteSearch` with an indexed implementation before a site grows to thousands of pages. Hosts style results by overriding `Pages/Shared/_Search.cshtml`.
+A query needs 2 to 100 characters and at most six terms. Every term must match, ignoring case. Pages match the title, text, textarea and rich text fields, and the same fields in body blocks. Records match by name in the database with `upper()`, which folds only ASCII on SQLite. Title matches rank first. The page scan loads every published routed page on each search. That suits club-sized sites. Replace `ISiteSearch` with an indexed implementation before a site grows to thousands of pages. Hosts style results by overriding `Pages/Shared/_Search.cshtml`.
 
 ### Team Planner module
 

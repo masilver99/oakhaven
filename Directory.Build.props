@@ -5,4 +5,29 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseAppHost>false</UseAppHost>
   </PropertyGroup>
+
+  <!--
+    Package metadata. Only projects that set IsPackable to true produce a package; hosts and tests never do.
+    Every package in a release shares one version so a site references a matching set. Override it for a
+    build with -p:Version=0.2.0-alpha.3. Pack with: dotnet pack Oakhaven.slnx -c Release -o artifacts/packages
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix>alpha.1</VersionSuffix>
+    <Authors>Michael Silver</Authors>
+    <Product>Oakhaven</Product>
+    <Copyright>Copyright © Michael Silver</Copyright>
+    <PackageTags>cms;aspnetcore;razor;oakhaven</PackageTags>
+    <PackageIcon>oak.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)docs/oak.png" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)docs/packages/README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 </Project>

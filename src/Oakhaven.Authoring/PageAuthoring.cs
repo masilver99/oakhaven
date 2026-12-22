@@ -114,6 +114,60 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
         };
     }
 
+    public PageChange Unpublish(int id, int expected)
+    {
+        if (store.Find(id) is not { } page) return new(ChangeStatus.NotFound);
+        if (page.ParentId is null) return new(ChangeStatus.Invalid, Error: "The home page cannot be unpublished.");
+        if (page.Draft != expected) return new(ChangeStatus.Conflict);
+        if (page.Published is null) return new(ChangeStatus.Invalid, Error: "This is not published.");
+        var branch = store.Branch(id);
+        var references = store.ReferencesTo(branch.ToHashSet());
+        if (references.Count > 0)
+            return new(ChangeStatus.Invalid, Error: "Remove or change these references first: " +
+                string.Join(", ", references.Take(8)) + (references.Count > 8 ? $" and {references.Count - 8} more" : "") + ".");
+        return store.TryUnpublish(id, expected, branch) ? new(ChangeStatus.Success, id) : new(ChangeStatus.Conflict);
+    }
+
+    public PageChange Duplicate(int id)
+    {
+        if (store.GetDraft(id) is not { } source) return new(ChangeStatus.NotFound);
+        var page = source.Page;
+        if (page.ParentId is not int parentId || store.Find(parentId) is not { } parent)
+            return new(ChangeStatus.Invalid, Error: "The home page cannot be duplicated.");
+        if (!definitions.Get(parent.Type).Allows(page.Type))
+            return new(ChangeStatus.Invalid,
+                Error: $"{definitions.Get(parent.Type).Label} no longer accepts {definitions.Get(page.Type).Label}.");
+
+        var title = Copy(source.Content.Title);
+        if (page.Path is null)
+            return store.TryCreate(parentId, null, page.Type, source.Content with { ItemName = title }) is int item
+                ? new(ChangeStatus.Success, item)
+                : throw new InvalidOperationException("Could not create content.");
+
+        var content = source.Content with
+        {
+            Fields = new Dictionary<string, string>(source.Content.Fields) { ["title"] = title }
+        };
+        var stem = page.Path[(page.Path.LastIndexOf('/') + 1)..];
+        var prefix = page.Path[..(page.Path.LastIndexOf('/') + 1)];
+        for (var attempt = 1; attempt <= 50; attempt++)
+        {
+            var suffix = attempt == 1 ? "-copy" : $"-copy-{attempt}";
+            var path = prefix + stem + suffix;
+            if (path.Length > 255) path = prefix + stem[..Math.Max(1, stem.Length - (path.Length - 255))].TrimEnd('-') + suffix;
+            if (definitions.IsReserved(path)) continue;
+            if (store.TryCreate(parentId, path, page.Type, content) is int copy) return new(ChangeStatus.Success, copy);
+        }
+        return new(ChangeStatus.Invalid, Error: "No free URL was found for the copy. Rename earlier copies first.");
+    }
+
+    private static string Copy(string title)
+    {
+        const string suffix = " (copy)";
+        var trimmed = title.Trim();
+        return (trimmed.Length + suffix.Length > 90 ? trimmed[..(90 - suffix.Length)].TrimEnd() : trimmed) + suffix;
+    }
+
     public PageChange Save(int id, int expected, Document content, bool publish) =>
         Write(id, expected, content, publish, layoutOnly: false);
 
@@ -126,7 +180,7 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
             return new(ChangeStatus.NotFound);
 
         var schema = definitions.Get(page.Type);
-        if (!content.HasValidStructure() || !definitions.Layout.Accepts(content, schema.View != null) ||
+        if (!content.HasValidStructure() || !definitions.Layout.Accepts(content, schema) ||
             !definitions.IsValidAccess(content.Access) || schema.View == null && content.Access != null ||
             content.Fields.Keys.Except(schema.Fields.Select(f => f.Key)).Any())
             return new(ChangeStatus.BadRequest);
@@ -149,7 +203,7 @@ public sealed class PageAuthoring(IAuthoringStore store, PageDefinitions definit
 
         if (schema.View is null)
         {
-            if (content.Blocks.Count != 0 || content.BannerMode != "inherit" || content.Banner != "")
+            if (content.Body.Count != 0 || content.BannerMode != "inherit" || content.Banner != "")
                 return new(ChangeStatus.BadRequest);
             if (string.IsNullOrWhiteSpace(content.ItemName) || content.ItemName.Length > 90)
                 return new(ChangeStatus.Invalid, Error: "Enter a name of up to 90 characters.");

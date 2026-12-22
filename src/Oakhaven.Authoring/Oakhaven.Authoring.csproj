@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Oakhaven CMS authoring: drafts, revisions, publication, records, redirects and site settings.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Oakhaven.Core/Oakhaven.Core.csproj" />
   </ItemGroup>

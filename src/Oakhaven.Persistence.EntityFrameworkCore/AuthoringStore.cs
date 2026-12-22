@@ -165,7 +165,7 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor, PageDefinition
             var values = settings.Read(group.Key)?.Overrides ?? group.Defaults;
             if (Breaks(a => group.Error(values, a))) found.Add($"Settings · {group.Label}");
         }
-        foreach (var collection in definitions.Collections.Where(c => c.Fields.Any(f => f.Input is "link" or "reference" or "repeater")))
+        foreach (var collection in definitions.Collections.Where(c => c.Fields.Any(f => f.Input is "link" or "reference" or "repeater" or "richtext")))
         {
             var rows = (from head in db.Set<RecordHead>().AsNoTracking()
                         join version in db.Set<RecordVersion>().AsNoTracking()
@@ -333,5 +333,32 @@ internal sealed class AuthoringStore(SiteDb db, StaffActor actor, PageDefinition
         catch (DbUpdateException) { return MoveOutcome.PathTaken; }
         transaction.Commit();
         return MoveOutcome.Moved;
+    }
+
+    public bool TryUnpublish(int id, int expected, IReadOnlyList<int> branch)
+    {
+        using var transaction = db.Database.BeginTransaction();
+        if (db.Nodes.Where(n => n.Id == id && n.Draft == expected && n.ParentId != null && n.Published != null)
+                .ExecuteUpdate(set => set.SetProperty(n => n.Published, (int?)null)) != 1)
+            return false;
+        var done = new HashSet<int> { id };
+        var pending = branch.Where(n => n != id).ToList();
+        var count = 1;
+        while (pending.Count > 0)
+        {
+            var batch = pending;
+            count += db.Nodes.Where(n => batch.Contains(n.Id) && n.Published != null)
+                .ExecuteUpdate(set => set.SetProperty(n => n.Published, (int?)null));
+            done.UnionWith(batch);
+            // A descendant published by a concurrent request after the branch was read would hang beneath an
+            // unpublished parent, so sweep again until no published child of the branch remains.
+            var parents = done.ToList();
+            pending = db.Nodes.Where(n => n.ParentId != null && parents.Contains(n.ParentId.Value) && n.Published != null)
+                .Select(n => n.Id).ToList();
+        }
+        if (actor.Id != null) db.Audit(actor.Id, "Unpublished", $"Node {id} · {count} item{(count == 1 ? "" : "s")}");
+        db.SaveChanges();
+        transaction.Commit();
+        return true;
     }
 }

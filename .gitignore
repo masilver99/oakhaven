@@ -4,3 +4,4 @@ App_Data/
 TestResults/
 *.user
 .vs/
+artifacts/

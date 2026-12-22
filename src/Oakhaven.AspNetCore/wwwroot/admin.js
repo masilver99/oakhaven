@@ -87,19 +87,6 @@ if($('#filter')) $('#filter').oninput=e=>{
     if(query)group.open=true;
   }
 };
-if(frame) $('#add').onclick=()=>{
-  $('#blocks').append($('#new').content.cloneNode(true));
-  $('#blocks').lastElementChild.querySelector('input').focus();
-  changed();
-};
-if(frame) $('#blocks').onclick=e=>{
-  const action=e.target.dataset.move, block=e.target.closest('fieldset');
-  if(!action)return;
-  if(action==='remove')block.remove();
-  if(action==='up'&&block.previousElementSibling)block.previousElementSibling.before(block);
-  if(action==='down'&&block.nextElementSibling)block.nextElementSibling.after(block);
-  changed();
-};
 // Destructive buttons ask first. Unsaved edits are discarded by the move, so say so when there are any.
 document.addEventListener('click', e => {
   const button = e.target.closest('[data-confirm]');
@@ -110,3 +97,126 @@ document.addEventListener('click', e => {
 editor.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()};
 setTimeout(()=>$('output')?.remove(),3000);
 if(frame) preview();
+// Content tree row menus: one open at a time, closed by Escape or a click elsewhere.
+const menus = [...document.querySelectorAll('.row-menu')];
+const closeMenus = except => menus.forEach(m => { if (m !== except) m.open = false; });
+menus.forEach(m => m.addEventListener('toggle', () => m.open && closeMenus(m)));
+document.addEventListener('click', e => { if (!e.target.closest('.row-menu')) closeMenus(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const open = menus.find(m => m.open);
+  if (open) { open.open = false; open.querySelector('summary').focus(); }
+});
+// "Add child/sibling page" opens the Add content form with that parent chosen.
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-add-parent]');
+  if (!button) return;
+  closeMenus();
+  parentSelect.value = button.dataset.addParent;
+  updateCreation();
+  const create = $('.create');
+  create.open = true;
+  create.scrollIntoView({block: 'nearest'});
+  create.querySelector('[name=title]').focus();
+});
+// Unsaved edits on the open page are lost when a menu action reloads the editor.
+document.addEventListener('submit', e => {
+  if (!e.target.closest('.row-menu') || e.defaultPrevented) return;
+  if (e.submitter?.dataset.confirm) return; // Already asked, with the unsaved warning.
+  if ($('#state')?.textContent === 'Unsaved changes' && !confirm('Unsaved changes will be lost. Continue?'))
+    e.preventDefault();
+});
+
+// "Move to…" opens the Location panel of the page's editor.
+function revealMove() {
+  if (location.hash !== '#move') return;
+  const panel = $('details.location');
+  if (!panel) return;
+  selectTab('Properties');
+  panel.open = true;
+  panel.scrollIntoView({block: 'center'});
+  panel.querySelector('select').focus();
+  history.replaceState(null, '', location.pathname + location.search);
+}
+revealMove();
+window.addEventListener('hashchange', revealMove);
+
+// Drag a page onto another page to move it, and its descendants, beneath that page.
+const hint = $('.drag-hint');
+const rows = new Map([...document.querySelectorAll('.tree-row')].map(r => [r.dataset.id, r]));
+let dragged = null;
+function dropProblem(source, target) {
+  if (target === source) return 'Drop it on a different page.';
+  for (let row = target; row; row = rows.get(row.dataset.parent))
+    if (row === source) return 'A page cannot move inside itself or its descendants.';
+  if (target.dataset.id === source.dataset.parent) return `It is already under “${target.dataset.title}”.`;
+  if (!target.dataset.types.split(' ').includes(source.dataset.type))
+    return `“${target.dataset.title}” cannot contain this kind of ${source.dataset.routed === 'yes' ? 'page' : 'content'}.`;
+  if (source.dataset.routed === 'yes' && source.dataset.published === 'yes' && target.dataset.published !== 'yes')
+    return `Publish “${target.dataset.title}” first.`;
+  return null;
+}
+function say(text, invalid = false) {
+  if (!hint) return;
+  hint.textContent = text;
+  hint.classList.toggle('invalid', invalid);
+  hint.hidden = !text;
+}
+function clearTargets() { document.querySelectorAll('.drop-target').forEach(r => r.classList.remove('drop-target')); }
+document.addEventListener('dragstart', e => {
+  const row = e.target.closest?.('.tree-row[draggable=true]');
+  if (!row) return;
+  dragged = row;
+  closeMenus();
+  row.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', row.dataset.title);
+  say(`Drop “${row.dataset.title}” on the page it should move under.`);
+});
+document.addEventListener('dragend', () => {
+  dragged?.classList.remove('dragging');
+  dragged = null;
+  clearTargets();
+  say('');
+});
+document.addEventListener('dragover', e => {
+  if (!dragged) return;
+  const target = e.target.closest('.tree-row');
+  clearTargets();
+  if (!target) return;
+  const problem = dropProblem(dragged, target);
+  if (problem) { say(problem, true); return; }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  target.classList.add('drop-target');
+  say(`Move under “${target.dataset.title}”.`);
+});
+document.addEventListener('drop', e => {
+  const source = dragged, target = e.target.closest('.tree-row');
+  if (!source || !target || dropProblem(source, target)) return;
+  e.preventDefault();
+  const routed = source.dataset.routed === 'yes';
+  const address = routed
+    ? ` Its address becomes ${target.dataset.path.replace(/\/$/, '')}/${source.dataset.path.split('/').pop()} and the old address redirects.`
+    : '';
+  const unsaved = $('#state')?.textContent === 'Unsaved changes' ? '\n\nUnsaved changes will be lost.' : '';
+  if (!confirm(`Move “${source.dataset.title}”${routed ? ' and its descendants' : ''} under “${target.dataset.title}”?${address}${unsaved}`))
+    return;
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = `/admin/${source.dataset.id}?handler=Move`;
+  const fields = {
+    __RequestVerificationToken: $('input[name=__RequestVerificationToken]').value,
+    version: source.dataset.version,
+    moveParent: target.dataset.id
+  };
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    form.append(input);
+  }
+  document.body.append(form);
+  form.submit();
+});
