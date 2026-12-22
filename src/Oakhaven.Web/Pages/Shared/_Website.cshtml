@@ -50,7 +50,7 @@ else if(doc.Value("ticketStatus")=="available"){
 <section class="hero"><small>@club.Name</small><h1>@doc.Title</h1></section>
 @if(doc.Value("image").Length > 0){<section class="media-figure">@await Html.CmsImageAsync(doc.Value("image"), sizes: "88vw", crop: "header")</section>}
 }
-@foreach(var block in doc.Blocks){<section><h2>@block.Heading</h2><p>@block.Body</p></section>}
+@if(Model.Body.Count > 0){<section class="page-blocks">@await Html.CmsBodyAsync(Model)</section>}
 <partial name="_Navigation" model="doc.Fields" />
 <partial name="_RelatedLink" model="doc.Fields" />
 </main>

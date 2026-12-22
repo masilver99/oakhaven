@@ -1,8 +1,8 @@
 (() => {
   const root = document.querySelector('#sections');
   if (!root) return;
-  const { Positions, Sections, Widgets } = JSON.parse(root.dataset.catalog);
-  const sources = JSON.parse(root.dataset.sources);
+  const { Positions, Sections, Widgets } = JSON.parse(editor.dataset.catalog);
+  const sources = JSON.parse(editor.dataset.sources);
   const input = root.querySelector('[name=sections]');
   const list = root.querySelector('#positions');
   const items = JSON.parse(input.value);
@@ -123,26 +123,7 @@
     const def = Widgets.find(w => w.Key === item.Type);
     const box = card(parent, item, def.Label, 'widget-card');
     controls(box, item, section.Widgets, section.Widgets, 'widget');
-    if (def.SourceType) {
-      const choices = sources.filter(s => s.Type === def.SourceType)
-        .map(s => [s.Id, s.Title + ' (#' + s.Id + ')']);
-      choices.unshift(['', 'Choose published content']);
-      const label = element('label', box, 'Published source *');
-      const source = select(label, 'Published source', choices, item.SourceId);
-      source.onchange = () => { item.SourceId = Number(source.value) || null; sync(); changed(); };
-      if (choices.length === 1) element('p', box, 'Publish a ' + def.Label + ' in the content tree first.');
-    }
-    const groups = new Set(def.Fields.map(f => f.Group));
-    for (const group of groups) {
-      const parent = groups.size === 1 ? box : element('details', box, '', 'widget-group');
-      if (parent !== box) {
-        element('summary', parent, group);
-        parent.open = true;
-      }
-      for (const f of def.Fields.filter(f => f.Group === group))
-        renderField(parent, f, Object.hasOwn(item.Values, f.Key) ? item.Values[f.Key] : '',
-          value => { item.Values[f.Key] = value; sync(); changed(); });
-    }
+    renderWidget(box, def, item, sources, () => { sync(); changed(); });
   }
 
   function section(parent, item, siblings) {

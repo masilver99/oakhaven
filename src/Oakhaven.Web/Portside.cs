@@ -56,7 +56,7 @@ internal static class Portside
         const string views = "/Pages/Shared/";
         cms.Widget("text", "Text", views + "_TextWidget.cshtml", [
             new("heading", "Heading", "Text"),
-            new("body", "Body", "Text", "textarea", Required: true),
+            new("body", "Body", "Text", "richtext", Required: true),
             ..link.Fields, links, shared
         ]);
         cms.AddQuotation();
@@ -64,12 +64,19 @@ internal static class Portside
         cms.Section("panel", "Content panel", views + "_Panel.cshtml", ["text", "quote", "notice", "faq"]);
         cms.Section("cards", "Card grid", views + "_Cards.cshtml", ["text", "quote"], maximum: 4);
         cms.Section("announcement", "Announcement strip", views + "_Announcement.cshtml", ["text", "notice"], maximum: 1);
+
+        // Blocks editors can stack in the page body. Each is an ordinary widget, so sections can share them.
+        cms.AllowBlocks("standard", "text", "quote", "faq", "notice");
+        cms.AllowBlocks("fixture", "text", "quote", "notice");
     }
+
+    private static WidgetInstance Text(string heading, string body) =>
+        new(Guid.NewGuid(), "text", 1, new Dictionary<string, string> { ["heading"] = heading, ["body"] = $"<p>{body}</p>" });
 
     public static IReadOnlyList<SeedPage> SeedPages => [
         new("/", "standard", new(
             new Dictionary<string, string> { ["title"] = "Home" },
-            [new("Welcome to Portside", "Follow the team from the waterfront. Check Fixtures for our next match.")],
+            [Text("Welcome to Portside", "Follow the team from the waterfront. Check Fixtures for our next match.")],
             "custom", "Season passes are now available at the club office.")),
         new("/fixtures", "fixture", new(
             new Dictionary<string, string>
@@ -79,19 +86,19 @@ internal static class Portside
                 ["parking"] = "Use the north lot off Pier Street.", ["sale"] = "Box office opens at noon.",
                 ["description"] = "Plan your next match day at Harbor Park."
             },
-            [new("Getting here", "The stadium is a short walk from the ferry terminal.")]), "/"),
+            [Text("Getting here", "The stadium is a short walk from the ferry terminal.")]), "/"),
         new("/fixtures/visiting", "standard", new(
             new Dictionary<string, string> { ["title"] = "Visiting supporters" },
-            [new("Away section", "Enter at Gate B. Accessible seating is available at the front of the stand.")]),
+            [Text("Away section", "Enter at Gate B. Accessible seating is available at the front of the stand.")]),
             "/fixtures"),
         new("/players", "roster", new(new Dictionary<string, string> { ["title"] = "Players" }, []), "/"),
         new("/club-room", "standard", new(
             new Dictionary<string, string> { ["title"] = "Club room" },
-            [new("Members only", "Season notices and volunteer rotas for signed-in members.")],
+            [Text("Members only", "Season notices and volunteer rotas for signed-in members.")],
             Access: new([])), "/"),
         new("/club-room/coaches", "standard", new(
             new Dictionary<string, string> { ["title"] = "Coaching notes" },
-            [new("Coaches only", "Session plans shared between coaches. Open Team Planner from the member hub.")],
+            [Text("Coaches only", "Session plans shared between coaches. Open Team Planner from the member hub.")],
             Access: new(["coaches"])), "/club-room")
     ];
 }

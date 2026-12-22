@@ -22,3 +22,4 @@ with tempfile.TemporaryDirectory(prefix="oak-verify-") as tmp:
     for key in required:
         del env[key]
     subprocess.run([sys.executable, "tests/smoke.py"], cwd=repo, env=env, check=True)
+    subprocess.run([sys.executable, "tests/package_check.py"], cwd=repo, env=env, check=True)

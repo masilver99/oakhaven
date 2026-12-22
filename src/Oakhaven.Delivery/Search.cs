@@ -66,19 +66,19 @@ public sealed class SiteSearch(IPublishedPageStore store, PageDefinitions defini
             if (!AccessOf(id).Allows(memberGroups)) continue;
             var content = entry.Page.Content;
             var schema = definitions.Types.FirstOrDefault(t => t.Key == entry.Page.Type);
-            var texts = schema?.Fields.Where(f => f.Input is "text" or "textarea" && f.Key != "title")
-                .Select(f => content.Value(f.Key)).ToList() ?? [];
-            texts.AddRange(content.Blocks.SelectMany(block => new[] { block.Heading, block.Body }));
+            var texts = Texts(schema?.Fields.Where(f => f.Key != "title") ?? [], content.Fields).ToList();
+            foreach (var block in content.Body)
+                if (definitions.Layout.Widgets.FirstOrDefault(w => w.Key == block.Type) is { } widget)
+                    texts.AddRange(Texts(widget.Fields, block.Values));
             if (Match(content.Title, texts, terms) is { } excerpt)
                 hits.Add((ContainsAll(content.Title, terms), new(content.Title, entry.Path, excerpt)));
 
             // Record detail routes need a directory below the root, matching PublishedPages.Get.
             if (schema?.Collection is not string key || entry.Path == "/") continue;
             var collection = definitions.Collection(key);
-            var fields = collection.Fields.Where(f => f.Input is "text" or "textarea").Select(f => f.Key).ToArray();
             foreach (var record in records.Search(key, terms, limit + 1))
             {
-                var recordTexts = fields.Select(f => record.Fields.GetValueOrDefault(f, "")).ToList();
+                var recordTexts = Texts(collection.Fields, record.Fields).ToList();
                 hits.Add((true, new(record.Name, entry.Path + "/" + record.Slug,
                     Match(record.Name, recordTexts, terms) ?? Excerpt(recordTexts.FirstOrDefault(t => t.Length > 0) ?? "", null))));
             }
@@ -87,6 +87,14 @@ public sealed class SiteSearch(IPublishedPageStore store, PageDefinitions defini
         var ordered = hits.OrderByDescending(h => h.Title).Select(h => h.Result).Take(limit + 1).ToList();
         return new(query.Trim(), ordered.Take(limit).ToList(), ordered.Count > limit);
     }
+
+    // Words a visitor reads on the page. Structured values such as links and references are left out.
+    private static IEnumerable<string> Texts(IEnumerable<Field> fields, IReadOnlyDictionary<string, string> values) =>
+        fields.Where(f => f.Input is "text" or "textarea" or "richtext").Select(f =>
+        {
+            var value = values.GetValueOrDefault(f.Key, "");
+            return f.Input == "richtext" ? RichText.PlainText(value) : value;
+        });
 
     private static bool ContainsAll(string text, IReadOnlyList<string> terms) =>
         terms.All(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));

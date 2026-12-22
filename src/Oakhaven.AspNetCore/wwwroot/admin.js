@@ -87,19 +87,6 @@ if($('#filter')) $('#filter').oninput=e=>{
     if(query)group.open=true;
   }
 };
-if(frame) $('#add').onclick=()=>{
-  $('#blocks').append($('#new').content.cloneNode(true));
-  $('#blocks').lastElementChild.querySelector('input').focus();
-  changed();
-};
-if(frame) $('#blocks').onclick=e=>{
-  const action=e.target.dataset.move, block=e.target.closest('fieldset');
-  if(!action)return;
-  if(action==='remove')block.remove();
-  if(action==='up'&&block.previousElementSibling)block.previousElementSibling.before(block);
-  if(action==='down'&&block.nextElementSibling)block.nextElementSibling.after(block);
-  changed();
-};
 // Destructive buttons ask first. Unsaved edits are discarded by the move, so say so when there are any.
 document.addEventListener('click', e => {
   const button = e.target.closest('[data-confirm]');

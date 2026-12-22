@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>MySQL database provider and migrations for Oakhaven CMS.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Oakhaven.Persistence.EntityFrameworkCore/Oakhaven.Persistence.EntityFrameworkCore.csproj" />
     <PackageReference Include="MySql.EntityFrameworkCore" />

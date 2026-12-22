@@ -25,6 +25,11 @@ def http(path, data=None, status=200):
             raise
         return exc.read().decode(errors="replace")
 
+def blocks(*items):
+    """The page body as the Blocks tab posts it: Text blocks of (heading, rich text body)."""
+    return json.dumps([dict(Id=f"12345678-0000-4000-8000-0000000001{index:02d}", Type="text", Version=1,
+                            Values={"heading":heading, "body":body}) for index, (heading, body) in enumerate(items)])
+
 def login_token(path):
     return re.search('name="__RequestVerificationToken"[^>]*value="([^"]+)"', http(path))[1]
 
@@ -211,7 +216,8 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "header" in http("/site.css")
             values = {"__RequestVerificationToken":token(),"version":1,"field.title":"Fixtures",
                       "field.opponent":"Test United","field.stadium":"Park","field.date":"2027-04-01",
-                      "bannerMode":"custom","banner":"Family day","heading":"First","body":"<b>Test</b>"}
+                      "bannerMode":"custom","banner":"Family day",
+                      "body":blocks(("First", '<p>&lt;b&gt;Test&lt;/b&gt; <a href="page:3">Away guide</a></p>'))}
             values.update({"field.price":"12.50", "field.remaining":"0", "field.ticketStatus":"available",
                            "field.linkUrl":"https://example.org/tickets", "field.newTab":"false"})
             for key, value, error in [("price","12.501","decimal places"), ("remaining","-1","at least"),
@@ -220,6 +226,12 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
                 bad = {**values, "field."+key:value}
                 http("/admin/2",dict(bad,operation="preview"),422)
                 assert error in http("/admin/2",dict(bad,operation="save"))
+            for markup in ["<b>Test</b>", "<p onclick=\"x()\">Test</p>", '<p><a href="javascript:alert(1)">x</a></p>']:
+                http("/admin/2", dict(values, operation="preview", body=blocks(("First", markup))), 422)
+                assert "Blocks / 1 / Text" in http("/admin/2", dict(values, operation="save", body=blocks(("First", markup))))
+            # Fixtures allow no FAQ block, so the request is malformed rather than incomplete.
+            faq = dict(Id="12345678-0000-4000-8000-000000000199", Type="faq", Version=1, Values={})
+            http("/admin/2", dict(values, operation="preview", body=json.dumps([faq])), 400)
             assert "Test United" in http("/admin/2",dict(values,operation="preview"))
             http("/admin/2",dict(values,operation="save"))
             http("/admin/2",dict(values,operation="publish"),409)
@@ -235,7 +247,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             live = http("/fixtures")
             assert "Test United" in live and "$12.50" in live and "0 remaining" in live
             assert 'href="https://example.org/tickets"' in live and 'target="_blank"' not in live
-            assert "&lt;b&gt;Test&lt;/b&gt;" in http("/fixtures")
+            assert "&lt;b&gt;Test&lt;/b&gt;" in live and 'href="/fixtures/visiting">Away guide</a>' in live
             assert "Family day" in http("/fixtures/visiting")
             assert "Family day" not in http("/")
             http("/admin?handler=Create",dict(parent=2,title="Test page",slug="child",type="standard",
@@ -597,8 +609,8 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             client = coach_client
             assert "1 in" in http(practice_path)
             client = owner_client
-            draft = {"version":1, "field.title":"Club room", "bannerMode":"inherit", "heading":"Members only",
-                     "body":"Season notices and volunteer rotas for signed-in members.", "__RequestVerificationToken":token()}
+            draft = {"version":1, "field.title":"Club room", "bannerMode":"inherit", "__RequestVerificationToken":token(),
+                     "body":blocks(("Members only", "<p>Season notices and volunteer rotas for signed-in members.</p>"))}
             assert "at least one member group" in http("/admin/5", dict(draft, operation="publish", accessMode="groups"), 422)
             http("/admin/5", dict(draft, operation="publish", accessMode="groups", accessGroup="coaches"))
             assert "Page access published" in http("/admin/audit") and "Member groups changed" in http("/admin/audit")
@@ -657,8 +669,9 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             created = http("/admin?handler=Create", dict(parent=1, title="Old news", slug="old-news", type="standard",
                                                         __RequestVerificationToken=token()))
             old_id = re.search('id="editor" action="/admin/([0-9]+)"', created)[1]
-            http(f"/admin/{old_id}", {"version":1, "field.title":"Old news", "bannerMode":"inherit", "heading":"Archive",
-                                      "body":"Season review archive.", "operation":"publish", "__RequestVerificationToken":token()})
+            http(f"/admin/{old_id}", {"version":1, "field.title":"Old news", "bannerMode":"inherit",
+                                      "body":blocks(("Archive", "<p>Season review archive.</p>")),
+                                      "operation":"publish", "__RequestVerificationToken":token()})
             assert "Season review" in http("/old-news") and "/old-news</loc>" in http("/sitemap.xml")
             assert 'href="/old-news"' in http("/search?q=season+review")
             assert "Moved to Trash" in trash(old_id)

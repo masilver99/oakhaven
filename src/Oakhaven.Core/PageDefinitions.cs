@@ -4,9 +4,13 @@ using System.Text.RegularExpressions;
 namespace Oakhaven.Core;
 
 public sealed record ContentDefinition(string Key, string Label, IReadOnlyList<Field> Fields,
-    string? View, IReadOnlyList<string>? AllowedChildren = null, string? Collection = null)
+    string? View, IReadOnlyList<string>? AllowedChildren = null, string? Collection = null,
+    IReadOnlyList<string>? Blocks = null)
 {
     public bool Allows(string key) => AllowedChildren is null || AllowedChildren.Contains(key);
+
+    /// <summary>True when editors may place this widget in the page body.</summary>
+    public bool AllowsBlock(string key) => Blocks?.Contains(key) == true;
 }
 
 public sealed record ContentManifest(int Version, IReadOnlyList<ContentDefinition> Types, SectionCatalog? Layout = null,
@@ -59,6 +63,10 @@ public sealed class PageDefinitions
         }
         Layout = layout;
         layout.Validate(this);
+        foreach (var type in Types.Where(t => t.Blocks is { Count: > 0 }))
+            foreach (var key in type.Blocks!)
+                if (!layout.Widgets.Any(w => w.Key == key))
+                    throw new InvalidOperationException($"Unknown block '{key}' on '{type.Key}'.");
         foreach (var field in Types.SelectMany(t => t.Fields).Concat(layout.Widgets.SelectMany(w => w.Fields))
                      .Concat(settings.SelectMany(s => s.Fields)).Concat(collections.SelectMany(c => c.Fields)))
             ValidateTargets(field);
@@ -120,6 +128,8 @@ public sealed class PageDefinitions
             var current = Types.SingleOrDefault(t => t.Key == previous.Key);
             if (current is null || current.Collection != previous.Collection || (current.View is null) != (previous.View is null))
                 throw new InvalidOperationException($"Migrate content type '{previous.Key}' before changing it.");
+            if ((previous.Blocks ?? []).Except(current.Blocks ?? []).Any())
+                throw new InvalidOperationException($"Migrate the body blocks of '{previous.Key}' before removing one.");
             foreach (var field in previous.Fields)
                 if (!current.Fields.Any(f => f.AcceptsPrevious(field)))
                     throw new InvalidOperationException($"Migrate field '{previous.Key}.{field.Key}' before removing or changing it.");
@@ -160,6 +170,20 @@ public sealed partial class PageDefinitionsBuilder
         var index = pages.FindIndex(t => t.Key == parent);
         if (index < 0) throw new ArgumentException($"Unknown parent '{parent}'.");
         pages[index] = pages[index] with { AllowedChildren = Array.AsReadOnly(keys.ToArray()) };
+    }
+
+    /// <summary>
+    /// Lets editors add these registered widgets to the body of a page type, in any order. Later calls replace the list.
+    /// The same widget can also appear in layout sections.
+    /// </summary>
+    public void AllowBlocks(string pageType, params string[] widgets)
+    {
+        var index = pages.FindIndex(t => t.Key == pageType);
+        if (index < 0) throw new ArgumentException($"Unknown page type '{pageType}'.");
+        if (pages[index].View == null) throw new ArgumentException($"'{pageType}' has no page body.");
+        if (widgets.Length == 0 || widgets.Distinct().Count() != widgets.Length)
+            throw new ArgumentException($"Provide distinct block keys for '{pageType}'.");
+        pages[index] = pages[index] with { Blocks = Array.AsReadOnly(widgets.ToArray()) };
     }
 
     private void Register(string key, string label, string? view, Field[] fields)
