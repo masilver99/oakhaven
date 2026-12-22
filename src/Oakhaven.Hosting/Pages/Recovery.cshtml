@@ -1,0 +1,31 @@
+@page "/admin/recovery"
+@model Oakhaven.Hosting.Pages.RecoveryModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff password recovery · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/">Website</a></header>
+<main class="settings">
+<h1>Staff password recovery</h1>
+@if (Model.Message != null) { <p role="status">@Model.Message</p> }
+@if (Model.Code == null)
+{
+    <p>Request a link to reset your password. Resetting your password preserves your authenticator and backup codes.</p>
+    <form method="post" asp-page="/Recovery">
+        <label>Staff email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+        <button class="primary">Send reset link</button>
+    </form>
+}
+else
+{
+    <form method="post" asp-page="/Recovery" asp-page-handler="Reset">
+        <input type="hidden" name="code" value="@Model.Code">
+        <label>New password (15–256 characters)<input type="password" name="password" autocomplete="new-password" required minlength="15" maxlength="256"></label>
+        <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required minlength="15" maxlength="256"></label>
+        <button class="primary">Reset password</button>
+    </form>
+}
+<p><a href="/admin/login">Staff sign in</a></p>
+</main></body></html>

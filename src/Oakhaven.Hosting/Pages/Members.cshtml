@@ -1,0 +1,60 @@
+@page "/admin/members"
+@using Oakhaven.Core
+@model Oakhaven.Hosting.Pages.MembersModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website members · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<partial name="_AdminHeader" model='"/admin/members"' />
+<main class="settings staff-access members">
+<h1>Website members</h1>
+<p>Website members sign in to the public site and its apps. Their accounts are separate from CMS staff and grant no editing rights. Group changes apply on the member’s next request. Suspension also ends their sessions.</p>
+@if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+@if (Request.Query["notice"].Count > 0) { <p role="status">@Request.Query["notice"]</p> }
+<form method="get" class="search" role="search">
+    <label>Find by email<input type="search" name="q" value="@Model.Query" maxlength="254"></label>
+    <button>Search</button>
+</form>
+@if (Model.Members.Count == 0) { <p>No members found.</p> }
+@foreach (var member in Model.Members)
+{
+    <article class="member" aria-label="@member.Email">
+        <div class="member-head"><strong>@member.Email</strong> <span class="status @member.Status.ToString().ToLowerInvariant()">@member.Status</span></div>
+        <form method="post" asp-page-handler="Groups" asp-route-q="@Model.Query" asp-route-p="@Model.Number">
+            <input type="hidden" name="id" value="@member.Id.Value">
+            <fieldset><legend>Groups</legend>
+            @if (Model.Groups.Count == 0) { <p>No member groups are registered.</p> }
+            @foreach (var group in Model.Groups)
+            {
+                var grant = member.Grants.FirstOrDefault(g => g.Group == group.Key);
+                var expired = grant?.ExpiresAt <= Model.Now;
+                <div class="grant">
+                    <label class="choice"><input type="checkbox" name="group" value="@group.Key" checked="@(grant != null && !expired)"> @group.Label</label>
+                    <label>Expires (optional)<input type="date" name="expires.@group.Key"
+                        value="@(grant?.ExpiresAt is long at && !expired ? DateTimeOffset.FromUnixTimeSeconds(at - 1).ToString("yyyy-MM-dd") : "")"></label>
+                    @if (expired) { <small>Expired @DateTimeOffset.FromUnixTimeSeconds(grant!.ExpiresAt!.Value - 1).ToString("dd MMM yyyy")</small> }
+                </div>
+            }
+            </fieldset>
+            <button>Save groups</button>
+        </form>
+        <form method="post" asp-page-handler="Status" asp-route-q="@Model.Query" asp-route-p="@Model.Number">
+            <input type="hidden" name="id" value="@member.Id.Value">
+            @if (member.Status == MemberStatus.Suspended)
+            {
+                <input type="hidden" name="active" value="true"><button>Reactivate</button>
+            }
+            else
+            {
+                <input type="hidden" name="active" value="false"><button>Suspend</button>
+            }
+        </form>
+    </article>
+}
+<nav class="pages">
+@if (Model.Number > 1) { <a asp-route-q="@Model.Query" asp-route-p="@(Model.Number - 1)">← Previous</a> }
+@if (Model.HasMore) { <a asp-route-q="@Model.Query" asp-route-p="@(Model.Number + 1)">Next →</a> }
+</nav>
+</main></body></html>

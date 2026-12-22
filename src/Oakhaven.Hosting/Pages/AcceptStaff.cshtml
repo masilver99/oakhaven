@@ -1,0 +1,29 @@
+@page "/admin/accept"
+@model Oakhaven.Hosting.Pages.AcceptStaffModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff invitation · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/">Website</a></header>
+<main class="settings">
+@if (Model.Invite is { } invite)
+{
+    <h1>Choose a password</h1>
+    <p>Join as <strong>@invite.Role</strong> with <strong>@invite.Email</strong>. Use 15 to 256 characters.</p>
+    @if (Model.Error != null) { <p role="alert">@Model.Error</p> }
+    <form method="post" asp-page="/AcceptStaff">
+        <input type="hidden" name="code" value="@Model.Code">
+        <label>New password<input type="password" name="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+        <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+        <button class="primary">Activate staff account</button>
+    </form>
+}
+else
+{
+    <h1>Invitation unavailable</h1>
+    <p>This link is invalid, expired or already used. Ask an administrator for a new invitation.</p>
+}
+<p><a href="/admin/login">Staff sign in</a></p>
+</main></body></html>

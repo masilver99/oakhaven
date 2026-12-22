@@ -140,6 +140,7 @@ The host creates the schema at startup. **Oakhaven is in alpha and does not upgr
 - [Authoring](src/Oakhaven.Authoring) handles editing and publication. Each save appends a revision. Stale writes return HTTP 409. [Delivery](src/Oakhaven.Delivery) resolves published pages, navigation and inherited announcements.
 - [EF Core persistence](src/Oakhaven.Persistence.EntityFrameworkCore) owns the model and transactions. SQLite, SQL Server, PostgreSQL and MySQL each have their own provider project, migrations and model snapshot.
 - The [Razor library](src/Oakhaven.AspNetCore) contains the admin editor and public route handler. The host supplies [the website template](src/Oakhaven.Web/Pages/Shared/_Website.cshtml) for preview and published pages.
+- [Hosting](src/Oakhaven.Hosting) contains staff and member sign-in, invitations, recovery, account mail, backup and startup. Every site shares it.
 
 ## Verify
 
@@ -152,7 +153,7 @@ python tests/smoke.py
 python tests/package_check.py
 ```
 
-The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The package check packs every library with a unique version, builds a separate site from those packages alone and checks that it serves pages and keeps the editor closed to anonymous visitors. It needs nuget.org access for third-party packages. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
+The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The package check packs every library with a unique version, builds two separate sites from those packages alone and checks that they serve pages, sign staff in and keep the editor closed to anonymous visitors. It needs nuget.org access for third-party packages. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
 
 For the complete four-engine check, provision disposable test servers and run `python tests/verify.py`. See [provider configuration and test templates](docs/Architecture.md#provider-configuration-and-trials). Unconfigured server tests are explicitly skipped in a regular `dotnet test` run.
 
