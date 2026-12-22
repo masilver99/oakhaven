@@ -24,7 +24,9 @@ public static class HostingRegistration
         var data = new SiteData(Path.GetFullPath(dataFolder, builder.Environment.ContentRootPath));
         var services = builder.Services;
         services.AddSingleton(data);
-        services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(data.Keys));
+        // The default name is the content root path, which would make authenticator secrets unreadable after a move or a
+        // restore elsewhere. The key folder already isolates one site from another. Never change this name.
+        services.AddDataProtection().SetApplicationName("Oakhaven").PersistKeysToFileSystem(new DirectoryInfo(data.Keys));
         services.AddSiteAccess();
         services.AddSingleton(new AccountLinks(builder.Configuration));
         services.AddScoped<MemberVerification>();

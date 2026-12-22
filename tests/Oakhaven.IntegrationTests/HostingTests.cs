@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Oakhaven.Hosting;
 
 namespace Oakhaven.IntegrationTests;
@@ -25,6 +27,29 @@ public sealed class HostingTests
     [InlineData("ftp://www.example.test")]
     public void An_unsafe_public_address_stops_startup(string url) =>
         Assert.Throws<InvalidOperationException>(() => Links(url));
+
+    [Fact]
+    public void Authenticator_secrets_survive_moving_the_site_to_another_folder()
+    {
+        var root = Directory.CreateTempSubdirectory("oakhaven-move-").FullName;
+        try
+        {
+            StaffTokens Site(string folder)
+            {
+                var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+                    { ContentRootPath = Directory.CreateDirectory(Path.Combine(root, folder)).FullName });
+                builder.AddOakhavenHosting(Path.Combine(root, "data"));
+                return ActivatorUtilities.CreateInstance<StaffTokens>(builder.Services.BuildServiceProvider());
+            }
+            var id = Guid.NewGuid();
+            var stored = Site("before").Protect(id, new("KEY", 1, ["hash"]));
+            Assert.Equal("KEY", Site("after").Read(id, stored).Key);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 
     [Fact]
     public void Commands_keep_their_value_out_of_host_configuration()
