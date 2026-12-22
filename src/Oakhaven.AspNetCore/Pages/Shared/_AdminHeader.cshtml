@@ -1,0 +1,28 @@
+@* The backoffice header and search dialog. The model is the path of the current section, such as "/admin/media". *@
+@model string
+@using System.Security.Claims
+@using Microsoft.Extensions.Options
+@inject AdminNavigation Navigation
+@inject IOptions<AdminOptions> Options
+<header class="admin-header"><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven">
+<nav aria-label="Admin">
+@foreach (var link in await Navigation.LinksAsync(User))
+{
+    if (link.Path == Model) { <strong aria-current="page">@link.Label</strong> }
+    else if (link.Header) { <a href="@link.Path">@link.Label</a> }
+}
+</nav>
+<button type="button" id="admin-search-open" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search">
+<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+<span>Search</span><kbd>Ctrl K</kbd></button>
+<small>@User.FindFirst(ClaimTypes.Role)?.Value</small>
+<form method="post" asp-page="/StaffLogout"><button>Sign out</button></form>
+<a class="site-link" href="/" target="_blank">@Options.Value.SiteName ↗</a></header>
+<dialog id="admin-search" aria-label="Search the admin console" data-url="@AdminSearch.Path" data-user="@User.FindFirst(ClaimTypes.NameIdentifier)?.Value">
+<div class="search-bar"><input type="search" role="combobox" aria-label="Search the admin console" aria-expanded="false" aria-controls="admin-search-results" aria-autocomplete="list"
+ placeholder="Search pages, settings and screens" maxlength="@AdminSearchQuery.MaxLength" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+<button type="button" class="search-close">Close</button></div>
+<div id="admin-search-results" role="listbox" aria-label="Results"></div>
+<p class="search-status" role="status"></p>
+</dialog>
+<script src="/admin-search.js" defer></script>

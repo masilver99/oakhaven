@@ -1,0 +1,23 @@
+@* Portside's member hub, headed with the club name editors choose in Settings. *@
+@model Oakhaven.Hosting.Pages.MemberHubModel
+@inject Oakhaven.Core.ISiteSettings Settings
+@{ var club = Settings.Get<Oakhaven.Web.ClubIdentity>("club.identity"); }
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member hub · @club.Name</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css">
+</head><body>
+<header><strong>@club.Name</strong><a href="/">Website</a>
+<form method="post" asp-page="/MemberHub" asp-page-handler="Logout"><button>Sign out</button></form></header>
+<main><section class="hero"><small>@club.Name</small><h1>Member hub</h1></section>
+<section><h2>Your membership</h2><p>Signed in as @User.Identity?.Name</p>
+<p>Groups · @string.Join(", ", Model.Groups.Prepend("Members"))</p></section>
+@if (Model.Apps.Count > 0)
+{
+    <section><h2>Apps</h2>
+    @foreach (var app in Model.Apps) { <p><a href="@app.Path">@app.Label</a></p> }
+    </section>
+}
+</main>
+</body></html>

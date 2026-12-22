@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/admin.css">
 <script src="/fields.js" defer></script><script src="/settings.js" defer></script>
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Settings</strong></header>
+<partial name="_AdminHeader" model='"/admin/settings"' />
 <div class="shell">
 <aside><div class="label">Site settings</div>
 @foreach (var item in Model.Groups)
@@ -39,7 +39,7 @@ else if (Request.Query["saved"] == "True" || Request.Query["saved"] == "true") {
     @foreach (var field in section)
     {
         var fallback = group.Defaults.GetValueOrDefault(field.Key, "");
-        <div class="setting">
+        <div class="setting" id="setting-@field.Key">
             <label class="override"><input type="checkbox" name="override.@field.Key" checked="@Model.Selected.Overrides.ContainsKey(field.Key)">Override @field.Label</label>
             <fieldset data-structured="@JsonSerializer.Serialize(field)" data-default="@fallback">
                 <input type="hidden" name="field.@field.Key" value="@values[field.Key]">

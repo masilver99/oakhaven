@@ -1,0 +1,28 @@
+@page "/members/register"
+@model Oakhaven.Hosting.Pages.MemberRegistrationModel
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create a member account · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/">Website</a></header>
+<main class="settings">
+@if (Model.Sent)
+{
+    <h1>Check your email</h1>
+    <p>If this address is eligible, we'll send a verification link. Open it within one hour to choose your password.</p>
+    <p>Already registered? Sign in below. To request another link, wait one minute and <a href="/members/register">try again</a>.</p>
+}
+else
+{
+    <h1>Create a member account</h1>
+    <p>Verify your email address to join the member hub.</p>
+    @if (Model.Invalid) { <p role="alert">Enter a valid email address.</p> }
+    <form method="post">
+        <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        <button class="primary">Send verification link</button>
+    </form>
+}
+<p><a href="/members/login">Member sign in</a></p>
+</main></body></html>

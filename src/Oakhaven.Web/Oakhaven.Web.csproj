@@ -4,9 +4,8 @@
     <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Otp.NET" />
+    <ProjectReference Include="../Oakhaven.Hosting/Oakhaven.Hosting.csproj" />
     <ProjectReference Include="../Oakhaven.StarterKit/Oakhaven.StarterKit.csproj" />
-    <ProjectReference Include="../Oakhaven.AspNetCore/Oakhaven.AspNetCore.csproj" />
     <ProjectReference Include="../Oakhaven.TeamPlanner/Oakhaven.TeamPlanner.csproj" />
     <ProjectReference Include="../Oakhaven.Persistence.Sqlite/Oakhaven.Persistence.Sqlite.csproj" />
     <ProjectReference Include="../Oakhaven.Persistence.MySql/Oakhaven.Persistence.MySql.csproj" />

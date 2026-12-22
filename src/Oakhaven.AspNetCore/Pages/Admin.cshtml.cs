@@ -17,7 +17,6 @@ public sealed class AdminModel(
 
     public IReadOnlyList<CollectionRecord> Samples(string key) => records.List(key, 0, 100);
     public bool HasCollections => definitions.Collections.Any(c => User.CanManageCollection(c.Key));
-    public string SiteName => options.Value.SiteName;
     public PageInfo Current { get; private set; } = null!;
     public Document Doc { get; private set; } = null!;
     private IReadOnlyList<TreeEntry>? all;

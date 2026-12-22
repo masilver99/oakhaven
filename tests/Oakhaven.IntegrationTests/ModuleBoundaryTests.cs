@@ -2,6 +2,7 @@ using Oakhaven.AspNetCore;
 using Oakhaven.Authoring;
 using Oakhaven.Core;
 using Oakhaven.Delivery;
+using Oakhaven.Hosting;
 using Oakhaven.Persistence.EntityFrameworkCore;
 using Oakhaven.Persistence.Sqlite;
 using Oakhaven.Persistence.SqlServer;
@@ -43,6 +44,15 @@ public sealed class ModuleBoundaryTests
         string[] drivers = ["Sqlite", "SqlServer", "SqlClient", "Npgsql", "MySql"];
         Assert.DoesNotContain(shared, r => drivers.Any(d => r.Name!.Contains(d, StringComparison.OrdinalIgnoreCase)));
         Assert.DoesNotContain(shared.Concat(references), r => r.Name!.Contains("AspNetCore", StringComparison.Ordinal)
-            || r.Name == "Oakhaven.Web");
+            || r.Name is "Oakhaven.Web" or "Oakhaven.Hosting");
+    }
+
+    [Fact]
+    public void HostingLeavesTheDatabaseProviderAndSiteContentToTheSite()
+    {
+        string[] allowed = ["Oakhaven.Core", "Oakhaven.AspNetCore", "Oakhaven.Authoring", "Oakhaven.Delivery",
+            "Oakhaven.Persistence.EntityFrameworkCore"];
+        Assert.All(typeof(HostingRegistration).Assembly.GetReferencedAssemblies()
+            .Where(r => r.Name!.StartsWith("Oakhaven.", StringComparison.Ordinal)), r => Assert.Contains(r.Name, allowed));
     }
 }

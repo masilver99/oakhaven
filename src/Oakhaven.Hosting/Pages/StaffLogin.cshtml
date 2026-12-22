@@ -1,0 +1,44 @@
+@page "/admin/login"
+@model Oakhaven.Hosting.Pages.StaffLoginModel
+@if (Model.Ticket == null && Model.Codes == null)
+{
+    <partial name="_SignIn" model="@(new SignInView("Staff", Model.Failed, Model.OptionalMfa))" />
+    return;
+}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff sign in · Oakhaven</title>
+<link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/">Website</a></header>
+<main class="settings">
+@if (Model.Codes is { } codes)
+{
+    <h1>Save your backup codes</h1>
+    <p>Store these codes somewhere private, away from your phone. Each code works once. You won’t see them again.</p>
+    <ul>@foreach (var code in codes) { <li><code>@code</code></li> }</ul>
+    <a href="@Model.Destination">Continue to Oakhaven</a>
+}
+else if (Model.Ticket != null)
+{
+    <h1>@(Model.Setup == null ? "Verify your sign-in" : "Set up your authenticator")</h1>
+    @if (Model.Setup != null)
+    {
+        <p>In your authenticator app, add a time-based account named Oakhaven using this setup key.</p>
+        <code id="setup">@Model.Setup</code>
+        <p>Enter the six-digit code from the app to finish setup.</p>
+    }
+    @if (Model.Failed) { <p role="alert">Code rejected. Try a fresh code.</p> }
+    <form method="post" asp-page-handler="Verify">
+        <input type="hidden" name="ticket" value="@Model.Ticket">
+        <label>Authenticator @(Model.Setup == null ? "or backup " : "")code<input name="code" autocomplete="one-time-code" maxlength="24" required></label>
+        @if (Model.Setup == null)
+        {
+            <label><input type="checkbox" name="replace" value="true"> Use a backup code to replace my authenticator and backup codes</label>
+        }
+        <button class="primary">Verify</button>
+    </form>
+    <p>Expires in five minutes. <a href="/admin/login">Start again</a></p>
+}
+</main></body></html>

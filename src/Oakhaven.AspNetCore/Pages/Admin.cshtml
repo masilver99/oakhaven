@@ -1,7 +1,5 @@
 @page "/admin/{id:int?}"
 @model AdminModel
-@inject Oakhaven.AspNetCore.SettingsAccess SettingsAccess
-@inject Oakhaven.AspNetCore.AdminTools AdminTools
 @inject IMediaLibrary Media
 @using System.Text.Json
 @{
@@ -21,9 +19,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oakhaven · @doc.Title</title><link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css"><script src="/fields.js" defer></script><script src="/admin.js" defer></script><script src="/sections.js" defer></script><script src="/blocks.js" defer></script></head>
 <body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><strong>Content</strong>@if(Model.HasCollections){<a href="/admin/database">Database</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Settings) && (await SettingsAccess.AllowedAsync(User)).Count > 0){<a href="/admin/settings">Settings</a>}@if(User.CanManageMembers()){<a href="/admin/members">Members</a>}@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/staff">Staff</a>}@foreach(var tool in await AdminTools.AllowedAsync(User)){<a href="@tool.Path">@tool.Label</a>}<a href="/admin/media">Media</a>@if(User.CanManageRedirects()){<a href="/admin/redirects">Redirects</a>}<a href="/admin/trash">Trash</a><small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form><a href="/" target="_blank">@Model.SiteName ↗</a></header>
-<div class="shell">
-<aside><div class="label">Content tree</div>@if(User.CanPublish()){<p class="drag-hint" aria-live="polite" hidden></p>}
+<partial name="_AdminHeader" model='"/admin"' />
+<div class="shell tree-shell">
+<aside id="content-tree"><div class="tree-head"><div class="label">Content tree</div><button type="button" id="tree-toggle" aria-controls="tree-rows" aria-expanded="true" aria-label="Collapse content tree" title="Collapse content tree">«</button></div>
+<div id="tree-rows">@if(User.CanPublish()){<p class="drag-hint" aria-live="polite" hidden></p>}
 @foreach(var (row, depth) in Model.Branches()){
 var canAddChild = Model.ChildTypes(row.Page).Any();
 var parentRow = row.Page.ParentId is int parentId ? Model.Tree.FirstOrDefault(t => t.Page.Id == parentId) : null;
@@ -31,7 +30,7 @@ var canAddSibling = parentRow != null && Model.ChildTypes(parentRow.Page).Any();
 var canTrash = row.Page.ParentId != null && User.CanPublish();
 var canDrag = row.Page.ParentId != null && User.CanPublish();
 var hasChanges = row.Page.Draft != row.Page.Published;
-<div class="tree-row @(depth > 0 ? "child" : "")" style="--depth:@depth" data-id="@row.Page.Id" data-parent="@row.Page.ParentId"
+<div class="tree-row @(depth > 0 ? $"child depth-{Math.Min(depth, 10)}" : "")" data-id="@row.Page.Id" data-parent="@row.Page.ParentId"
  data-type="@row.Page.Type" data-path="@row.Page.Path" data-version="@row.Page.Draft" data-title="@row.Title" data-routed="@(row.Page.Path != null ? "yes" : "no")"
  data-published="@(row.Page.Published != null ? "yes" : "no")" data-types="@string.Join(" ", Model.ChildTypes(row.Page))"
  draggable="@(canDrag ? "true" : "false")">
@@ -43,8 +42,8 @@ var hasChanges = row.Page.Draft != row.Page.Published;
 <summary aria-label="Actions for @row.Title" title="Actions">☰</summary>
 <div class="menu" role="menu">
 <a role="menuitem" href="/admin/@row.Page.Id">Edit</a>
-@if(canAddChild){<button type="button" role="menuitem" data-add-parent="@row.Page.Id">Add child page</button>}
-@if(canAddSibling){<button type="button" role="menuitem" data-add-parent="@parentRow!.Page.Id">Add sibling page</button>}
+@if(canAddChild){<button type="button" role="menuitem" data-add-parent="@row.Page.Id">Add child…</button>}
+@if(canAddSibling){<button type="button" role="menuitem" data-add-parent="@parentRow!.Page.Id">Add sibling…</button>}
 @if(row.Page.ParentId != null){<form method="post" action="/admin/@row.Page.Id?handler=Duplicate" asp-antiforgery="true"><button role="menuitem">Duplicate</button></form>}
 @if(canDrag){<a role="menuitem" href="/admin/@row.Page.Id#move">Move to…</a>}
 @if(User.CanPublish() && hasChanges){<form method="post" action="/admin/@row.Page.Id?handler=Publish" asp-antiforgery="true"><input type="hidden" name="version" value="@row.Page.Draft"><button role="menuitem">@(row.Page.Published == null ? "Publish" : "Publish changes")</button></form>}
@@ -54,12 +53,8 @@ var hasChanges = row.Page.Draft != row.Page.Published;
 </div></details>
 </div>
 }
-<details class="create"><summary>＋ Add content</summary>
-<form method="post" asp-page-handler="Create">
-<label>Parent<select name="parent">@foreach(var row in Model.Tree){<option data-types="@string.Join(" ", Model.ChildTypes(row.Page))" value="@row.Page.Id" selected="@(n.Id==row.Page.Id)">@(row.Page.Path ?? row.Title)</option>}</select></label>
-<label>Type<select name="type">@foreach(var t in Model.ContentTypes){<option data-routed="@(t.View != null ? "yes" : "no")" value="@t.Key">@t.Label</option>}</select></label>
-<label>Name<input name="title" required maxlength="90"></label><label id="segment">URL segment<input name="slug" placeholder="match-day" required pattern="[a-z0-9]+(\-[a-z0-9]+)*"></label>
-<button>Create draft</button></form></details></aside>
+</div>
+<div id="tree-resize" role="separator" aria-orientation="vertical" aria-controls="content-tree" aria-label="Resize content tree" tabindex="0" title="Drag to resize · double-click to reset"></div></aside>
 <main><form method="post" id="editor" action="/admin/@n.Id" data-targets="@JsonSerializer.Serialize(targets)" data-catalog="@JsonSerializer.Serialize(Model.Catalog)" data-sources="@JsonSerializer.Serialize(sources)" asp-antiforgery="true">
 <input type="hidden" name="version" value="@Model.Expected">
 <div class="title"><div><h1>@doc.Title</h1><small>@(n.Path ?? "No public URL") &nbsp; · &nbsp; @Model.Schema.Label</small></div>
@@ -68,6 +63,7 @@ var hasChanges = row.Page.Draft != row.Page.Published;
 @if(Model.Error!=null){<div role="alert" data-panel-error="@Model.ErrorTab">@Model.Error</div>}
 <div class="tabs">
 @foreach(var tab in tabs){<button type="button" data-tab="@tab">@tab</button>}
+@if(routed){<button type="button" id="preview-toggle" aria-pressed="true">Hide preview</button>}
 <small id="state">@(n.Published==n.Draft?"Published":n.Published==null?"Draft only":"Draft changes") · v@(n.Draft)</small></div>
 <div class="work @(routed ? "" : "content-only")">
 <div class="edit">
@@ -84,7 +80,7 @@ var hasChanges = row.Page.Draft != row.Page.Published;
 <details class="group location" open="@Model.ConfirmAudience">
 <summary>Location <small>@(n.Path ?? "No public URL")</small></summary>
 <label>Parent<select name="moveParent">@foreach(var target in Model.MoveTargets()){<option value="@target.Page.Id" selected="@(target.Page.Id==(Model.RequestedParent ?? n.ParentId))">@(target.Page.Path ?? target.Title)</option>}</select></label>
-@if(routed){<label>URL segment<input name="moveSegment" value="@n.Path![(n.Path!.LastIndexOf('/') + 1)..]" pattern="[a-z0-9]+(\-[a-z0-9]+)*" maxlength="120"></label>
+@if(routed){<label>URL segment<input name="moveSegment" value="@n.Path![(n.Path!.LastIndexOf('/') + 1)..]" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="120"></label>
 <p>The page and its descendants move together. Old addresses redirect permanently to the new ones. Links chosen in the editor follow the page automatically.</p>}
 @if(Model.ConfirmAudience){<label class="choice"><input type="checkbox" name="confirmAudience" value="true"> Confirm audience change</label>}
 <button formaction="/admin/@n.Id?handler=Move" formnovalidate data-confirm="Move this @(routed ? "page and its descendants" : "content")? Published addresses change immediately.">Move</button>
@@ -188,6 +184,12 @@ else{<p>The rule takes effect when the page is published. Save draft keeps it wi
 }
 </div></form></main></div>
 @if(Request.Query["notice"].Count>0){<output>@Request.Query["notice"]</output>}
+<dialog class="create" aria-labelledby="create-title"><h2 id="create-title">Add content</h2>
+<form method="post" asp-page-handler="Create">
+<label>Parent<select name="parent">@foreach(var row in Model.Tree){<option data-types="@string.Join(" ", Model.ChildTypes(row.Page))" value="@row.Page.Id" selected="@(n.Id==row.Page.Id)">@(row.Page.Path ?? row.Title)</option>}</select></label>
+<label>Type<select name="type">@foreach(var t in Model.ContentTypes){<option data-routed="@(t.View != null ? "yes" : "no")" value="@t.Key">@t.Label</option>}</select></label>
+<label>Name<input name="title" required maxlength="90"></label><label id="segment">URL segment<input name="slug" placeholder="match-day" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
+<div class="actions"><button class="primary">Create draft</button><button type="button" class="cancel">Cancel</button></div></form></dialog>
 <dialog id="image-picker" aria-label="Choose image"><div class="tools"><h2>Choose image</h2><button type="button">Close</button></div></dialog>
 <script src="/image-picker.js" defer></script>
 </body></html>

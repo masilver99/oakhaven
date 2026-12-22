@@ -31,13 +31,14 @@ public static class OakhavenRegistration
     }
 
     /// <summary>
-    /// Maps module endpoints such as app APIs, and the image crop stylesheet. Call after routing and authorization
+    /// Maps module endpoints such as app APIs, the image crop stylesheet and admin search. Call after routing and authorization
     /// middleware.
     /// </summary>
     public static Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapOakhavenModules(
         this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes)
     {
         MediaCrops.Map(routes);
+        AdminSearch.Map(routes);
         foreach (var module in routes.ServiceProvider.GetServices<IOakhavenModule>())
             module.MapEndpoints(routes);
         return routes;
@@ -65,6 +66,11 @@ public static class OakhavenRegistration
         services.AddAuthorization(AddAccessPolicies);
         services.AddScoped<SettingsAccess>();
         services.AddScoped<AdminTools>();
+        services.AddScoped<AdminNavigation>();
+        services.AddScoped<AdminSearch>();
+        services.AddScoped<IAdminSearchSource, NavigationSearch>();
+        services.AddScoped<IAdminSearchSource, ContentSearch>();
+        services.AddScoped<IAdminSearchSource, SettingsSearch>();
         services.AddScoped<MemberApps>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentMember, CurrentMember>();

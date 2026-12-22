@@ -112,14 +112,14 @@ The host creates the schema at startup. **Oakhaven is in alpha and does not upgr
 4. On Fixtures choose Layout, select custom and enter an announcement. Publish and open [Visiting supporters](http://127.0.0.1:5188/fixtures/visiting). It inherits Fixtures' announcement. Home still has its own. Try hidden on the child.
 5. Add a page under Home. Choose Content page or Fixture. Its address returns 404 until it has been published. The sample navigation includes the root and published direct children. Deeper pages have their own URLs.
 
-6. Choose **Add content**, select **Shared notice** and enter a name. The URL field disappears. Enter a message and publish the notice. It stays in the editor tree without joining navigation. A site component can read its published fields through `IPublishedContent.Get(id, "notice")`. The notice appears only where you place a widget that references it.
+6. Open the **☰** menu beside Home in the content tree, choose **Add child…** and select **Shared notice** and enter a name. The URL field disappears. Enter a message and publish the notice. It stays in the editor tree without joining navigation. A site component can read its published fields through `IPublishedContent.Get(id, "notice")`. The notice appears only where you place a widget that references it.
 7. Open Fixtures → **Layout**. Under **Beside content**, add a **Content panel**, then add **Text** and **Shared notice** widgets. Select your published notice. Move a widget up, save the draft and compare Draft with Published. Publish the page and open it on a narrow screen to see the panel below the body.
 8. Try **Card grid** below the body or an **Announcement strip** above it. Sections can repeat and have their own order and editor label. New sections default to **This page and descendants**. Existing sections keep their original page-only behavior.
 9. Publish a section on Home, then open Fixtures → **Layout**. Choose **Customize** and edit the text. Leave **This page only** selected. **Publish layout** updates Fixtures while Visiting supporters still follows Home. Change the scope to the branch and check the affected URLs before confirming. **Restore inheritance** discards the override.
 10. On Visiting supporters, **Hide** an inherited section, then **Restore** it. Save or publish to persist the choice. The separate announcement setting keeps its existing inheritance rules.
 11. On Fixtures, open **Tickets** and choose **On sale**. Set a starting price and enter zero remaining tickets. Try a price with three decimal places to see the validation message. Use **Related link** on the page and inside a Text widget. Give each a different destination and check both in Draft.
 
-12. Choose **Add content → Shared links**. Add a row with a label and a published page or external destination. Add sublinks, reorder rows and publish. On a page or Text widget, choose the list under **Navigation → Shared links**. You can also add local rows there. Save a draft edit to the shared list and check that the page still shows its published links.
+12. Open the **☰** menu beside Home, choose **Add child…** and select **Shared links**. Add a row with a label and a published page or external destination. Add sublinks, reorder rows and publish. On a page or Text widget, choose the list under **Navigation → Shared links**. You can also add local rows there. Save a draft edit to the shared list and check that the page still shows its published links.
 
 13. Open **Settings → Club identity**. Enable **Override Club name**, enter a name and save. Refresh the public site. Clear the override to follow the deployment default again. Review a prior version under **Revision history** and save it to restore its overrides.
 
@@ -140,6 +140,7 @@ The host creates the schema at startup. **Oakhaven is in alpha and does not upgr
 - [Authoring](src/Oakhaven.Authoring) handles editing and publication. Each save appends a revision. Stale writes return HTTP 409. [Delivery](src/Oakhaven.Delivery) resolves published pages, navigation and inherited announcements.
 - [EF Core persistence](src/Oakhaven.Persistence.EntityFrameworkCore) owns the model and transactions. SQLite, SQL Server, PostgreSQL and MySQL each have their own provider project, migrations and model snapshot.
 - The [Razor library](src/Oakhaven.AspNetCore) contains the admin editor and public route handler. The host supplies [the website template](src/Oakhaven.Web/Pages/Shared/_Website.cshtml) for preview and published pages.
+- [Hosting](src/Oakhaven.Hosting) contains staff and member sign-in, invitations, recovery, account mail, backup and startup. Every site shares it.
 
 ## Verify
 
@@ -152,7 +153,7 @@ python tests/smoke.py
 python tests/package_check.py
 ```
 
-The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The package check packs every library with a unique version, builds a separate site from those packages alone and checks that it serves pages and keeps the editor closed to anonymous visitors. It needs nuget.org access for third-party packages. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
+The .NET tests cover application rules, assembly dependencies and temporary SQLite databases. The package check packs every library with a unique version, builds two separate sites from those packages alone and checks that they serve pages, sign staff in and keep the editor closed to anonymous visitors. It needs nuget.org access for third-party packages. The Python smoke check publishes the host to a temporary directory, uses an isolated port and database, restarts the host and removes only its own test data.
 
 For the complete four-engine check, provision disposable test servers and run `python tests/verify.py`. See [provider configuration and test templates](docs/Architecture.md#provider-configuration-and-trials). Unconfigured server tests are explicitly skipped in a regular `dotnet test` run.
 

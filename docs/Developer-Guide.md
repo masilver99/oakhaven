@@ -69,9 +69,75 @@ A site outside this repository references the Oakhaven packages instead of the p
 dotnet pack Oakhaven.slnx -c Release -o artifacts/packages
 ```
 
-This writes a `.nupkg` and a `.snupkg` symbol package for each library into the ignored `artifacts/packages` folder. Set `-p:Version=0.1.0-alpha.2` to stamp another release; the default comes from [Directory.Build.props](../Directory.Build.props). The Portside host and the test projects are never packed. In the site, add a `NuGet.config` with that folder as a package source, then reference `Oakhaven.AspNetCore`, one persistence provider and any optional modules such as `Oakhaven.StarterKit`. Razor views compile into the assemblies. The editor's CSS, scripts and icons arrive as static web assets served from `/`, so call `builder.WebHost.UseStaticWebAssets()` when running outside a published build.
+This writes a `.nupkg` and a `.snupkg` symbol package for each library into the ignored `artifacts/packages` folder. Set `-p:Version=0.1.0-alpha.2` to stamp another release; the default comes from [Directory.Build.props](../Directory.Build.props). The Portside host and the test projects are never packed. In the site, add a `NuGet.config` with that folder as a package source, then reference `Oakhaven.Hosting`, one persistence provider and any optional modules such as `Oakhaven.StarterKit`. Razor views compile into the assemblies. The editor's CSS, scripts and icons arrive as static web assets served from `/`.
 
-NuGet caches a package by ID and version. If you repack the same version, a site keeps restoring the old copy until you clear it with `dotnet nuget locals global-packages --clear` or raise the version. A site supplies its own sign-in, `IMediaFiles`, `MediaRenditions`, account mail and `/Pages/Shared/_Website.cshtml`. Use Portside's [Program.cs](../src/Oakhaven.Web/Program.cs) as the reference until those move into a host package. [package_check.py](../tests/package_check.py) builds a minimal site this way and checks that its pages, assets and protected editor respond.
+NuGet caches a package by ID and version. If you repack the same version, a site keeps restoring the old copy until you clear it with `dotnet nuget locals global-packages --clear` or raise the version. [package_check.py](../tests/package_check.py) builds two sites from the packages, with and without `Oakhaven.Hosting`, and checks their pages, assets, sign-in and protected editor.
+
+### Host a site
+
+`Oakhaven.Hosting` supplies staff and member sign-in, invitations, password recovery, account mail, media storage, backup and the request pipeline. A complete `Program.cs`:
+
+```csharp
+using Oakhaven.AspNetCore;
+using Oakhaven.Hosting;
+using Oakhaven.Persistence.Sqlite;
+
+if (SiteCommand.Parse(args) is not { } command) return;
+var builder = WebApplication.CreateBuilder(command.HostArguments);
+var data = Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+builder.AddOakhavenHosting(data);
+builder.Services.AddOakhaven(MySite.Register);
+builder.Services.Configure<AdminOptions>(admin => admin.SiteName = "My site");
+builder.Services.AddOakhavenSqlite(Path.Combine(data, "site.db"));
+
+var app = builder.Build();
+if (!await app.InitializeOakhavenAsync(command, MySite.SeedPages)) return;
+app.UseOakhavenHosting();
+app.MapOakhavenModules();
+app.MapRazorPages();
+app.Run();
+```
+
+The site adds `/Pages/Shared/_Website.cshtml` and `/site.css`. It can override `_MemberHub`, `_Search` and `_AccessDenied` with partials of the same name in its own `Pages/Shared`. To replace media storage or mail delivery, register another `IMediaFiles` or `IAccountMail` after `AddOakhavenHosting`.
+
+| Command | Result |
+| --- | --- |
+| `--create-staff <email>`, `--create-member <email>` | Reads a password and creates an account. Staff only works before the first administrator exists. |
+| `--suspend-staff <email>`, `--suspend-member <email>` | Suspends an account and ends its sessions. |
+| `--backup <new.zip>`, `--restore <backup.zip>` | See [backup and restore](Architecture.md#backup-and-restore). |
+| `--manifest`, `--check-manifest <previous.json>` | See [checking definition changes](#check-an-upgrade). |
+
+Settings are read from configuration: `Oakhaven:PublicUrl`, `Oakhaven:Port`, `Oakhaven:Smtp` and `Oakhaven:OptionalStaffMfa`. Set `PublicUrl` and `Smtp` on any site that is not local. Without them, account links use `127.0.0.1` and mail is written to the data folder. The package does not limit who can connect. Portside adds its own loopback check. Behind a reverse proxy, call `UseForwardedHeaders` with the proxy's address before `UseOakhavenHosting`, so cookies are marked Secure.
+
+### Build against the source
+
+To change Oakhaven while building a site, check both repositories out side by side and let the site use project references when the source is there. Put this in the site's `Directory.Build.props`:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <OakhavenRoot Condition="'$(OakhavenRoot)' == ''">$(MSBuildThisFileDirectory)../Oakhaven/</OakhavenRoot>
+    <OakhavenVersion Condition="'$(OakhavenVersion)' == ''">0.1.0-alpha.2</OakhavenVersion>
+    <UseOakhavenSource Condition="'$(UseOakhavenSource)' == '' and Exists('$(OakhavenRoot)Oakhaven.slnx')">true</UseOakhavenSource>
+  </PropertyGroup>
+</Project>
+```
+
+And this in its project file:
+
+```xml
+<ItemGroup>
+  <Oakhaven Include="Oakhaven.Hosting;Oakhaven.Persistence.Sqlite;Oakhaven.StarterKit" />
+</ItemGroup>
+<ItemGroup Condition="'$(UseOakhavenSource)' == 'true'">
+  <ProjectReference Include="@(Oakhaven->'$(OakhavenRoot)src/%(Identity)/%(Identity).csproj')" />
+</ItemGroup>
+<ItemGroup Condition="'$(UseOakhavenSource)' != 'true'">
+  <PackageReference Include="@(Oakhaven)" Version="[$(OakhavenVersion)]" />
+</ItemGroup>
+```
+
+Build with `-p:UseOakhavenSource=false` to check the site against the packages.
 
 ## Registration reference
 
@@ -135,7 +201,7 @@ A module can own a complete member application below a reserved route. [Team Pla
 - **Policies.** `options.AddMemberGroupPolicy(name, groups)` binds a policy to the member scheme. Put `[Authorize(Policy = ...)]` on each page model. Add a resource requirement and handler when a group grant alone is too broad, and call `IAuthorizationService.AuthorizeAsync(User, resource, policy)` before returning data. Return 404 for another team's resource.
 - **Endpoints.** Override `IOakhavenModule.MapEndpoints` to map an API with `MapGroup(...).RequireAuthorization(policy)`. Paths containing `/api/` answer 401 or 403 rather than redirecting.
 - **Current member.** Inject `ICurrentMember`, or call `HttpContext.GetMemberAsync()`, to read the member ID, email and current groups. `HttpContext.DecideAsync(AccessRequirement)` applies a page audience.
-- **Shortcuts and tools.** `services.AddMemberApp(label, path, policy, isEnabled)` lists the app in the member hub when it is enabled and the policy passes. `services.AddAdminTool(label, path, policy)` adds a staff header link under `/admin/`. The page must enforce the same policy.
+- **Shortcuts and tools.** `services.AddMemberApp(label, path, policy, isEnabled)` lists the app in the member hub when it is enabled and the policy passes. `services.AddAdminTool(label, path, policy)` adds a staff header link under `/admin/` and lists the tool in admin search. The page must enforce the same policy. Render the shared header with `<partial name="_AdminHeader" model='"/admin/your-tool"' />`.
 - **Enablement.** Register a settings group with an enabled switch and return 404 from every route while it is off, after the policy runs. Keep the data.
 - **Persistence.** Resolve `ModuleDatabase` and call `Configure(options, new ModuleMigrations(assembly, "__YourHistory"))`. Ship one context subclass and migration set for each provider in `ModuleDatabase.Provider` (`Sqlite`, `SqlServer`, `Postgres`, `MySql`). Register an `IModuleSchema` so startup migrates it. Generate migrations with `dotnet ef migrations add Name --context SqliteYourDb --output-dir Migrations/Sqlite --project <module> --startup-project <module>`, then repeat for each provider.
 

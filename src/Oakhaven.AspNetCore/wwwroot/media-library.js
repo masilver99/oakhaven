@@ -107,3 +107,15 @@ for (const field of document.querySelectorAll('[list=tag-names]')) {
 
 // After clearing a copy the page returns to #copies, so show the panel that was being used.
 if (location.hash === '#copies') document.getElementById('copies')?.setAttribute('open', '');
+
+// Admin search's "Upload files" opens the upload form.
+function revealUpload() {
+    const upload = document.querySelector('.add-file');
+    if (location.hash !== '#upload' || !upload) return;
+    upload.open = true;
+    upload.scrollIntoView({block: 'nearest'});
+    upload.querySelector('input[type=file]')?.focus();
+    history.replaceState(null, '', location.pathname + location.search);
+}
+revealUpload();
+window.addEventListener('hashchange', revealUpload);

@@ -17,7 +17,6 @@ public sealed class DatabaseModel(PageDefinitions definitions, IRecordStore reco
     public int Number { get; private set; }
     public string Search { get; private set; } = "";
     private IReadOnlyList<TreeEntry>? tree;
-    public bool HasContent => Tree.Count > 0;
     private IReadOnlyList<TreeEntry> Tree => tree ??= User.AccessibleTree(content.Tree());
     public IEnumerable<object> Targets => Tree.Where(t => t.Page.Published != null)
         .Select(t => new { t.Page.Id, t.Page.Type, t.Page.Path, t.Title });
