@@ -65,7 +65,7 @@ Use a persistent top menu with **Content · Database · Media · People · Setti
 | Shared navigation (optional) | None | Ordered groups of labels, links and optional child groups |
 | Folder, if a project defines one | None | Organization and allowed children |
 
-Call the workspace **Content**, the left panel **Content tree** and the creation action **Add content**. Use specific labels like **Publish page**, **Publish content** and **Add link** where the type is known. “Node” is useful in code for a position in the tree. Keep database records in their collections unless a developer explicitly defines a tree representation.
+Call the workspace **Content**, the left panel **Content tree** and the creation dialog **Add content**. It opens from a row menu in the tree, through **Add child…** or **Add sibling…**. Use specific labels like **Publish page**, **Publish content** and **Add link** where the type is known. “Node” is useful in code for a position in the tree. Keep database records in their collections unless a developer explicitly defines a tree representation.
 
 #### Navigation as composed content
 
@@ -85,7 +85,7 @@ For permission-aware delivery, check access to the source and each internal dest
 
 **Try it.** Open **Content → Players → Layout → Add section**. Choose **Announcement**, call it “Weekend update” and keep **This page and descendants**. Move it above the club header. Open **Player profile → Layout** to see **From Players**. The announcement appears in Draft. Compare **Page only** to see the profile without the unpublished parent change. Return to Players and choose **Publish layout**. The confirmation lists Player profile. News and Visit us keep their current layouts.
 
-**Try a new branch.** Select Our club, then **Add content → Page**. The demo lists published parents whose content definitions permit a page child. Create “Academy” under Our club and publish it. Customize the navigation bar on Our club and change the Site identity. Publishing that layout also changes Academy. Its sidebar and footer continue to follow Home. The new page inherits the access restrictions of Our club.
+**Try a new branch.** Open the **☰** menu beside Our club, choose **Add child…** and select **Page**. The demo lists published parents whose content definitions permit a page child. Create “Academy” under Our club and publish it. Customize the navigation bar on Our club and change the Site identity. Publishing that layout also changes Academy. Its sidebar and footer continue to follow Home. The new page inherits the access restrictions of Our club.
 
 #### What travels down the tree?
 

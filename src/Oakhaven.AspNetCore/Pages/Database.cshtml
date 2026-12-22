@@ -9,7 +9,7 @@
 <link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
 @if(Model.Record != null){<script src="/fields.js" defer></script>}
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven">@if(Model.HasContent){<a href="/admin">Content</a>}<strong>Database</strong><form method="post" asp-page="/StaffLogout"><button>Sign out</button></form></header>
+<partial name="_AdminHeader" model='"/admin/database"' />
 <div class="shell"><aside><div class="label">Collections</div>
 @foreach(var group in Model.Collections){
 <a class="node @(group == schema ? "selected" : "")" asp-page="/Database" asp-route-key="@group.Key">@group.Label</a>

@@ -233,6 +233,12 @@ The editor's **Access** tab shows the inherited audience, the audience after pub
 
 A query needs 2 to 100 characters and at most six terms. Every term must match, ignoring case. Pages match the title, text, textarea and rich text fields, and the same fields in body blocks. Records match by name in the database with `upper()`, which folds only ASCII on SQLite. Title matches rank first. The page scan loads every published routed page on each search. That suits club-sized sites. Replace `ISiteSearch` with an indexed implementation before a site grows to thousands of pages. Hosts style results by overriding `Pages/Shared/_Search.cshtml`.
 
+### Admin search
+
+**Ctrl+K**, **⌘K** or the header's search button opens a dialog on every backoffice screen. The shared [_AdminHeader](../src/Oakhaven.AspNetCore/Pages/Shared/_AdminHeader.cshtml) partial draws the header and the dialog. Its model is the current section's path. [AdminNavigation](../src/Oakhaven.AspNetCore/AdminNavigation.cs) supplies both the header links and the **Go to** results, so they apply the same permissions.
+
+`GET /admin/api/search?q=` requires the `Staff` policy and is mapped by `MapOakhavenModules`. It queries each [IAdminSearchSource](../src/Oakhaven.AspNetCore/AdminSearch.cs) in turn and returns up to five results per group with the group's total. Sources filter by the current staff permissions and scope. Page search covers draft titles, paths and types, not body text. Settings search covers names and hints. Setting values are never searched or returned. The [feature plan](./Admin-Search-Plan.md) lists the sources still to come.
+
 ### Team Planner module
 
 [TeamPlannerModule](../src/Oakhaven.TeamPlanner/TeamPlannerModule.cs) is the first mounted member app. It registers the `coaches` group, reserves `/members/planner` and adds a **Team Planner** settings group whose `enabled` switch defaults to on. It also adds a staff admin tool at `/admin/planner` and a member-hub shortcut. The module receives the configured store through [ModuleDatabase](../src/Oakhaven.Persistence.EntityFrameworkCore/ModuleDatabase.cs). It owns `PlannerDb`, with one subclass and migration set per provider and its own `__TeamPlannerMigrations` history table. `ISiteInitializer` migrates registered `IModuleSchema` instances after the CMS schema. Planner tables never appear in the Database workspace.

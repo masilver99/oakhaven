@@ -6,7 +6,7 @@
 <title>Redirects · Oakhaven</title>
 <link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><a href="/admin/trash">Trash</a></header>
+<partial name="_AdminHeader" model='"/admin/redirects"' />
 <main class="settings">
 <h1>Redirects</h1>
 <p>Each address permanently redirects to a page, keeping the rest of the path and the query string, so <code>/old-news/2024</code> follows <code>/old-news</code>. Moving a page adds one automatically. A live page always wins over a redirect at the same address. Redirects follow their page when it moves again.</p>

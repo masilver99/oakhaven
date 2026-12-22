@@ -214,6 +214,21 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "<svg" in http("/oak.svg") and "<svg" in http("/oakhaven.svg")
             assert "preview" in http("/admin.js")
             assert "header" in http("/site.css")
+            # Every admin screen carries the search dialog, and search finds screens, pages and setting names.
+            for screen in ["/admin", "/admin/media", "/admin/settings", "/admin/database", "/admin/trash", "/admin/redirects",
+                           "/admin/members", "/admin/staff", "/admin/audit", "/admin/planner"]:
+                assert http(screen).count('id="admin-search"') == 1, screen
+            assert 'id="admin-search"' not in http("/admin/media?Pick=true")
+            def found(query):
+                return {g["kind"]: g["hits"] for g in json.loads(http("/admin/api/search?" + urlencode(dict(q=query))))}
+            assert "/admin/audit" in [h["url"] for h in found("audit")["Go to"]]
+            assert any(h["url"] == "/admin/settings/club.identity#setting-tagline" for h in found("footer tagline")["Settings"])
+            assert any(h["detail"].startswith("/fixtures ") for h in found("/fixtures")["Pages and content"])
+            assert found("Community football") == {}
+            http("/admin/api/search?" + urlencode(dict(q="x"*101)), status=400)
+            saved_client, client = client, build_opener()
+            http("/admin/api/search?q=media", status=401)
+            client = saved_client
             values = {"__RequestVerificationToken":token(),"version":1,"field.title":"Fixtures",
                       "field.opponent":"Test United","field.stadium":"Park","field.date":"2027-04-01",
                       "bannerMode":"custom","banner":"Family day",

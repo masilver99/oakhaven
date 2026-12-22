@@ -9,6 +9,16 @@
   const list = root.querySelector('.block-list');
   const items = JSON.parse(input.value);
   const limit = 50;
+  // Collapsed blocks stay collapsed when the list redraws and after a save reloads the page.
+  const memory = 'collapsed-blocks:' + location.pathname;
+  let collapsed = new Set();
+  try { collapsed = new Set(JSON.parse(sessionStorage.getItem(memory)) ?? []); } catch { }
+
+  // Tells collapsed blocks of one type apart.
+  function excerpt(def, item) {
+    const field = def.Fields.find(f => f.Input === 'text' && item.Values[f.Key]?.trim());
+    return field ? item.Values[field.Key].trim() : '';
+  }
 
   function element(tag, parent, text = '', style = '') {
     const el = document.createElement(tag);
@@ -42,10 +52,18 @@
     if (!items.length) element('p', list, 'This page has no blocks yet. Add the first one below.', 'empty');
     items.forEach((item, index) => {
       const def = Widgets.find(w => w.Key === item.Type);
-      const box = element('div', list, '', 'widget-card block-card');
+      const box = element('details', list, '', 'widget-card block-card');
       box.id = item.Id;
       box.tabIndex = -1;
-      element('strong', box, def.Label);
+      box.open = !collapsed.has(item.Id);
+      const title = element('summary', box);
+      element('strong', title, def.Label);
+      const detail = element('small', title, excerpt(def, item));
+      box.addEventListener('toggle', () => {
+        detail.textContent = excerpt(def, item);
+        if (box.open) collapsed.delete(item.Id); else collapsed.add(item.Id);
+        try { sessionStorage.setItem(memory, JSON.stringify([...collapsed])); } catch { }
+      });
       const bar = element('div', box, '', 'section-actions');
       const move = offset => {
         items.splice(index, 1);

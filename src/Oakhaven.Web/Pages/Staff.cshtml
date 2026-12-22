@@ -7,9 +7,10 @@
 <title>Staff access · Oakhaven</title>
 <link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><a href="/admin/audit">Audit history</a></header>
+<partial name="_AdminHeader" model='"/admin/staff"' />
 <main class="settings staff-access">
 <h1>Staff access</h1>
+<p><a href="/admin/audit">Audit history</a></p>
 <p>Editors create drafts and preview content. Publishers can also publish content and change layouts. Administrators have full access, including staff and settings.</p>
 @if (Model.Error != null) { <p role="alert">@Model.Error</p> }
 <p>Each branch includes its descendants, including new items. Choose collections separately. Administrators require the whole site.</p>

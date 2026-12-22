@@ -7,7 +7,7 @@
 <title>Website members · Oakhaven</title>
 <link rel="icon" href="/oak.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css">
 </head><body>
-<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a>@if(User.HasClaim(StaffPermissions.Claim, StaffPermissions.Manage)){<a href="/admin/audit">Audit history</a>}</header>
+<partial name="_AdminHeader" model='"/admin/members"' />
 <main class="settings staff-access members">
 <h1>Website members</h1>
 <p>Website members sign in to the public site and its apps. Their accounts are separate from CMS staff and grant no editing rights. Group changes apply on the member’s next request. Suspension also ends their sessions.</p>

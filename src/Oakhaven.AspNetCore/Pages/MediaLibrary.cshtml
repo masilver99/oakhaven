@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/media-library.css">@Html.CmsCropStyles()
 <script src="/admin-confirm.js" defer></script><script src="/media-library.js" defer></script><script src="/media-batch.js" defer></script><script src="/media-convert.js" defer></script><script src="/media-focus.js" defer></script>
 </head><body>
-@if(!Model.Pick){<header><img class="wordmark" src="/oakhaven.svg" alt="Oakhaven"><a href="/admin">Content</a><strong>Media</strong></header>}
+@if(!Model.Pick){<partial name="_AdminHeader" model='"/admin/media"' />}
 <main class="media @(Model.Pick ? "picker" : "") @(Model.Selected != null && (Guid.TryParse(Request.Query["selected"], out _) || Model.ModelState.ContainsKey("id")) ? "inspect" : "")">
 @if(Model.Trash){
     <h1>Media Trash</h1>

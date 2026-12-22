@@ -38,6 +38,8 @@ public static class StaffPermissions
         foreach (var key in scope.Collections) identity.AddClaim(new Claim(Collection, key));
     }
 
+    internal static bool HasWholeSite(this ClaimsPrincipal user) => user.HasClaim(Site, "all");
+
     public static bool CanManageCollection(this ClaimsPrincipal user, string key) =>
         user.HasClaim(Site, "all") || user.HasClaim(Collection, key);
 
