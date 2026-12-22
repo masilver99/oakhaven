@@ -99,6 +99,21 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                     b.ToTable("StaffAccounts", (string)null);
                 });
 
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.AssetTag", b =>
+                {
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AssetId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("MediaAssetTags", (string)null);
+                });
+
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.DefinitionManifest", b =>
                 {
                     b.Property<int>("Id")
@@ -111,6 +126,39 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DefinitionManifests", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.FolderRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SiblingKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("SiblingKey")
+                        .IsUnique();
+
+                    b.ToTable("MediaFolders", (string)null);
                 });
 
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.GroupGrantRow", b =>
@@ -173,6 +221,17 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                     b.ToTable("StaffInvitations", (string)null);
                 });
 
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.MediaCleanup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MediaCleanup", (string)null);
+                });
+
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.MediaRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -191,18 +250,56 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("CameraMake")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("CameraModel")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("CameraText")
+                        .IsRequired()
+                        .HasMaxLength(640)
+                        .HasColumnType("character varying(640)");
+
+                    b.Property<string>("CaptureOffset")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)");
+
+                    b.Property<string>("Captured")
+                        .HasMaxLength(19)
+                        .HasColumnType("character varying(19)");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Conversion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("FocusX")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FocusY")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("uuid");
 
                     b.Property<int?>("Height")
                         .HasColumnType("integer");
@@ -210,13 +307,34 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                     b.Property<long>("Length")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("OriginalName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<bool>("Published")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long?>("TrashedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("TrashedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
@@ -227,7 +345,15 @@ namespace Oakhaven.Persistence.Postgres.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Captured");
+
                     b.HasIndex("CreatedAt");
+
+                    b.HasIndex("FolderId");
+
+                    b.HasIndex("SourceId");
+
+                    b.HasIndex("TrashedAt");
 
                     b.ToTable("MediaAssets", (string)null);
                 });
@@ -432,6 +558,55 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                     b.ToTable("StaffHistory", (string)null);
                 });
 
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.TagRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("MediaTags", (string)null);
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.AssetTag", b =>
+                {
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.MediaRow", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.TagRow", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.FolderRow", b =>
+                {
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.FolderRow", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.GroupGrantRow", b =>
                 {
                     b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.AccountRow<Oakhaven.Core.MemberAccount>", null)
@@ -439,6 +614,14 @@ namespace Oakhaven.Persistence.Postgres.Migrations
                         .HasForeignKey("MemberId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.MediaRow", b =>
+                {
+                    b.HasOne("Oakhaven.Persistence.EntityFrameworkCore.FolderRow", null)
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Oakhaven.Persistence.EntityFrameworkCore.Node", b =>

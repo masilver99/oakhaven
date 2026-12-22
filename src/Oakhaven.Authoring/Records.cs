@@ -12,7 +12,8 @@ public interface IRecordStore
     RecordChange Write(string key, CollectionRecord record, bool publish);
 }
 
-public sealed class RecordAuthoring(PageDefinitions definitions, IRecordStore store, IAuthoringStore pages)
+public sealed class RecordAuthoring(PageDefinitions definitions, IRecordStore store, IAuthoringStore pages,
+    IMediaLibrary? media = null)
 {
     public RecordChange Save(string key, CollectionRecord record, bool publish)
     {
@@ -25,7 +26,8 @@ public sealed class RecordAuthoring(PageDefinitions definitions, IRecordStore st
         if (record.Slug.Length > 120 || !Regex.IsMatch(record.Slug, @"\A[a-z0-9]+(-[a-z0-9]+)*\z"))
             return new(ChangeStatus.Invalid, record.Id, "Enter a lowercase URL segment using letters, digits and hyphens.");
         if (Field.FirstError(schema.Fields, record.Fields, publish, (id, type) =>
-            pages.Find(id) is { Published: not null } target && (type == null ? target.Path != null : target.Type == type))
+            pages.Find(id) is { Published: not null } target && (type == null ? target.Path != null : target.Type == type),
+            publish ? MediaFieldCheck.For(media) : null)
             is string error)
             return new(ChangeStatus.Invalid, record.Id, error);
         return store.Write(key, record, publish);

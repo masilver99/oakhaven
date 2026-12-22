@@ -126,13 +126,14 @@ public sealed record SectionCatalog(IReadOnlyList<SectionPosition> Positions,
         return true;
     }
 
-    public string? FieldError(Document document, bool publishing = false, Func<int, string?, bool>? available = null)
+    public string? FieldError(Document document, bool publishing = false, Func<int, string?, bool>? available = null,
+        Func<Guid, string?>? media = null)
     {
         foreach (var section in document.Sections ?? [])
         foreach (var item in section.Widgets)
         {
             var widget = Widget(item.Type);
-            if (Field.FirstError(widget.Fields, item.Values, publishing, available) is string error)
+            if (Field.FirstError(widget.Fields, item.Values, publishing, available, media) is string error)
                 return $"{section.Label} / {widget.Label} / {error}";
         }
         return null;

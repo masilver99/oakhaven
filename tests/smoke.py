@@ -392,6 +392,10 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             def writer_login():
                 return login("/admin/login", password, address=invitee)
             editor = writer_login()
+            http("/admin/media?Trash=true", status=403)
+            for operation in ("review", "trash", "restore"):
+                http("/admin/media?handler=Batch", dict(operation=operation, __RequestVerificationToken=token()), 403)
+            http("/admin/media?handler=Purge", dict(confirm="x", __RequestVerificationToken=token()), 403)
             http("/admin/audit", status=403)
             assert 'href="/admin/3"' in editor and 'href="/admin/1"' not in editor and '/admin/database' not in editor
             assert "/fixtures/visiting" in http("/admin/3")
@@ -687,13 +691,13 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "Member sign in" in http("/old-news") and "Member sign in" in http("/fixtures/archive")
             assert "/archive" not in http("/sitemap.xml")
             # Media: sniffed uploads, private drafts, audience-checked delivery and in-use protection.
-            def upload(name, payload, alt=""):
+            def upload(name, payload, alt="", handler="Upload"):
                 boundary = "oakhaven" + secrets.token_hex(8)
                 body = b"".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
                                 for key, value in (("__RequestVerificationToken", token()), ("alt", alt)))
                 body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
                          'Content-Type: image/png\r\n\r\n').encode() + payload + f"\r\n--{boundary}--\r\n".encode()
-                request = Request(url+"/admin/media?handler=Upload", body,
+                request = Request(url+"/admin/media?handler="+handler, body,
                                   {"Content-Type": "multipart/form-data; boundary="+boundary})
                 try:
                     with client.open(request, timeout=10) as resp:
@@ -713,7 +717,15 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             def make_png(width, height):
                 row = b"\x00" + bytes([200, 40, 40]) * (width // 2) + bytes([40, 40, 200]) * (width - width // 2)
                 return png_header(width, height) + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b"")
+            # Minimal TIFF EXIF with camera IFD, original capture time and explicit offset.
+            def exif_tag(tag, kind, count, value):
+                return struct.pack("<HHII", tag, kind, count, value)
+            metadata = (b"II" + struct.pack("<HIH", 42, 8, 3) + exif_tag(271, 2, 6, 50)
+                        + exif_tag(272, 2, 7, 56) + exif_tag(34665, 4, 1, 64) + bytes(4)
+                        + b"Canon\0EOS R6\0\0" + struct.pack("<H", 2) + exif_tag(36867, 2, 20, 94)
+                        + exif_tag(36881, 2, 7, 114) + bytes(4) + b"2026:11:02 12:55:22\0-05:00\0")
             png = make_png(700, 350)
+            png = png[:33] + chunk(b"eXIf", metadata) + png[33:]
             status, page = upload("evil.png", b"<svg onload=alert(1)><script>alert(1)</script></svg>")
             assert status == 422 and "Upload a JPEG" in page
             status, page = upload("broken.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 200)
@@ -722,6 +734,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert status == 422 and "50 megapixels" in page
             status, page = upload("Squad Photo.PNG", png, alt="The squad")
             assert status == 200 and "Uploaded as a draft" in page and "squad-photo.png" in page
+            assert "EOS R6" in page and "2026-11-02 12:55:22 -05:00" in page
             asset = re.search(r'name="id" value="([0-9a-f-]{36})"', page)[1]
             media_path = f"/media/{asset}/squad-photo.png"
             assert fetch(media_path)[0] == 404 and fetch(media_path+"?w=320")[0] == 404
@@ -733,20 +746,37 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             created = http("/admin?handler=Create", dict(parent=1, title="Gallery", slug="gallery", type="standard",
                                                         __RequestVerificationToken=token()))
             gallery = re.search('id="editor" action="(/admin/[0-9]+)"', created)[1]
-            assert "squad-photo.png (draft)" in created
+            assert "Choose image" in created and "squad-photo.png (draft)" in http("/admin/media?Pick=true")
             gallery_form = {"version":1, "field.title":"Gallery", "bannerMode":"inherit", "field.image":asset,
                             "operation":"publish", "__RequestVerificationToken":token()}
-            assert "media file chosen for Image" in http(gallery, gallery_form)
+            assert "Publish this media file first." in http(gallery, gallery_form)
             def media_update(version, **fields):
                 return http("/admin/media?handler=Update", dict(id=asset, version=version, alt="The squad",
                             __RequestVerificationToken=token(), **fields))
-            assert "Media saved" in media_update(1, published="true", accessMode="everyone")
+            folder_page = http("/admin/media?handler=Folder", dict(folderName="Team photos",
+                               __RequestVerificationToken=token()))
+            folder = re.search(r'name="folderId" value="([0-9a-f-]{36})"', folder_page)[1]
+            assert "Media saved" in media_update(1, published="true", accessMode="everyone",
+                                                 destination=folder, assetTags="Lineup, Team, lineup",
+                                                 title="Summer camp", description="Final training session")
+            picker = http("/admin/media?Pick=true&Filter.TagMode=All&Filter.Tags=lineup,team&Filter.Folder=" + folder)
+            assert "squad-photo.png" in picker and "Lineup, Team" in picker
+            assert "squad-photo.png" not in http("/admin/media?Pick=true&Filter.TagMode=Untagged")
+            assert "Only empty folders" in http("/admin/media?handler=DeleteFolder", dict(
+                folderId=folder, version=1, __RequestVerificationToken=token()), 422)
+            for term in ("summer", "TRAINING", "Squad Photo.PNG", "lineup"):
+                found = http("/admin/media?" + urlencode({"Filter.Search":term, "Filter.Shape":"Landscape",
+                                                          "Filter.MinWidth":700, "ViewMode":"Grid"}))
+                assert "squad-photo.png" in found and "Summer camp" in found and "Final training session" in found
+            assert "No files match" in http("/admin/media?Filter.MinWidth=701")
             assert "Page published" in http(gallery, gallery_form)
+            assert f'value="{asset}" selected' in http(gallery)
             staff_client, client = client, anonymous
             gallery_page = http("/gallery")
             assert f'src="{media_path}?w=640"' in gallery_page and 'alt="The squad"' in gallery_page
             assert f'srcset="{media_path}?w=320 320w, {media_path}?w=640 640w, {media_path} 700w"' in gallery_page
             assert 'width="700"' in gallery_page and 'height="350"' in gallery_page
+            assert 'class="oak-crop crop-header"' in gallery_page and 'href="/media/crops.css?v=' in gallery_page
             status, headers, content, _ = fetch(media_path)
             assert status == 200 and content == png and headers["Content-Type"] == "image/png"
             status, headers, content, _ = fetch(media_path+"?w=640")
@@ -772,6 +802,202 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert media_path not in http("/gallery")
             assert "/members/login" in fetch(media_path)[3] and "/members/login" in fetch(media_path+"?w=640")[3]
             client = staff_client
+            def batch(key, version, operation, **changes):
+                return json.loads(http("/admin/media?handler=Batch", dict(id=key, version=version, operation=operation,
+                                  __RequestVerificationToken=token(), **changes)))
+            assert not batch(asset, 3, "review")["saved"]
+            assert not batch(asset, 3, "trash")["saved"]
+            status, spare_page = upload("spare.png", png, alt="Original")
+            spare = re.search(r'name="id" value="([0-9a-f-]{36})"', spare_page)[1]
+            assert batch(spare, 1, "edit", titleMode="set", title="Spare image", addTags="Team",
+                         destination=folder, published="true")["saved"]
+            assert not batch(spare, 1, "trash")["saved"]
+            assert fetch(f"/media/{spare}/spare.png")[0] == 404
+            assert batch(spare, 2, "review")["saved"]
+            assert batch(spare, 2, "trash")["saved"]
+            assert fetch(f"/admin/media/{spare}/file")[0] == 404
+            assert fetch(f"/admin/media/{spare}/file?trash=true")[2] == png
+            assert "spare.png" not in http("/admin/media?Pick=true")
+            assert "Spare image" in http("/admin/media?Trash=true")
+            assert batch(spare, 3, "restore")["saved"]
+            assert "Original" in http(f"/admin/media?selected={spare}")
+            # Omitted fields keep their values; Clear, Remove tags and an explicit Unfiled destination change them.
+            assert batch(spare, 4, "edit", titleMode="clear", altMode="set", alt="Per file", removeTags="TEAM",
+                         destination="")["saved"]
+            inspected = http(f"/admin/media?selected={spare}")
+            assert "Per file" in inspected and 'value="Spare image"' not in inspected
+            assert "spare.png" not in http("/admin/media?Filter.Tags=Team")
+            assert "spare.png" not in http("/admin/media?Filter.Folder=" + folder)
+            assert not batch(spare, 5, "edit", titleMode="set", title="  ")["saved"]
+            assert batch(spare, 5, "trash")["saved"]
+            assert "no longer available" in batch(spare, 6, "edit", altMode="set", alt="x")["message"]
+            # Restore works without script, from the inspector's plain form, which must carry its antiforgery token.
+            restore_form = re.search(r'handler=Restore"[^>]*>(.*?)</form>', http(f"/admin/media?Trash=true&selected={spare}"), re.S)[1]
+            assert "__RequestVerificationToken" in restore_form
+            restore = dict(id=spare, version=6, __RequestVerificationToken=token())
+            assert "Restored as draft" in http("/admin/media?Trash=true&handler=Restore", restore)
+            http("/admin/media?Trash=true&handler=Restore", restore, 422)
+            assert batch(spare, 7, "trash")["saved"]
+            purge = dict(id=spare, version=7, confirm="spare.png", __RequestVerificationToken=token())
+            assert "File changed" in http("/admin/media?Trash=true&handler=Purge", purge, 422)
+            purge["version"] = 8
+            purge["confirm"] = "wrong"
+            http("/admin/media?Trash=true&handler=Purge", purge, 422)
+            purge["confirm"] = "spare.png"
+            http("/admin/media?Trash=true&handler=Purge", purge)
+            assert "Storage cleanup finished for 0 files" in http("/admin/media?Trash=true&handler=RetryCleanup",
+                                                                  dict(__RequestVerificationToken=token()))
+            # The multi-file queue answers in JSON for each file.
+            status, queued = upload("queued.png", png, handler="Queue")
+            assert status == 200 and json.loads(queued)["saved"], queued
+            status, refused = upload("queued.svg", b"<svg/>", handler="Queue")
+            assert status == 200 and not json.loads(refused)["saved"] and "Upload a JPEG" in json.loads(refused)["message"]
+            assert fetch(f"/admin/media/{spare}/file?trash=true")[0] == 404
+            assert not (root/"data"/"media"/spare.replace("-", "")).exists()
+            # WebP: a published, restricted PNG with transparency becomes a separate private draft.
+            def rgba_png(width, height):
+                row = b"\x00" + bytes([30, 140, 70, 255]) * (width // 2) + bytes([30, 140, 70, 0]) * (width - width // 2)
+                return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+                        + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+            crest_png = rgba_png(64, 32)
+            status, crest_page = upload("crest.png", crest_png, alt="Club crest")
+            crest = re.search(r'name="id" value="([0-9a-f-]{36})"', crest_page)[1]
+            source_page = http("/admin/media?handler=Update", dict(id=crest, version=1, alt="Club crest", published="true",
+                accessMode="groups", accessGroup="coaches", __RequestVerificationToken=token()))
+            audience = re.search(r"<p>Published · ([^<]+)</p>", source_page)[1]
+            assert "Convert to WebP" in source_page and 'value="lossless" checked="checked"' in source_page
+            assert "__RequestVerificationToken" in re.search(r'id="convert-form">(.*?)</form>', source_page, re.S)[1]
+            compared = json.loads(http("/admin/media?handler=WebPCompare", dict(id=crest, version=2, mode="lossless",
+                                       __RequestVerificationToken=token())))
+            assert compared["ok"] and compared["settings"].startswith("libwebp 1.6.0 · Lossless"), compared
+            status, headers, preview, _ = fetch("/admin/media?handler=WebPPreview&token=" + compared["token"])
+            assert status == 200 and preview[:4] == b"RIFF" and len(preview) == compared["bytes"]
+            assert fetch("/admin/media?handler=WebPPreview&token=" + "0" * 32)[0] == 404
+            assert not json.loads(http("/admin/media?handler=WebPCompare", dict(id=crest, version=1, mode="photo",
+                                       __RequestVerificationToken=token())))["ok"]
+            convert = dict(id=crest, version=2, mode="auto", token=compared["token"], __RequestVerificationToken=token())
+            draft_page = http("/admin/media?handler=Convert", convert)
+            assert "WebP draft created" in draft_page and "The original is unchanged" in draft_page and "Converted from" in draft_page
+            webp = re.search(r'name="id" value="([0-9a-f-]{36})"', draft_page)[1]
+            assert webp != crest and "crest.webp" in draft_page
+            assert re.search(r"<p>Draft · ([^<]+)</p>", draft_page)[1] == audience
+            assert "Already converted" in http("/admin/media?handler=Convert", convert)
+            assert "Already WebP" in http("/admin/media?handler=Convert", dict(id=webp, version=1, mode="auto",
+                __RequestVerificationToken=token()), 422)
+            webp_bytes = fetch(f"/admin/media/{webp}/file")[2]
+            # A lossless (VP8L) stream whose header marks alpha as used.
+            assert webp_bytes[12:16] == b"VP8L" and (int.from_bytes(webp_bytes[21:25], "little") >> 28) & 1
+            # The draft is an original in private storage, not a cached copy.
+            for cached in (root/"data"/"renditions").glob("*"): cached.unlink()
+            assert fetch(f"/admin/media/{webp}/file")[2] == webp_bytes
+            assert fetch(f"/admin/media/{asset}/file?w=320")[0] == 200
+            staff_client, client = client, anonymous
+            assert fetch(f"/media/{webp}/crest.webp")[0] == 404
+            client = staff_client
+            published_webp = http("/admin/media?handler=Update", dict(id=webp, version=1, alt="Club crest", published="true",
+                accessMode="groups", accessGroup="coaches", __RequestVerificationToken=token()))
+            assert "Media saved" in published_webp
+            client = anonymous
+            assert "/members/login" in fetch(f"/media/{webp}/crest.webp")[3]
+            client = staff_client
+            assert "crest.png" in http(f"/admin/media?selected={crest}") and f"/media/{crest}/crest.png" in http(f"/admin/media?selected={crest}")
+            assert "crest.webp" in http("/admin/media?Filter.Converted=true")
+            # Cached copies: status reads the disk without rendering; clearing one size keeps the rest and the original.
+            status, pitch_page = upload("pitch.png", make_png(1500, 750), alt="The pitch")
+            pitch = re.search(r'name="id" value="([0-9a-f-]{36})"', pitch_page)[1]
+            renditions = root/"data"/"renditions"
+            def copies_of(item):
+                return sorted(path.name.split("-")[1] for path in renditions.glob(item.replace("-", "") + "-*.webp"))
+            pitch_page = http(f"/admin/media?selected={pitch}")
+            assert "Cached copies · 0 of 3 cached" in pitch_page and pitch_page.count("On demand") == 3
+            assert "No 2048 px copy: the original is 1500 px wide" in pitch_page and copies_of(pitch) == []
+            for width in (320, 640):
+                assert fetch(f"/admin/media/{pitch}/file?w={width}")[0] == 200
+            pitch_page = http(f"/admin/media?selected={pitch}")
+            assert copies_of(pitch) == ["320.webp", "640.webp"] and "Cached copies · 2 of 3 cached" in pitch_page
+            clear_form = re.search(r'<form[^>]*handler=ClearCopy"[^>]*>(.*?)</form>', pitch_page, re.S)[1]
+            assert "__RequestVerificationToken" in clear_form and 'name="width" value="320"' in clear_form
+            assert "Clear all cached copies" in pitch_page
+            http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320), 400)
+            cleared = http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320, __RequestVerificationToken=token()))
+            assert "Cleared the 320 px copy" in cleared and "Cached copies · 1 of 3 cached" in cleared
+            assert copies_of(pitch) == ["640.webp"] and (root/"data"/"media"/pitch.replace("-", "")).exists()
+            assert "has no 2048 px copy" in http("/admin/media?handler=ClearCopy", dict(id=pitch, width=2048,
+                __RequestVerificationToken=token()), 422)
+            status, headers, content, _ = fetch(f"/admin/media/{pitch}/file?w=320")
+            assert status == 200 and content[:4] == b"RIFF" and copies_of(pitch) == ["320.webp", "640.webp"]
+            assert fetch(f"/admin/media/{pitch}/file")[2] == make_png(1500, 750)
+            cleared = http("/admin/media?handler=ClearCopies", dict(id=pitch, __RequestVerificationToken=token()))
+            assert "Cleared 2 cached copies" in cleared and copies_of(pitch) == []
+            assert "No copies were cached" in http("/admin/media?handler=ClearCopies", dict(id=pitch,
+                __RequestVerificationToken=token()))
+            assert "PDFs are always downloaded" not in cleared
+            # A trashed file's copies cannot be managed from the library.
+            assert "Moved to Media Trash" in http("/admin/media?handler=Delete", dict(id=pitch, version=1,
+                __RequestVerificationToken=token()))
+            http("/admin/media?handler=ClearCopies", dict(id=pitch, __RequestVerificationToken=token()), 404)
+            http("/admin/media?handler=ClearCopy", dict(id=pitch, width=320, __RequestVerificationToken=token()), 404)
+            # Focus point: crops are drawn by the browser, so moving the focus changes markup and never image bytes.
+            status, headers, crops_css, _ = fetch("/media/crops.css")
+            crops_css = crops_css.decode()
+            assert status == 200 and headers["Content-Type"].startswith("text/css") and headers["X-Content-Type-Options"] == "nosniff"
+            assert ".crop-card{aspect-ratio:1/1}" in crops_css and ".crop-header{aspect-ratio:3/1}" in crops_css
+            assert ".oak-fx-37{--oak-fx:37%}" in crops_css and ".oak-fy-100{--oak-fy:100%}" in crops_css
+            assert ".oak-fyt-5{--oak-fyt:.5%}" in crops_css and ".oak-fxh-7{--oak-fxh:.07%}" in crops_css
+            assert headers["Cache-Control"] == "no-cache" and headers["ETag"]
+            sheet_version = headers["ETag"].strip('"')
+            status, headers, _, _ = fetch("/media/crops.css?v=" + sheet_version)
+            assert status == 200 and "immutable" in headers["Cache-Control"]
+            harbor_png = make_png(1500, 750)
+            status, harbor_page = upload("harbor.png", harbor_png, alt="The harbor")
+            harbor = re.search(r'name="id" value="([0-9a-f-]{36})"', harbor_page)[1]
+            assert "Media saved" in http("/admin/media?handler=Update", dict(id=harbor, version=1, alt="The harbor",
+                published="true", accessMode="everyone", __RequestVerificationToken=token()))
+            focus_page = http(f"/admin/media?selected={harbor}")
+            assert "Focus point · center" in focus_page and "Player card · 1:1" in focus_page and "Page header · 3:1" in focus_page
+            assert "__RequestVerificationToken" in re.search(r'id="focus-form">(.*?)</form>', focus_page, re.S)[1]
+            created = http("/admin?handler=Create", dict(parent=1, title="Harbor", slug="harbor", type="standard",
+                                                        __RequestVerificationToken=token()))
+            harbor_editor = re.search('id="editor" action="(/admin/[0-9]+)"', created)[1]
+            assert "Page published" in http(harbor_editor, {"version":1, "field.title":"Harbor", "bannerMode":"inherit",
+                "field.image":harbor, "operation":"publish", "__RequestVerificationToken":token()})
+            def harbor_image():
+                global client
+                staff, client = client, anonymous
+                try:
+                    return re.search(r'<img [^>]*/media/' + harbor + r'[^>]*>', http("/harbor"))[0]
+                finally:
+                    client = staff
+            image = harbor_image()
+            # The attributes keep the original's proportions; the stylesheet's 3:1 rule shapes the box. Centered: no position classes.
+            assert 'class="oak-crop crop-header"' in image and 'width="1500"' in image and 'height="750"' in image, image
+            assert 'sizes="88vw"' in image
+            original = fetch(f"/admin/media/{harbor}/file")[2]
+            copies_before = copies_of(harbor)
+            refused = http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX=120,
+                focusY=20, __RequestVerificationToken=token()), 422)
+            # The typed values stay in the form so the editor can correct them.
+            assert "Enter the focus point" in refused and 'name="focusX" min="0" max="100" step="0.01" value="120"' in refused
+            assert "Enter the focus point" in http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX="40,5",
+                focusY=20, __RequestVerificationToken=token()), 422)
+            http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX=40, focusY=20), 400)
+            saved = http("/admin/media?handler=Focus", dict(id=harbor, version=2, focusX=40, focusY=20,
+                __RequestVerificationToken=token()))
+            assert "Focus saved" in saved and "Focus point · 40% across, 20% down" in saved
+            # 20% down is 150 px; a 500 px band centered there would start above the top, so it clamps to 0%.
+            image = harbor_image()
+            assert 'class="oak-crop crop-header oak-fx-50 oak-fy-0"' in image, image
+            assert "changed since you opened it" in http("/admin/media?handler=Focus", dict(id=harbor, version=2,
+                focusX=40, focusY=90, __RequestVerificationToken=token()), 422)
+            saved = http("/admin/media?handler=Focus", dict(id=harbor, version=3, focusX=40, focusY=60,
+                __RequestVerificationToken=token()))
+            # 60% down is 450 px; the band from 200 to 700 px sits 200 of the 250 spare pixels down: 80%.
+            assert 'class="oak-crop crop-header oak-fx-50 oak-fy-80"' in harbor_image()
+            assert fetch(f"/admin/media/{harbor}/file")[2] == original and copies_of(harbor) == copies_before
+            reset = http("/admin/media?handler=Focus", dict(id=harbor, version=4, reset="true",
+                __RequestVerificationToken=token()))
+            assert "Focus reset to center" in reset and "Focus point · center" in reset
+            assert 'class="oak-crop crop-header"' in harbor_image()
             # Redirects: added by hand, checked against pages and removed; then permanent deletion from Trash.
             assert 'href="/admin/redirects"' in http("/admin")
             redirects = http("/admin/redirects")
@@ -830,6 +1056,7 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert again.returncode == 1 and "empty database" in again.stderr
             assert sorted(p.name for p in (root/"restored"/"keys").iterdir()) == sorted(p.name for p in (root/"data"/"keys").iterdir())
             assert (root/"restored"/"media"/asset.replace("-", "")).read_bytes() == png
+            assert (root/"restored"/"media"/webp.replace("-", "")).read_bytes() == webp_bytes
             assert any((root/"data"/"renditions").iterdir()) and not (root/"restored"/"renditions").exists()
             client = build_opener(HTTPCookieProcessor(CookieJar()))
             with host():
@@ -845,7 +1072,8 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
                 # Resized copies are a cache, so the backup leaves them out and the restored site makes them again.
                 status, headers, content, _ = fetch(f"/admin/media/{asset}/file?w=640")
                 assert status == 200 and headers["Content-Type"] == "image/webp"
-                assert "700 × 350 px" in http("/admin/media")
+                restored = http("/admin/media?Filter.Search=training&Filter.Tags=lineup&Filter.Folder=" + folder)
+                assert "700 × 350 px" in restored and "Summer camp" in restored
         finally:
             env["Oakhaven__Data"] = original_data
         print("Oakhaven smoke checks passed")

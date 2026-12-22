@@ -30,10 +30,14 @@ public static class OakhavenRegistration
                 throw new InvalidOperationException($"Missing Razor partial for '{page.Key}'.");
     }
 
-    /// <summary>Maps module endpoints such as app APIs. Call after routing and authorization middleware.</summary>
+    /// <summary>
+    /// Maps module endpoints such as app APIs, and the image crop stylesheet. Call after routing and authorization
+    /// middleware.
+    /// </summary>
     public static Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapOakhavenModules(
         this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes)
     {
+        MediaCrops.Map(routes);
         foreach (var module in routes.ServiceProvider.GetServices<IOakhavenModule>())
             module.MapEndpoints(routes);
         return routes;
@@ -55,6 +59,7 @@ public static class OakhavenRegistration
         }
         services.AddSingleton(definitions.Build());
         services.AddScoped<RecordAuthoring>();
+        services.AddScoped<WebPConversions>();
         services.AddScoped<SiteSettings>();
         services.AddScoped<ISiteSettings>(sp => sp.GetRequiredService<SiteSettings>());
         services.AddAuthorization();

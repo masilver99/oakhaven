@@ -55,7 +55,7 @@ public sealed class SiteBackup(SiteDb db, ModuleDatabase database, IEnumerable<I
 
         var count = 0;
         if (media != null)
-            foreach (var id in db.Set<MediaRow>().AsNoTracking().OrderBy(m => m.Id).Select(m => m.Id).ToList())
+            foreach (var id in db.Set<MediaRow>().IgnoreQueryFilters().AsNoTracking().OrderBy(m => m.Id).Select(m => m.Id).ToList())
             {
                 using var source = media.Open(id)
                     ?? throw new InvalidOperationException($"Media file {id} is missing from storage.");
@@ -144,7 +144,7 @@ public sealed class SiteBackup(SiteDb db, ModuleDatabase database, IEnumerable<I
             }
         }
 
-        var ids = db.Set<MediaRow>().AsNoTracking().Select(m => m.Id).ToHashSet();
+        var ids = db.Set<MediaRow>().IgnoreQueryFilters().AsNoTracking().Select(m => m.Id).ToHashSet();
         foreach (var file in files)
         {
             if (!Guid.TryParseExact(file.Name, "N", out var id) || !ids.Contains(id))
@@ -191,6 +191,8 @@ public sealed class SiteBackup(SiteDb db, ModuleDatabase database, IEnumerable<I
     private static int ExportRows<T>(DbContext context, IEntityType type, Stream stream) where T : class
     {
         IQueryable<T> query = context.Set<T>().IgnoreQueryFilters().AsNoTracking();
+        // Pending storage cleanup belongs to the source site's files, which the archive never holds.
+        if (typeof(T) == typeof(MediaCleanup)) query = query.Where(_ => false);
         var first = true;
         foreach (var key in type.FindPrimaryKey()!.Properties)
         {

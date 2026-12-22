@@ -68,6 +68,59 @@ public static class MediaImages
         return encoded.ToArray();
     }
 
+    /// <summary>
+    /// Decodes a still image at full size into unpremultiplied sRGB RGBA, with camera orientation applied by moving
+    /// whole pixels, so nothing is resampled and lossless output keeps every value. Embedded colour profiles are
+    /// converted to sRGB, the space browsers assume for an untagged WebP.
+    /// </summary>
+    public static (byte[] Rgba, int Width, int Height) DecodeUpright(Stream original)
+    {
+        using var codec = SKCodec.Create(new SKManagedStream(original, false))
+            ?? throw new InvalidDataException("The image cannot be decoded.");
+        var (w, h) = (codec.Info.Width, codec.Info.Height);
+        if ((long)w * h > MaxPixels) throw new InvalidDataException("The image is larger than 50 megapixels.");
+        if (codec.FrameCount > 1) throw new InvalidDataException("Animated images keep their own format.");
+        var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul, SKColorSpace.CreateSrgb());
+        var stored = new byte[(long)w * h * 4];
+        var pin = System.Runtime.InteropServices.GCHandle.Alloc(stored, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            var result = codec.GetPixels(info, pin.AddrOfPinnedObject());
+            if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+                throw new InvalidDataException("The image cannot be decoded.");
+        }
+        finally
+        {
+            pin.Free();
+        }
+        var origin = codec.EncodedOrigin;
+        if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default) return (stored, w, h);
+
+        var swaps = Swaps(origin);
+        var (width, height) = swaps ? (h, w) : (w, h);
+        var upright = new byte[stored.Length];
+        var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(stored);
+        var target = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(upright.AsSpan());
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            // The stored pixel shown at (x, y), the inverse of Orientation below.
+            var (sx, sy) = origin switch
+            {
+                SKEncodedOrigin.TopRight => (w - 1 - x, y),
+                SKEncodedOrigin.BottomRight => (w - 1 - x, h - 1 - y),
+                SKEncodedOrigin.BottomLeft => (x, h - 1 - y),
+                SKEncodedOrigin.LeftTop => (y, x),
+                SKEncodedOrigin.RightTop => (y, h - 1 - x),
+                SKEncodedOrigin.RightBottom => (w - 1 - y, h - 1 - x),
+                SKEncodedOrigin.LeftBottom => (w - 1 - y, x),
+                _ => (x, y)
+            };
+            target[y * width + x] = source[sy * w + sx];
+        }
+        return (upright, width, height);
+    }
+
     private static bool Swaps(SKEncodedOrigin origin) => origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
         or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 
@@ -89,16 +142,30 @@ public static class MediaImages
 /// Resized copies, made on first request and kept in a private cache folder. The cache is disposable: backups leave
 /// it out and a restored site rebuilds it on demand. Access is checked by the caller on every request.
 /// </summary>
+/// <summary>A resized copy an image can be served at, and whether it is on disk now.</summary>
+public sealed record CachedCopy(int Width, int Height, long? Bytes)
+{
+    public bool Cached => Bytes is not null;
+}
+
 public sealed class MediaRenditions(IMediaFiles files, string folder, ILogger<MediaRenditions> logger)
 {
     // Decoding a large photograph is memory- and CPU-heavy, so only a few run at once.
     private static readonly SemaphoreSlim Gate = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+
+    // Clearing bumps the generation of each width it clears. A request that arrived before the clear, including one
+    // still waiting for the gate, answers with its render but does not write the copy back, so a cleared copy stays
+    // cleared until a later request asks for it. Entries are a few bytes per cleared width, kept for the process's
+    // life. The guard is per process: two instances sharing one data folder could each restore the other's copies.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid, int), long> generations = new();
+    private readonly Lock writes = new();
 
     private string PathFor(Guid id, int width) => Path.Combine(folder, $"{id:N}-{width}.webp");
 
     public async Task<Stream?> OpenAsync(MediaAsset asset, int width, CancellationToken cancellationToken)
     {
         if (!asset.Renditions.Contains(width)) return null;
+        var generation = generations.GetValueOrDefault((asset.Id, width));
         var path = PathFor(asset.Id, width);
         if (TryOpen(path) is { } cached) return cached;
         await Gate.WaitAsync(cancellationToken);
@@ -124,11 +191,17 @@ public sealed class MediaRenditions(IMediaFiles files, string folder, ILogger<Me
             try
             {
                 await File.WriteAllBytesAsync(temporary, bytes, cancellationToken);
-                File.Move(temporary, path, overwrite: true);
+                lock (writes)
+                    if (generations.GetValueOrDefault((asset.Id, width)) == generation) File.Move(temporary, path, overwrite: true);
             }
             finally
             {
-                File.Delete(temporary);
+                // The rendered bytes still answer the request if a scanner briefly holds the temporary file.
+                try { File.Delete(temporary); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogDebug("Cannot remove {Path}: {Reason}", temporary, error.Message);
+                }
             }
             return new MemoryStream(bytes, writable: false);
         }
@@ -150,9 +223,61 @@ public sealed class MediaRenditions(IMediaFiles files, string folder, ILogger<Me
         }
     }
 
-    public void Forget(Guid id)
+    /// <summary>
+    /// The copies this image can be served at, with the size of each one already on disk. Only file metadata is read,
+    /// so inspecting never renders a missing copy.
+    /// </summary>
+    public IReadOnlyList<CachedCopy> Inspect(MediaAsset asset) =>
+        asset.Renditions.Select(width =>
+        {
+            return new CachedCopy(width, asset.RenditionHeight(width), LengthOf(new FileInfo(PathFor(asset.Id, width))));
+        }).ToArray();
+
+    /// <summary>Every cached copy of a file on disk, including any at a width it is no longer offered at.</summary>
+    public (int Count, long Bytes) Total(Guid id)
     {
-        if (!Directory.Exists(folder)) return;
-        foreach (var file in Directory.EnumerateFiles(folder, $"{id:N}-*.webp")) File.Delete(file);
+        if (!Directory.Exists(folder)) return (0, 0);
+        var lengths = new DirectoryInfo(folder).EnumerateFiles($"{id:N}-*.webp").Select(LengthOf).OfType<long>().ToArray();
+        return (lengths.Length, lengths.Sum());
+    }
+
+    // A clear can remove the file between the existence check and the length read.
+    private static long? LengthOf(FileInfo file)
+    {
+        try { return file.Exists ? file.Length : null; }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    /// <summary>Removes one cached copy and returns the bytes freed, or null when it was not cached.</summary>
+    public long? Forget(Guid id, int width)
+    {
+        if (!MediaAsset.RenditionWidths.Contains(width)) return null;
+        lock (writes)
+        {
+            generations.AddOrUpdate((id, width), 1, (_, value) => value + 1);
+            var file = new FileInfo(PathFor(id, width));
+            if (!file.Exists) return null;
+            var bytes = file.Length;
+            file.Delete();
+            return bytes;
+        }
+    }
+
+    /// <summary>Removes every cached copy of a file, including any at widths no longer offered, and returns them.</summary>
+    public (int Count, long Bytes) Forget(Guid id)
+    {
+        lock (writes)
+        {
+            foreach (var width in MediaAsset.RenditionWidths) generations.AddOrUpdate((id, width), 1, (_, value) => value + 1);
+            if (!Directory.Exists(folder)) return (0, 0);
+            var (count, bytes) = (0, 0L);
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles($"{id:N}-*.webp"))
+            {
+                var length = file.Length;
+                file.Delete();
+                (count, bytes) = (count + 1, bytes + length);
+            }
+            return (count, bytes);
+        }
     }
 }

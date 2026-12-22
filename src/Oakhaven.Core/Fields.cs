@@ -89,16 +89,18 @@ public sealed partial record Field(string Key, string Label, string Group = "", 
         (Scale ?? 28) >= (old.Scale ?? 28);
 
     // Missing values are checked separately at publication.
-    public string? ValueError(string value, bool publishing = false, Func<int, string?, bool>? available = null)
+    public string? ValueError(string value, bool publishing = false, Func<int, string?, bool>? available = null,
+        Func<Guid, string?>? media = null)
     {
         if (value is null) return "Enter a value or leave this field empty.";
         if (string.IsNullOrWhiteSpace(value) && publishing && Required) return "A value is required.";
         if (value.Length == 0) return null;
-        if (Children != null) return RowError(value, publishing, available);
+        if (Children != null) return RowError(value, publishing, available, media);
         if (available != null && (Input == "reference" && TryId(value, out var id) || Input == "link" && TryPage(value, out id))
             && !available(id, TargetType)) return "Choose a published target of the correct type.";
         var kind = Types[Input];
         if (!kind.Valid(value)) return kind.Error;
+        if (media != null && Input == "media" && media(Guid.ParseExact(value, "D")) is string mediaError) return mediaError;
         if (Choices != null && !Choices.Any(o => o.Key == value)) return "Choose a listed option.";
         if (Editor == "number")
         {
@@ -113,10 +115,10 @@ public sealed partial record Field(string Key, string Label, string Group = "", 
     }
 
     public static string? FirstError(IEnumerable<Field> fields, IReadOnlyDictionary<string, string> values,
-        bool publishing = false, Func<int, string?, bool>? available = null)
+        bool publishing = false, Func<int, string?, bool>? available = null, Func<Guid, string?>? media = null)
     {
         foreach (var field in fields)
-            if (field.ValueError(values.GetValueOrDefault(field.Key, ""), publishing, available) is string error)
+            if (field.ValueError(values.GetValueOrDefault(field.Key, ""), publishing, available, media) is string error)
                 return (field.Group.Length == 0 ? "" : field.Group + " / ") + $"{field.Label} — {error}";
         return null;
     }

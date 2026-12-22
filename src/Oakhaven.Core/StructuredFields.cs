@@ -34,7 +34,7 @@ public sealed partial record Field
     public static IReadOnlyList<FieldRow> Rows(string value) => value == "" ? [] :
         JsonSerializer.Deserialize<FieldRow[]>(value, RowOptions) ?? throw new JsonException();
 
-    private string? RowError(string value, bool publishing, Func<int, string?, bool>? available)
+    private string? RowError(string value, bool publishing, Func<int, string?, bool>? available, Func<Guid, string?>? media)
     {
         if (value.Length > 10000) return "Keep the group under 10,000 characters.";
         IReadOnlyList<FieldRow> rows;
@@ -49,7 +49,7 @@ public sealed partial record Field
             var row = rows[i];
             if (row == null || !ids.Add(row.Id) || row.Values == null || row.Values.Keys.Any(k => !keys.Contains(k)))
                 return $"Invalid row {i + 1}.";
-            if (FirstError(Children!, row.Values, publishing, available) is string error)
+            if (FirstError(Children!, row.Values, publishing, available, media) is string error)
                 return $"Row {i + 1} / {error}";
         }
         return null;

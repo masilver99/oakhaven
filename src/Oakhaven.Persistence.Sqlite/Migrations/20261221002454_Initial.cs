@@ -38,26 +38,48 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "MediaAssets",
+                name: "MediaCleanup",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
-                    FileName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
-                    ContentType = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
-                    Length = table.Column<long>(type: "INTEGER", nullable: false),
-                    Sha256 = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
-                    Alt = table.Column<string>(type: "TEXT", maxLength: 250, nullable: false),
-                    Audience = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
-                    Published = table.Column<bool>(type: "INTEGER", nullable: false),
-                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
-                    Version = table.Column<int>(type: "INTEGER", nullable: false),
-                    Width = table.Column<int>(type: "INTEGER", nullable: true),
-                    Height = table.Column<int>(type: "INTEGER", nullable: true),
-                    Animated = table.Column<bool>(type: "INTEGER", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_MediaAssets", x => x.Id);
+                    table.PrimaryKey("PK_MediaCleanup", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "MediaFolders",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    ParentId = table.Column<Guid>(type: "TEXT", nullable: true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    SiblingKey = table.Column<string>(type: "TEXT", maxLength: 240, nullable: false),
+                    Version = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_MediaFolders", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_MediaFolders_MediaFolders_ParentId",
+                        column: x => x.ParentId,
+                        principalTable: "MediaFolders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "MediaTags",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 60, nullable: false),
+                    Key = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_MediaTags", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -223,6 +245,51 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "MediaAssets",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    FileName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    ContentType = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    Length = table.Column<long>(type: "INTEGER", nullable: false),
+                    Sha256 = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    Alt = table.Column<string>(type: "TEXT", maxLength: 250, nullable: false),
+                    Audience = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    Published = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    Version = table.Column<int>(type: "INTEGER", nullable: false),
+                    Width = table.Column<int>(type: "INTEGER", nullable: true),
+                    Height = table.Column<int>(type: "INTEGER", nullable: true),
+                    OriginalName = table.Column<string>(type: "TEXT", maxLength: 255, nullable: true),
+                    Title = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    CameraMake = table.Column<string>(type: "TEXT", maxLength: 150, nullable: true),
+                    CameraModel = table.Column<string>(type: "TEXT", maxLength: 150, nullable: true),
+                    Captured = table.Column<string>(type: "TEXT", maxLength: 19, nullable: true),
+                    CaptureOffset = table.Column<string>(type: "TEXT", maxLength: 6, nullable: true),
+                    SearchText = table.Column<string>(type: "TEXT", nullable: false),
+                    CameraText = table.Column<string>(type: "TEXT", maxLength: 640, nullable: false),
+                    TrashedAt = table.Column<long>(type: "INTEGER", nullable: true),
+                    TrashedBy = table.Column<Guid>(type: "TEXT", nullable: true),
+                    FolderId = table.Column<Guid>(type: "TEXT", nullable: true),
+                    Animated = table.Column<bool>(type: "INTEGER", nullable: false),
+                    SourceId = table.Column<Guid>(type: "TEXT", nullable: true),
+                    Conversion = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    FocusX = table.Column<int>(type: "INTEGER", nullable: true),
+                    FocusY = table.Column<int>(type: "INTEGER", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_MediaAssets", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_MediaAssets_MediaFolders_FolderId",
+                        column: x => x.FolderId,
+                        principalTable: "MediaFolders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "MemberGroupGrants",
                 columns: table => new
                 {
@@ -261,15 +328,81 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "MediaAssetTags",
+                columns: table => new
+                {
+                    AssetId = table.Column<Guid>(type: "TEXT", nullable: false),
+                    TagId = table.Column<Guid>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_MediaAssetTags", x => new { x.AssetId, x.TagId });
+                    table.ForeignKey(
+                        name: "FK_MediaAssetTags_MediaAssets_AssetId",
+                        column: x => x.AssetId,
+                        principalTable: "MediaAssets",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_MediaAssetTags_MediaTags_TagId",
+                        column: x => x.TagId,
+                        principalTable: "MediaTags",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
             migrationBuilder.CreateIndex(
                 name: "IX_CollectionRecords_Collection",
                 table: "CollectionRecords",
                 column: "Collection");
 
             migrationBuilder.CreateIndex(
+                name: "IX_MediaAssets_Captured",
+                table: "MediaAssets",
+                column: "Captured");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_MediaAssets_CreatedAt",
                 table: "MediaAssets",
                 column: "CreatedAt");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaAssets_FolderId",
+                table: "MediaAssets",
+                column: "FolderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaAssets_SourceId",
+                table: "MediaAssets",
+                column: "SourceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaAssets_TrashedAt",
+                table: "MediaAssets",
+                column: "TrashedAt");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaAssetTags_TagId",
+                table: "MediaAssetTags",
+                column: "TagId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaFolders_ParentId",
+                table: "MediaFolders",
+                column: "ParentId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaFolders_SiblingKey",
+                table: "MediaFolders",
+                column: "SiblingKey",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaTags_Key",
+                table: "MediaTags",
+                column: "Key",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_MemberAccounts_Email",
@@ -323,7 +456,10 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                 name: "DefinitionManifests");
 
             migrationBuilder.DropTable(
-                name: "MediaAssets");
+                name: "MediaAssetTags");
+
+            migrationBuilder.DropTable(
+                name: "MediaCleanup");
 
             migrationBuilder.DropTable(
                 name: "MemberGroupGrants");
@@ -353,6 +489,12 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
                 name: "StaffInvitations");
 
             migrationBuilder.DropTable(
+                name: "MediaAssets");
+
+            migrationBuilder.DropTable(
+                name: "MediaTags");
+
+            migrationBuilder.DropTable(
                 name: "MemberAccounts");
 
             migrationBuilder.DropTable(
@@ -360,6 +502,9 @@ namespace Oakhaven.Persistence.Sqlite.Migrations
 
             migrationBuilder.DropTable(
                 name: "Nodes");
+
+            migrationBuilder.DropTable(
+                name: "MediaFolders");
         }
     }
 }

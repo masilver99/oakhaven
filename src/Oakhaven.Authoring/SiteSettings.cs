@@ -13,7 +13,8 @@ public interface ISettingsStore
     bool TryAppend(string key, int expected, IReadOnlyDictionary<string, string> overrides);
 }
 
-public sealed class SiteSettings(PageDefinitions definitions, ISettingsStore store, IAuthoringStore content) : ISiteSettings
+public sealed class SiteSettings(PageDefinitions definitions, ISettingsStore store, IAuthoringStore content,
+    IMediaLibrary? media = null) : ISiteSettings
 {
     private readonly Dictionary<string, SettingsRevision> current = new();
 
@@ -35,8 +36,12 @@ public sealed class SiteSettings(PageDefinitions definitions, ISettingsStore sto
         var group = definitions.Settings.SingleOrDefault(s => s.Key == key);
         if (group == null) return new(ChangeStatus.NotFound);
         var snapshot = overrides.ToFrozenDictionary(StringComparer.Ordinal);
+        // Only media chosen in this save is checked. A code default is not a reference the library can protect,
+        // so a draft or trashed default must not block every later save of the group.
+        var check = MediaFieldCheck.For(media);
+        string? Chosen(Guid id) => snapshot.Values.Any(v => v.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)) ? check(id) : null;
         if (group.Error(snapshot, (id, type) => content.Find(id) is { Published: not null } item &&
-            (type == null ? item.Path != null : type == item.Type)) is string error)
+            (type == null ? item.Path != null : type == item.Type), Chosen) is string error)
             return new(ChangeStatus.Invalid, error);
         if (expected < 0 || !store.TryAppend(key, expected, snapshot))
             return new(ChangeStatus.Conflict);

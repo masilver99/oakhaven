@@ -8,6 +8,9 @@
     <ProjectReference Include="../Oakhaven.Delivery/Oakhaven.Delivery.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <!-- MIT-licensed decoder and resizer. The Linux assets carry their own fontconfig-free native library. -->
+    <PackageReference Include="MetadataExtractor" />
+    <!-- MIT-licensed native libwebp 1.6 builds (Google's encoder, as used by Paint.NET's WebP plug-in). Bound in WebPEncoder.cs. -->
+    <PackageReference Include="Imazen.WebP.NativeRuntime.All" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
   </ItemGroup>

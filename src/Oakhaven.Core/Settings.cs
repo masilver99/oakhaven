@@ -14,11 +14,12 @@ public sealed record SettingsDefinition(string Key, string Label, string Permiss
     public IReadOnlyDictionary<string, string> Effective(IReadOnlyDictionary<string, string> overrides) =>
         Fields.ToFrozenDictionary(f => f.Key, f => overrides.GetValueOrDefault(f.Key, Defaults.GetValueOrDefault(f.Key, "")));
 
-    public string? Error(IReadOnlyDictionary<string, string> overrides, Func<int, string?, bool>? available = null)
+    public string? Error(IReadOnlyDictionary<string, string> overrides, Func<int, string?, bool>? available = null,
+        Func<Guid, string?>? media = null)
     {
         if (overrides.Keys.Except(Fields.Select(f => f.Key)).Any()) return "Unknown setting.";
         var values = Effective(overrides);
-        return Field.FirstError(Fields, values, true, available) ?? Validate?.Invoke(Bind(values));
+        return Field.FirstError(Fields, values, true, available, media) ?? Validate?.Invoke(Bind(values));
     }
 }
 
