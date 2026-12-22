@@ -660,10 +660,10 @@ with tempfile.TemporaryDirectory(prefix="oakhaven-test-") as tmp:
             assert "/club-room</loc>" in sitemap and "/club-room/coaches" not in sitemap
             assert "/admin" not in sitemap and "Club links" not in sitemap and "/search" not in sitemap
             def version_of(node):
-                return re.search(r'name="version" value="(\d+)"', http(f"/admin/{node}"))[1]
+                return re.search(rf'data-id="{node}"[^>]*data-version="(\d+)"', http(f"/admin/{node}"))[1]
             def trash(node, status=200):
                 return http(f"/admin/{node}?handler=Trash", dict(version=version_of(node), __RequestVerificationToken=token()), status)
-            assert "?handler=Trash" in http("/admin/3") and "?handler=Trash" not in http("/admin/1")
+            assert 'formaction="/admin/3?handler=Trash"' in http("/admin/3") and 'formaction="/admin/1?handler=Trash"' not in http("/admin/1")
             assert "Club links" in trash(3, 422)
             http("/admin/3?handler=Trash", dict(version="1", __RequestVerificationToken=token()), 409)
             created = http("/admin?handler=Create", dict(parent=1, title="Old news", slug="old-news", type="standard",

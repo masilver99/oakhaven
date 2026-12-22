@@ -70,6 +70,7 @@ public sealed class MediaTests
         public bool TryRestore(int id) => throw new NotSupportedException();
         public PurgeResult? TryPurge(int id) => throw new NotSupportedException();
         public MoveOutcome TryMove(int id, int expected, int parentId, string? path) => throw new NotSupportedException();
+        public bool TryUnpublish(int id, int expected, IReadOnlyList<int> branch) => throw new NotSupportedException();
     }
 
     [Fact]

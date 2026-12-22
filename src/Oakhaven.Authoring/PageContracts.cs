@@ -43,6 +43,18 @@ public interface IPageAuthoring
     /// address of a routed branch permanently redirects to the new one. Internal links use IDs and keep working.
     /// </summary>
     PageChange Move(int id, int expected, int parentId, string? segment = null);
+
+    /// <summary>
+    /// Takes a page or content item and its published descendants off the website and keeps every draft. Refused
+    /// while published content, effective settings or published records outside the branch still reference it.
+    /// </summary>
+    PageChange Unpublish(int id, int expected);
+
+    /// <summary>
+    /// Copies a node's current draft into a new unpublished sibling named "… (copy)". A routed copy gets the first
+    /// free URL segment of the form "segment-copy", "segment-copy-2" and so on. Descendants are not copied.
+    /// </summary>
+    PageChange Duplicate(int id);
 }
 
 public enum RedirectOutcome { Added, PathTaken, NotFound }
@@ -82,4 +94,6 @@ public interface IAuthoringStore
     PurgeResult? TryPurge(int id);
     /// <summary>Re-parents the node and rewrites branch paths, including trashed descendants, in one transaction.</summary>
     MoveOutcome TryMove(int id, int expected, int parentId, string? path);
+    /// <summary>Clears the published revision of the branch, including descendants published meanwhile. False when stale.</summary>
+    bool TryUnpublish(int id, int expected, IReadOnlyList<int> branch);
 }
